@@ -1,3 +1,5 @@
+#include <glad/gl.h>
+
 #include "window.h"
 
 #include "../gfx/shader.h"
@@ -48,6 +50,14 @@ void Window::createWindow(int width, int height, const char *title) {
     glfwTerminate();
     return;
   }
+
+  const float vertices[] = {
+      -0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.0f, 0.5f, 0.0f,
+  };
+
+  GLuint vbo = 0;
+  glCreateVertexArrays(1, &vbo);
+  glBindBuffer(GL_ARRAY_BUFFER, vbo);
 
   while (!glfwWindowShouldClose(this->window)) {
     glfwPollEvents();
