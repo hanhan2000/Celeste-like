@@ -13,6 +13,13 @@ add_executable(Celeste-like
 
   src/window/window.cpp
   src/window/window.h
+
+  src/gfx/shader.cpp
+  src/gfx/shader.h
+)
+
+target_compile_definitions(Celeste-like PRIVATE
+  CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
 )
 
 target_link_libraries(Celeste-like PRIVATE
