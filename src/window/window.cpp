@@ -1,9 +1,10 @@
+#include "window.h"
+
 #include <GLFW/glfw3.h>
 
 #include <cstdio>
 
-namespace Window {
-void createWindow(int width, int height, const char *title) {
+void Window::createWindow(int width, int height, const char *title) {
   if (!glfwInit()) {
     const char *desc = nullptr;
     glfwGetError(&desc);
@@ -46,4 +47,5 @@ void createWindow(int width, int height, const char *title) {
   glfwDestroyWindow(window);
   glfwTerminate();
 }
-} // namespace Window
+
+void Window::run() {}

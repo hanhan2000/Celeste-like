@@ -1,6 +1,7 @@
 #include "window/window.h"
 
 int main() {
-  Window::createWindow(800, 600, "Hello World");
+  Window window;
+  window.createWindow(800, 600, "Hello World");
   return 0;
 }

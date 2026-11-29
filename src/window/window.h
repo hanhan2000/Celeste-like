@@ -2,8 +2,15 @@
 
 #include <cstdio>
 
-namespace Window {
+class Window {
+private:
+  int width;
+  int height;
 
-void createWindow(int width, int height, const char *title);
+  GLFWwindow *window = nullptr;
 
-} // namespace Window
+public:
+  void createWindow(int width, int height, const char *title);
+
+  void run();
+};
