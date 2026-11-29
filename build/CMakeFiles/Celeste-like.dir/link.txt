@@ -1,0 +1,1 @@
+/usr/bin/c++ -Wl,--dependency-file=CMakeFiles/Celeste-like.dir/link.d "CMakeFiles/Celeste-like.dir/src/main.cpp.o" "CMakeFiles/Celeste-like.dir/src/window/window.cpp.o" -o Celeste-like  /usr/lib/libOpenGL.so /usr/lib/libglfw.so.3.5
