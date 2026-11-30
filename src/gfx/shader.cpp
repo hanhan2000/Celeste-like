@@ -84,7 +84,7 @@ bool Shader::load(const std::string &vertexPath,
 
 void Shader::use() const { glUseProgram(this->program); }
 
-void Shader::destory() {
+void Shader::destroy() {
   if (this->program == 0)
     return;
 
