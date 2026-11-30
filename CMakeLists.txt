@@ -17,12 +17,12 @@ add_executable(Celeste-like
   src/window/window.cpp
   src/window/window.h
 
-  src/gfx/shader.cpp
-  src/gfx/shader.h
-  src/gfx/texture.cpp
-  src/gfx/texture.h
-  src/gfx/renderer.cpp
-  src/gfx/renderer.h
+  src/render/shader.cpp
+  src/render/shader.h
+  src/render/texture.cpp
+  src/render/texture.h
+  src/render/renderer.cpp
+  src/render/renderer.h
 
   src/core/game.cpp
   src/core/game.h

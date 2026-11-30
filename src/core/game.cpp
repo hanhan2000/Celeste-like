@@ -1,6 +1,6 @@
 #include "game.h"
 
-#include "../gfx/renderer.h"
+#include "../render/renderer.h"
 
 #include <GLFW/glfw3.h>
 #include <cstdio>
@@ -35,6 +35,11 @@ void Game::run() {
     renderer.begin(fbw, fbh);
     renderer.drawRect(100.0f, 100.0f, 200.0f, 120.0f, 0.30f, 0.55f, 0.95f,
                       1.0f);
+
+    Texture texture;
+    const std::string asserDir = CELESTE_ASSET_DIR;
+    texture.load(assetDir + "/2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
+    renderer.drawSprite(texture, 50, 20);
     renderer.flush();
 
     if (glfwGetKey(handle, GLFW_KEY_ESCAPE) == GLFW_PRESS)

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "shader.h"
+#include "texture.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -43,4 +45,6 @@ public:
 
   void drawRect(float x, float y, float w, float h, float r, float g, float b,
                 float a);
+
+  void drawSprite(const Texture &texture, float x, float y);
 };
