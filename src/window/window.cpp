@@ -1,14 +1,10 @@
-#define GLFW_INCLUDE_NONE
 #include <glad/gl.h>
 
 #include "window.h"
 
-#include "../gfx/shader.h"
-
 #include <GLFW/glfw3.h>
 
 #include <cstdio>
-#include <string>
 
 void Window::createWindow(int width, int height, const char *title) {
   this->width = width;
@@ -23,8 +19,8 @@ void Window::createWindow(int width, int height, const char *title) {
     return;
   }
 
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
   glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
   this->window = glfwCreateWindow(this->width, this->height, this->title,
@@ -42,13 +38,13 @@ void Window::createWindow(int width, int height, const char *title) {
   glfwMakeContextCurrent(this->window);
   glfwSwapInterval(1); // 垂直同步
 
-  // if (!gladLoadGL(glfwGetProcAddress)) {
-  //   std::fprintf(stderr, "glad 加载失败\n");
-  //   glfwDestroyWindow(this->window);
-  //   glfwTerminate();
-  //   return;
-  // }
-  //
+  if (!gladLoadGL(glfwGetProcAddress)) {
+    std::fprintf(stderr, "glad 加载失败\n");
+    glfwDestroyWindow(this->window);
+    glfwTerminate();
+    return;
+  }
+
   // const std::string assetDir = CELESTE_ASSET_DIR;
   // Shader shader;
   // if (!shader.load(assetDir + "/shaders/triangle.vert",

@@ -15,4 +15,8 @@ public:
   void use() const;
 
   void destroy();
+
+  void setInt(const char *name, int value) const;
+  void setVec2(const char *name, float x, float y) const;
+  void setVec4(const char *name, float x, float y, float z, float w) const;
 };
