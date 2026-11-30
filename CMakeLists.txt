@@ -18,6 +18,9 @@ add_executable(Celeste-like
 
   src/gfx/shader.cpp
   src/gfx/shader.h
+
+  src/core/game.cpp
+  src/core/game.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

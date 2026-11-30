@@ -1,6 +1,7 @@
-#include "window/window.h"
+#include "core/game.h"
 
 int main() {
-  Window window;
-  window.createWindow(800, 600, "Celeste");
+  Game game;
+
+  game.run();
 }

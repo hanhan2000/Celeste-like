@@ -1,6 +1,6 @@
-#include <GLFW/glfw3.h>
+#pragma once
 
-#include <cstdio>
+#include <GLFW/glfw3.h>
 
 class Window {
 private:
@@ -12,4 +12,12 @@ private:
 
 public:
   void createWindow(int width, int height, const char *title);
+
+  bool shouldClose();
+
+  void pollEvents();
+
+  void destroy();
+
+  void swapBuffers();
 };
