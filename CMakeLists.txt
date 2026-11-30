@@ -26,6 +26,9 @@ add_executable(Celeste-like
 
   src/core/game.cpp
   src/core/game.h
+
+  src/component/component.cpp
+  src/component/component.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

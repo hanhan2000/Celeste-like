@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "../component/component.h"
 #include "../render/renderer.h"
 
 #include <GLFW/glfw3.h>
@@ -39,7 +40,10 @@ void Game::run() {
     Texture texture;
     const std::string asserDir = CELESTE_ASSET_DIR;
     texture.load(assetDir + "/2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
-    renderer.drawSprite(texture, 50, 20);
+
+    TextureComponent textureComponent(50, 50, &texture, 20, 20);
+    textureComponent.draw(&renderer);
+
     renderer.flush();
 
     if (glfwGetKey(handle, GLFW_KEY_ESCAPE) == GLFW_PRESS)
