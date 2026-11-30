@@ -56,6 +56,8 @@ void Texture::bind(int unit) const {
   glBindTexture(GL_TEXTURE_2D, this->id);
 }
 
-int Texture::getWidth() { return this->width; }
+unsigned int Texture::getId() const { return this->id; }
 
-int Texture::getHeight() { return this->height; }
+int Texture::getWidth() const { return this->width; }
+
+int Texture::getHeight() const { return this->height; }

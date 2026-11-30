@@ -17,6 +17,7 @@ public:
 
   void bind(int unit) const;
 
-  int getWidth();
-  int getHeight();
+  unsigned int getId() const;
+  int getWidth() const;
+  int getHeight() const;
 };
