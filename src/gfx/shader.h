@@ -14,5 +14,5 @@ public:
 
   void use() const;
 
-  void destory();
+  void destroy();
 };
