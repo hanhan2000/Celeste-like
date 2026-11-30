@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(Celeste-like VERSION 1.0 LANGUAGES CXX C)
+project(Celeste-like VERSION 1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
 find_package(glad REQUIRED)
+find_package(stb REQUIRED)
 
 add_executable(Celeste-like
   src/main.cpp
@@ -18,14 +19,23 @@ add_executable(Celeste-like
 
   src/gfx/shader.cpp
   src/gfx/shader.h
+  src/gfx/texture.cpp
+  src/gfx/texture.h
+  src/gfx/renderer.cpp
+  src/gfx/renderer.h
+
+  src/core/game.cpp
+  src/core/game.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE
   CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+  GLFW_INCLUDE_NONE
 )
 
 target_link_libraries(Celeste-like PRIVATE
   OpenGL::OpenGL
   glfw
   glad::glad
+  stb::stb
 )

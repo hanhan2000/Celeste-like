@@ -1,6 +1,7 @@
 #include "shader.h"
 #include <cstdio>
 #include <fstream>
+#include <glad/gl.h>
 #include <sstream>
 
 #define GL_GLEXT_PROTOTYPES
@@ -90,4 +91,17 @@ void Shader::destroy() {
 
   glDeleteProgram(this->program);
   this->program = 0;
+}
+
+void Shader::setInt(const char *name, int value) const {
+  glUniform1i(glGetUniformLocation(this->program, name), value);
+}
+
+void Shader::setVec2(const char *name, float x, float y) const {
+  glUniform2f(glGetUniformLocation(this->program, name), x, y);
+}
+
+void Shader::setVec4(const char *name, float x, float y, float z,
+                     float w) const {
+  glUniform4f(glGetUniformLocation(this->program, name), x, y, z, w);
 }
