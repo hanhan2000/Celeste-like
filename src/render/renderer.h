@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../window/window.h"
 #include "shader.h"
 #include "texture.h"
 
@@ -47,4 +48,7 @@ public:
                 float a);
 
   void drawSprite(const Texture &texture, float x, float y);
+
+  void drawFrame(const WindowFrame &frame, float x, float y, float width,
+                 float height);
 };

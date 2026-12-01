@@ -1,29 +1,30 @@
 #include "game.h"
 
-#include "../component/component.h"
+#include "../entity/player.h"
 #include "../render/renderer.h"
 
 #include <GLFW/glfw3.h>
+#include <cmath>
 #include <cstdio>
 #include <glad/gl.h>
 #include <string>
 
 Game::Game() {
-  Window window;
-  window.createWindow(800, 600, "Celeste-like");
-
-  this->window = window;
+  this->window.createWindow(800, 600, "Celeste-like");
+  this->windowFrame.create(320, 180);
 }
 
 void Game::run() {
   const std::string assetDir = CELESTE_ASSET_DIR;
 
   Renderer renderer;
-  if (!renderer.create(assetDir + "/shaders/sprite.vert",
-                       assetDir + "/shaders/sprite.frag")) {
+  if (!renderer.create(assetDir + "/shaders/component.vert",
+                       assetDir + "/shaders/component.frag")) {
     std::fprintf(stderr, "渲染器初始化失败\n");
     return;
   }
+
+  int x = 20, y = 20;
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
@@ -33,21 +34,46 @@ void Game::run() {
     int fbh = 0;
     glfwGetFramebufferSize(handle, &fbw, &fbh);
 
+    const int LOGICAL_WDITH = 320;
+    const int LOGICAL_HEIGHT = 180;
+    this->windowFrame.bind();
+    renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
+
+    // renderer.drawRect(0.0f, 0.0f, 60.0f, 40.0f, 0.90f, 0.30f, 0.30f, 1.0f);
+    // renderer.drawRect(250.0f, 130.0f, 60.0f, 40.0f, 0.30f, 0.90f,
+    // 0.30f, 1.0f);
+
+    renderer.flush();
+
+    this->windowFrame.unbind();
     renderer.begin(fbw, fbh);
-    renderer.drawRect(100.0f, 100.0f, 200.0f, 120.0f, 0.30f, 0.55f, 0.95f,
-                      1.0f);
 
-    Texture texture;
-    const std::string asserDir = CELESTE_ASSET_DIR;
-    texture.load(assetDir + "/2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
+    const float scaleX = static_cast<float>(fbw) / LOGICAL_WDITH;
+    const float scaleY = static_cast<float>(fbh) / LOGICAL_HEIGHT;
+    float scale = scaleX < scaleY ? scaleX : scaleY;
+    scale = std::floor(scale);
+    if (scale < 1.0f)
+      scale = 1.0f;
 
-    TextureComponent textureComponent(50, 50, &texture, 20, 20);
-    textureComponent.draw(&renderer);
+    const float drawWidth = LOGICAL_WDITH * scale;
+    const float drawHeight = LOGICAL_HEIGHT * scale;
 
+    renderer.drawFrame(this->windowFrame, (fbw - drawWidth) * 0.5f,
+                       (fbh - drawHeight) * 0.5f, drawWidth, drawHeight);
     renderer.flush();
 
     if (glfwGetKey(handle, GLFW_KEY_ESCAPE) == GLFW_PRESS)
       glfwSetWindowShouldClose(handle, GLFW_TRUE);
+
+    // 简单交互逻辑尝试
+    // if (glfwGetKey(handle, GLFW_KEY_DOWN) == GLFW_PRESS)
+    //   y++;
+    // if (glfwGetKey(handle, GLFW_KEY_UP) == GLFW_PRESS)
+    //   y--;
+    // if (glfwGetKey(handle, GLFW_KEY_LEFT) == GLFW_PRESS)
+    //   x--;
+    // if (glfwGetKey(handle, GLFW_KEY_RIGHT) == GLFW_PRESS)
+    //   x++;
 
     this->window.swapBuffers();
   }

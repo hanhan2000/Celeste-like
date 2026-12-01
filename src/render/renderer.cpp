@@ -172,3 +172,22 @@ void Renderer::drawSprite(const Texture &texture, float x, float y) {
   this->indices.push_back(base + 2);
   this->indices.push_back(base + 3);
 }
+
+void Renderer::drawFrame(const WindowFrame &frame, float x, float y,
+                         float width, float height) {
+  this->pushBatch(frame.getColorTexture());
+
+  const uint32_t base = static_cast<uint32_t>(this->vertices.size());
+  this->vertices.push_back({x, y, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f});
+  this->vertices.push_back({x + width, y, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f});
+  this->vertices.push_back(
+      {x + width, y + height, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f});
+  this->vertices.push_back({x, y + height, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f});
+
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 1);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 3);
+}
