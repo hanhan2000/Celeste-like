@@ -10,6 +10,8 @@ private:
 
 public:
   Texture() = default;
+  Texture(const Texture &) = delete;
+  Texture &operator=(const Texture &) = delete;
   ~Texture();
 
   bool load(const std::string &path);
