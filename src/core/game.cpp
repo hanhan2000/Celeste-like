@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "../component/component.h"
 #include "../entity/player.h"
 #include "../render/renderer.h"
 
@@ -26,6 +27,7 @@ void Game::run() {
 
   int x = 20, y = 20;
 
+  Player player;
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
 
@@ -42,7 +44,17 @@ void Game::run() {
     // renderer.drawRect(0.0f, 0.0f, 60.0f, 40.0f, 0.90f, 0.30f, 0.30f, 1.0f);
     // renderer.drawRect(250.0f, 130.0f, 60.0f, 40.0f, 0.30f, 0.90f,
     // 0.30f, 1.0f);
+    // std::string assetDir = CELESTE_ASSET_DIR;
+    // Texture texture;
+    // texture.load(assetDir + "/entity/player/idle/0000.png");
+    //
+    // TextureComponent textureComponent(50.0f, 50.0f, &texture, 0.0f, 0.0f);
+    // textureComponent.draw(&renderer);
+    //
+    // renderer.flush();
 
+    // Player 渲染尝试
+    player.draw(&renderer);
     renderer.flush();
 
     this->windowFrame.unbind();
