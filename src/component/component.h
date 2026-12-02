@@ -1,16 +1,25 @@
-#include "../render/renderer.h"
+#pragma once
+
 #include "../render/texture.h"
-#include <bits/types/wint_t.h>
+
+#include "../render/renderer.h"
+
+#include <vector>
 
 class Component {
+  friend class Container;
+
 protected:
+  /** 父容器 */
+  Component *parent;
+
   /* 名称 */
   const char *name;
 
-  float x, y;
-  float width, height;
+  float x = 0.0f, y = 0.0f;
+  float width = 0.0f, height = 0.0f;
 
-  float r, g, b, a;
+  float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f;
 
 public:
   virtual ~Component() = default;
@@ -40,11 +49,22 @@ public:
 
   float getY() const { return this->y; }
 
-  virtual void draw(Renderer *renderer) const = 0;
+  virtual void draw(Renderer *renderer) = 0;
+};
+
+/** 容器组件 */
+class Container : public Component {
+private:
+  std::vector<Component *> components;
+
+public:
+  Container(int width, int height) : Component(width, height) {}
+
+  void addComponent(Component *component);
 };
 
 class TextureComponent : public Component {
-private:
+protected:
   Texture *texture;
 
 public:
@@ -59,5 +79,5 @@ public:
     this->texture = texture;
   }
 
-  void draw(Renderer *renderer) const override;
+  void draw(Renderer *renderer) override;
 };

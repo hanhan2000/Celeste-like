@@ -1,0 +1,196 @@
+{
+  "element": "player",
+  "id": "idle",
+  "path": "idle",
+  "delay": 0.1,
+  "loop": false,
+  "goto": "idle",
+  "frames_spec": null,
+  "origin": [
+    16,
+    32
+  ],
+  "frame_count": 9,
+  "frames": [
+    {
+      "frame": 0,
+      "source": "characters\\player\\idle00",
+      "rect": [
+        53,
+        1007,
+        13,
+        12
+      ],
+      "offset": [
+        -8,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.0,
+      "file": "0000.png"
+    },
+    {
+      "frame": 1,
+      "source": "characters\\player\\idle01",
+      "rect": [
+        0,
+        1627,
+        13,
+        12
+      ],
+      "offset": [
+        -8,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.1,
+      "file": "0001.png"
+    },
+    {
+      "frame": 2,
+      "source": "characters\\player\\idle02",
+      "rect": [
+        65,
+        977,
+        13,
+        12
+      ],
+      "offset": [
+        -8,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.2,
+      "file": "0002.png"
+    },
+    {
+      "frame": 3,
+      "source": "characters\\player\\idle03",
+      "rect": [
+        54,
+        992,
+        13,
+        12
+      ],
+      "offset": [
+        -8,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.3,
+      "file": "0003.png"
+    },
+    {
+      "frame": 4,
+      "source": "characters\\player\\idle04",
+      "rect": [
+        45,
+        783,
+        13,
+        11
+      ],
+      "offset": [
+        -8,
+        -21
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.4,
+      "file": "0004.png"
+    },
+    {
+      "frame": 5,
+      "source": "characters\\player\\idle05",
+      "rect": [
+        238,
+        313,
+        13,
+        11
+      ],
+      "offset": [
+        -8,
+        -21
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.5,
+      "file": "0005.png"
+    },
+    {
+      "frame": 6,
+      "source": "characters\\player\\idle06",
+      "rect": [
+        250,
+        291,
+        13,
+        11
+      ],
+      "offset": [
+        -8,
+        -21
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.6,
+      "file": "0006.png"
+    },
+    {
+      "frame": 7,
+      "source": "characters\\player\\idle07",
+      "rect": [
+        270,
+        210,
+        13,
+        11
+      ],
+      "offset": [
+        -8,
+        -21
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.7,
+      "file": "0007.png"
+    },
+    {
+      "frame": 8,
+      "source": "characters\\player\\idle08",
+      "rect": [
+        293,
+        141,
+        13,
+        11
+      ],
+      "offset": [
+        -8,
+        -21
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "time": 0.8,
+      "file": "0008.png"
+    }
+  ]
+}
