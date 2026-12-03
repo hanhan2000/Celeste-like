@@ -12,7 +12,11 @@ private:
 public:
   static constexpr const char *TYPE_NAME = "texture";
 
+  Texture() = default;
   ~Texture();
+
+  Texture(const Texture &) = delete;
+  Texture &operator=(const Texture &) = delete;
 
   unsigned const int getId() const { return this->id; };
 

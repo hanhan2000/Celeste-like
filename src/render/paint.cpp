@@ -3,19 +3,16 @@
 #include "renderer.h"
 
 void Paint::push(float offsetX, float offsetY) {
-  this->stack.push_back(this->current);
-
-  this->current.offsetX = offsetX;
-  this->current.offsetY = offsetY;
+  this->push(offsetX, offsetY, 1.0f, 1.0f);
 }
 
 void Paint::push(float offsetX, float offsetY, float scaleX, float scaleY) {
   this->stack.push_back(this->current);
 
-  this->current.offsetX = offsetX;
-  this->current.offsetY = offsetY;
-  this->current.scaleX = scaleX;
-  this->current.scaleY = scaleY;
+  this->current.offsetX += offsetX * this->current.scaleX;
+  this->current.offsetY += offsetY * this->current.scaleY;
+  this->current.scaleX *= scaleX;
+  this->current.scaleY *= scaleY;
 }
 
 void Paint::pop() {
@@ -29,13 +26,16 @@ void Paint::pop() {
 void Paint::setAlpah(float alpha) { this->current.alpha = alpha; }
 
 void Paint::draw(const unsigned int texture, float x, float y, float width,
-                 float height) {
-  this->renderer.draw(texture, x, y, width, height);
+                 float height, float r, float g, float b, float a) {
+  this->renderer.draw(texture, this->toScreenX(x), this->toScreenY(y),
+                      width * this->current.scaleX,
+                      height * this->current.scaleY, r, g, b,
+                      a * this->current.alpha);
 }
 
 void Paint::drawRect(float x, float y, float width, float height, float r,
                      float g, float b, float a) {
-  this->renderer.drawRect(x, y, width, height, r, g, b, a);
+  this->draw(0, x, y, width, height, r, g, b, a);
 }
 
 void Paint::drawString(const std::string &text, float x, float y) {

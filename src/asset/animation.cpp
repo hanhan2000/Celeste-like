@@ -1,4 +1,5 @@
 #include "animation.h"
+#include "asset/texture.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -30,9 +31,9 @@ bool Animation::load(const std::string &animFolder) {
     return false;
   }
 
-  std::string folder;
-  if (animFolder.ends_with("/"))
-    folder = animFolder.substr(0, animFolder.size() - 1);
+  std::string folder = animFolder;
+  if (folder.ends_with("/"))
+    folder.pop_back();
 
   infoFile = animFolder + "/info.json";
 
@@ -57,14 +58,18 @@ bool Animation::load(const std::string &animFolder) {
     for (const auto &element : j.at("frames")) {
       std::string file = folder + "/" + element.at("file").get<std::string>();
 
-      Texture *texture;
-      texture->load(file);
+      Texture *texture = new Texture();
+      if (!texture->load(file)) {
+        delete texture;
+        continue;
+      }
 
       Frame *frame = new Frame(texture);
       this->frames.emplace_back(frame);
     }
   } catch (const nlohmann::json::exception &e) {
     std::fprintf(stderr, "字段错误: %s\n", e.what());
+    return false;
   }
 
   return true;

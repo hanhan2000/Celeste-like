@@ -1,3 +1,5 @@
+#pragma once
+
 #include "../asset/animation.h"
 
 #include <unordered_map>

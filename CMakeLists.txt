@@ -37,6 +37,8 @@ add_executable(Celeste-like
 
   src/component/component.cpp
   src/component/component.h
+  src/component/texture_component.cpp
+  src/component/texture_component.h
 
   src/entity/entity.cpp
   src/entity/entity.h

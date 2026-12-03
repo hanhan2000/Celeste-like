@@ -4,6 +4,13 @@
 AssetManager::AssetManager(const std::string &root)
     : root(root.ends_with("/") ? root.substr(0, root.size() - 1) : root) {}
 
+AssetManager::~AssetManager() {
+  for (auto &entry : this->assets)
+    delete entry.second;
+
+  this->assets.clear();
+}
+
 std::string AssetManager::getPath(std::string_view path) const {
   if (path.size() == 0)
     return this->root;
