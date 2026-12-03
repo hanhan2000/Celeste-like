@@ -20,10 +20,17 @@ add_executable(Celeste-like
 
   src/render/shader.cpp
   src/render/shader.h
-  src/render/texture.cpp
-  src/render/texture.h
   src/render/renderer.cpp
   src/render/renderer.h
+  src/render/paint.cpp
+  src/render/paint.h
+
+  src/asset/asset.cpp
+  src/asset/asset.h
+  src/asset/animation.cpp
+  src/asset/animation.h
+  src/asset/texture.cpp
+  src/asset/texture.h
 
   src/core/game.cpp
   src/core/game.h
@@ -35,9 +42,10 @@ add_executable(Celeste-like
   src/entity/entity.h
   src/entity/player.cpp
   src/entity/player.h
+)
 
-  src/animation/animation.cpp
-  src/animation/animation.h
+target_include_directories(Celeste-like PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
 target_compile_definitions(Celeste-like PRIVATE

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "../render/texture.h"
-
-#include "../render/renderer.h"
+#include "render/paint.h"
 
 #include <vector>
 
@@ -49,7 +47,7 @@ public:
 
   float getY() const { return this->y; }
 
-  virtual void draw(Renderer *renderer) = 0;
+  virtual void draw(Paint &paint) = 0;
 };
 
 /** 容器组件 */
@@ -61,23 +59,4 @@ public:
   Container(int width, int height) : Component(width, height) {}
 
   void addComponent(Component *component);
-};
-
-class TextureComponent : public Component {
-protected:
-  Texture *texture;
-
-public:
-  TextureComponent(float width, float height, Texture *texture)
-      : Component(width, height) {
-    this->texture = texture;
-  }
-
-  TextureComponent(float width, float height, Texture *texture, float x,
-                   float y)
-      : Component(width, height, x, y) {
-    this->texture = texture;
-  }
-
-  void draw(Renderer *renderer) override;
 };

@@ -1,6 +1,4 @@
-#include "../animation/animation.h"
-
-#include "../component/component.h"
+#include "../asset/animation.h"
 
 #include <unordered_map>
 
@@ -33,21 +31,20 @@ public:
     return it->second.getCurrentFrame();
   }
 };
-
-class Entity : public TextureComponent {
-private:
-  /** 角色状态 */
-  EntityState state = EntityState::IDLE;
-
-protected:
-  /** 实体动画 */
-  EntityAnimationManager animationManager;
-
-public:
-  Entity(EntityAnimationManager manager)
-      : TextureComponent(50, 50, nullptr), animationManager(manager) {}
-
-  EntityState getState() { return this->state; }
-
-  void setState(EntityState state) { this->state = state; }
-};
+// class Entity : public TextureComponent {
+// private:
+//   /** 角色状态 */
+//   EntityState state = EntityState::IDLE;
+//
+// protected:
+//   /** 实体动画 */
+//   EntityAnimationManager animationManager;
+//
+// public:
+//   Entity(EntityAnimationManager manager)
+//       : TextureComponent(50, 50, nullptr), animationManager(manager) {}
+//
+//   EntityState getState() { return this->state; }
+//
+//   void setState(EntityState state) { this->state = state; }
+// };

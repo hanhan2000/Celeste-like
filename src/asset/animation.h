@@ -1,19 +1,7 @@
-#include "asset.h"
+#include "texture.h"
+
 #include <string>
 #include <vector>
-
-class Texture : public Asset {
-private:
-  unsigned char *pixels = nullptr;
-
-  int width = 0;
-  int height = 0;
-
-public:
-  ~Texture();
-
-  bool load(std::string path) override;
-};
 
 class Frame {
 private:
@@ -30,11 +18,17 @@ private:
 
   int currentFrame = 0;
 
+  std::string element;
+
+  std::string id;
+
 public:
+  static constexpr const char *TYPE_NAME = "animation";
+
   Animation();
   ~Animation();
 
-  bool load(std::string path) override;
+  bool load(const std::string &path) override;
 
   void play();
 

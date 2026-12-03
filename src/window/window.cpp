@@ -1,5 +1,6 @@
 #include "window.h"
 
+#include <GLFW/glfw3.h>
 #include <cstdio>
 #include <glad/gl.h>
 
@@ -104,7 +105,11 @@ bool Window::shouldClose() { return glfwWindowShouldClose(this->window); }
 void Window::pollEvents() { glfwPollEvents(); }
 
 void Window::destroy() {
-  glfwDestroyWindow(this->window);
+  if (this->window != nullptr) {
+    glfwDestroyWindow(this->window);
+    this->window = nullptr;
+  }
+
   glfwTerminate();
 }
 

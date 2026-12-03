@@ -1,3 +1,5 @@
+#pragma once
+
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -7,7 +9,7 @@ class Asset {
 public:
   virtual ~Asset() = default;
 
-  virtual bool load(std::string path);
+  virtual bool load(const std::string &path) = 0;
 };
 
 class AssetManager {
@@ -24,22 +26,28 @@ public:
   AssetManager(const AssetManager &) = delete;
   AssetManager &operator=(const AssetManager &) = delete;
 
-  template <typename T> T *get(const std::string key);
+  // template <typename T> T *get(const std::string key);
 
-  std::string getPath(std::string_view path) const {
-    if (path.size() == 0)
-      return this->root;
+  template <typename T> T *get(const std::string key) {
+    static_assert(std::is_base_of_v<Asset, T>, "T 必须继承 Asset");
 
-    if (path.front() == '/')
-      path.remove_prefix(1);
+    const std::string fullKey = std::string(T::TYPE_NAME) + ":" + key;
 
-    std::string result;
-    result.reserve(root.size() + 1 + path.size());
+    const auto it = this->assets.find(fullKey);
+    if (it != this->assets.end())
+      return static_cast<T *>(it->second);
 
-    result.append(root);
-    result.push_back('/');
-    result.append(path);
+    T *item = new T();
+    if (!item->load(this->getPath(key))) {
+      std::fprintf(stderr, "找不到资源: %s\n", fullKey.c_str());
+      this->failed.insert(fullKey);
+      delete item;
+      return nullptr;
+    }
 
-    return result;
+    this->assets.emplace(fullKey, item);
+    return item;
   }
+
+  std::string getPath(std::string_view path) const;
 };

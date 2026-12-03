@@ -2,7 +2,6 @@
 
 #include "../window/window.h"
 #include "shader.h"
-#include "texture.h"
 
 #include <cstdint>
 #include <vector>
@@ -35,6 +34,10 @@ private:
 
   void pushBatch(unsigned int texture);
 
+  void pushQuad(unsigned int texture, float x, float y, float width,
+                float height, float uStart, float vStart, float uEnd,
+                float vEnd, float r, float g, float b, float a);
+
 public:
   bool create(const std::string &vertexPath, const std::string &fragmentPath);
 
@@ -44,10 +47,13 @@ public:
 
   void flush();
 
-  void drawRect(float x, float y, float w, float h, float r, float g, float b,
-                float a);
+  void draw(unsigned int texture, float x, float y, float width, float height,
+            float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f);
 
-  void drawSprite(const Texture &texture, float x, float y);
+  void drawRect(float x, float y, float width, float height, float r, float g,
+                float b, float a);
+
+  // void drawSprite(const Texture &texture, float x, float y);
 
   void drawFrame(const WindowFrame &frame, float x, float y, float width,
                  float height);
