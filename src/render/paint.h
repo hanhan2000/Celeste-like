@@ -17,9 +17,9 @@ private:
   struct State {
     float offsetX = 0.0f;
     float offsetY = 0.0f;
-    float scaleX = 0.0f;
-    float scaleY = 0.0f;
-    float alpha = 0.0f;
+    float scaleX = 1.0f;
+    float scaleY = 1.0f;
+    float alpha = 1.0f;
   };
 
   State current;
@@ -49,10 +49,11 @@ public:
   void setAlpah(float alpha);
 
   void draw(unsigned const int texture, float x, float y, float width,
-            float height);
+            float height, float r = 1.0f, float g = 1.0f, float b = 1.0f,
+            float a = 1.0f);
 
-  void drawRect(float x, float y, float width, float height, float r, float g,
-                float b, float a);
+  void drawRect(float x, float y, float width, float height, float r = 1.0f,
+                float g = 1.0f, float b = 1.0f, float a = 1.0f);
 
   void drawString(const std::string &text, float x, float y);
 };

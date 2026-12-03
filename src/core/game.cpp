@@ -63,7 +63,8 @@ void Game::run() {
         "2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
 
     Paint paint(renderer);
-    paint.draw(texture->getId(), 20, 20, 50, 50);
+    paint.draw(texture->getId(), 20, 20, texture->getWidth(),
+               texture->getHeight(), 1.0f, 1.0f, 1.0f, 1.0f);
 
     this->windowFrame.unbind();
     renderer.begin(fbw, fbh);
