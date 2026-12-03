@@ -1,8 +1,10 @@
 #include "game.h"
 
-#include "../component/component.h"
-#include "../entity/player.h"
-#include "../render/renderer.h"
+// #include "../component/component.h"
+// #include "../entity/player.h"
+#include "asset/texture.h"
+#include "render/paint.h"
+#include "render/renderer.h"
 
 #include <GLFW/glfw3.h>
 #include <cmath>
@@ -10,7 +12,7 @@
 #include <glad/gl.h>
 #include <string>
 
-Game::Game() {
+Game::Game() : assetMananger(CELESTE_ASSET_DIR) {
   this->window.createWindow(800, 600, "Celeste-like");
   this->windowFrame.create(320, 180);
 }
@@ -27,7 +29,7 @@ void Game::run() {
 
   int x = 20, y = 20;
 
-  Player player;
+  // Player player;
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
 
@@ -54,8 +56,14 @@ void Game::run() {
     // renderer.flush();
 
     // Player 渲染尝试
-    player.draw(&renderer);
-    renderer.flush();
+    // player.draw(&renderer);
+    // renderer.flush();
+
+    Texture *texture = this->assetMananger.get<Texture>(
+        "2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
+
+    Paint paint(renderer);
+    paint.draw(texture->getId(), 20, 20, 50, 50);
 
     this->windowFrame.unbind();
     renderer.begin(fbw, fbh);
@@ -91,5 +99,4 @@ void Game::run() {
   }
 
   renderer.destroy();
-  this->window.destroy();
 }

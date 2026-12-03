@@ -38,6 +38,9 @@ private:
   GLFWwindow *window = nullptr;
 
 public:
+  Window() = default;
+  ~Window() { this->destroy(); }
+
   void createWindow(int width, int height, const char *title);
 
   bool shouldClose();

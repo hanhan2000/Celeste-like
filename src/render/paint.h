@@ -1,0 +1,58 @@
+/**
+ * 画笔
+ */
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+class Texture;
+class Renderer;
+
+class Paint {
+private:
+  Renderer &renderer;
+
+  struct State {
+    float offsetX = 0.0f;
+    float offsetY = 0.0f;
+    float scaleX = 0.0f;
+    float scaleY = 0.0f;
+    float alpha = 0.0f;
+  };
+
+  State current;
+
+  std::vector<State> stack;
+
+  float toScreenX(float x) const {
+    return x * this->current.scaleX + this->current.offsetX;
+  }
+
+  float toScreenY(float y) const {
+    return y * this->current.scaleY + this->current.offsetY;
+  }
+
+public:
+  explicit Paint(Renderer &renderer) : renderer(renderer) {}
+
+  Paint(const Paint &) = delete;
+  Paint &operator=(const Paint &) = delete;
+
+  void push(float offsetX, float offsetY);
+
+  void push(float offsetX, float offsetY, float scaleX, float scaleY);
+
+  void pop();
+
+  void setAlpah(float alpha);
+
+  void draw(unsigned const int texture, float x, float y, float width,
+            float height);
+
+  void drawRect(float x, float y, float width, float height, float r, float g,
+                float b, float a);
+
+  void drawString(const std::string &text, float x, float y);
+};

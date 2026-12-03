@@ -1,0 +1,22 @@
+#include "asset.h"
+#include <string>
+
+AssetManager::AssetManager(const std::string &root)
+    : root(root.ends_with("/") ? root.substr(0, root.size() - 1) : root) {}
+
+std::string AssetManager::getPath(std::string_view path) const {
+  if (path.size() == 0)
+    return this->root;
+
+  if (path.front() == '/')
+    path.remove_prefix(1);
+
+  std::string result;
+  result.reserve(root.size() + 1 + path.size());
+
+  result.append(root);
+  result.push_back('/');
+  result.append(path);
+
+  return result;
+}
