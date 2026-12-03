@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstdio>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -21,12 +23,10 @@ private:
 
 public:
   AssetManager(const std::string &root);
-  ~AssetManager() = default;
+  ~AssetManager();
 
   AssetManager(const AssetManager &) = delete;
   AssetManager &operator=(const AssetManager &) = delete;
-
-  // template <typename T> T *get(const std::string key);
 
   template <typename T> T *get(const std::string key) {
     static_assert(std::is_base_of_v<Asset, T>, "T 必须继承 Asset");

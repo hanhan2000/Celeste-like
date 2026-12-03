@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../window/window.h"
 #include "shader.h"
+#include "window/window.h"
 
 #include <cstdint>
 #include <vector>

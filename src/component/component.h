@@ -59,4 +59,6 @@ public:
   Container(int width, int height) : Component(width, height) {}
 
   void addComponent(Component *component);
+
+  void draw(Paint &paint) override;
 };

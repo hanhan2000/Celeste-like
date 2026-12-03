@@ -4,7 +4,6 @@
 #include <glad/gl.h>
 #include <sstream>
 
-#define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>
 
 unsigned int Shader::compile(unsigned int type, const std::string &source) {
