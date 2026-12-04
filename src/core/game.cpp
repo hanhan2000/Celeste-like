@@ -2,6 +2,7 @@
 
 // #include "../component/component.h"
 // #include "../entity/player.h"
+#include "asset/map_asset.h"
 #include "asset/texture.h"
 #include "render/paint.h"
 #include "render/renderer.h"
@@ -43,31 +44,46 @@ void Game::run() {
     this->windowFrame.bind();
     renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
 
-    // renderer.drawRect(0.0f, 0.0f, 60.0f, 40.0f, 0.90f, 0.30f, 0.30f, 1.0f);
-    // renderer.drawRect(250.0f, 130.0f, 60.0f, 40.0f, 0.30f, 0.90f,
-    // 0.30f, 1.0f);
-    // std::string assetDir = CELESTE_ASSET_DIR;
-    // Texture texture;
-    // texture.load(assetDir + "/entity/player/idle/0000.png");
+    // Texture *texture = this->assetMananger.get<Texture>(
+    //     "2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
     //
-    // TextureComponent textureComponent(50.0f, 50.0f, &texture, 0.0f, 0.0f);
-    // textureComponent.draw(&renderer);
-    //
-    // renderer.flush();
-
-    // Player 渲染尝试
-    // player.draw(&renderer);
-    // renderer.flush();
-
-    Texture *texture = this->assetMananger.get<Texture>(
-        "2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
-
-    Paint paint(renderer);
-    paint.draw(texture->getId(), 20, 20, texture->getWidth(),
-               texture->getHeight(), 1.0f, 1.0f, 1.0f, 1.0f);
+    // Paint paint(renderer);
+    // paint.draw(texture->getId(), 20, 20, texture->getWidth(),
+    //            texture->getHeight(), 1.0f, 1.0f, 1.0f, 1.0f);
 
     this->windowFrame.unbind();
     renderer.begin(fbw, fbh);
+
+    MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
+    if (map == nullptr)
+      return;
+
+    // const Level &room = map->getLevels().front();
+    const Level &room = map->getLevels().at(1);
+    Paint paint(renderer);
+    paint.push(-static_cast<float>(room.x), -static_cast<float>(room.y));
+
+    for (int row = 0; row < room.rows; ++row) {
+      for (int col = 0; col < room.cols; ++col) {
+        const char cell =
+            room.cells[static_cast<size_t>(row) * room.cols + col];
+
+        if (cell == '0')
+          continue;
+
+        const float px = static_cast<float>(col) * 8.0f;
+        const float py = static_cast<float>(row) * 8.0f;
+
+        if (cell == '1')
+          paint.drawRect(px, py, 8.0f, 8.0f, 0.30f, 0.50f, 0.85f, 1.0f);
+        else if (cell == '3')
+          paint.drawRect(px, py, 8.0f, 8.0f, 0.35f, 0.85f, 0.45f, 1.0f);
+        else
+          paint.drawRect(px, py, 8.0f, 8.0f, 0.90f, 0.70f, 0.30f, 1.0f);
+      }
+    }
+
+    paint.pop();
 
     const float scaleX = static_cast<float>(fbw) / LOGICAL_WDITH;
     const float scaleY = static_cast<float>(fbh) / LOGICAL_HEIGHT;
