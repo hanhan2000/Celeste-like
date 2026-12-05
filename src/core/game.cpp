@@ -1,9 +1,8 @@
 #include "game.h"
 
-// #include "../component/component.h"
-// #include "../entity/player.h"
 #include "asset/map_asset.h"
 #include "asset/texture.h"
+#include "asset/tileset.h"
 #include "render/paint.h"
 #include "render/renderer.h"
 
@@ -28,9 +27,13 @@ void Game::run() {
     return;
   }
 
-  int x = 20, y = 20;
+  MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
+  if (map == nullptr)
+    return;
 
-  // Player player;
+  Texture *snow =
+      this->assetMananger.get<Texture>("tilesets/foreground_3_snow.png");
+
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
 
@@ -44,24 +47,16 @@ void Game::run() {
     this->windowFrame.bind();
     renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
 
-    // Texture *texture = this->assetMananger.get<Texture>(
-    //     "2cf4ba2f-cc11-4c1a-b333-b28e955884a2.png");
-    //
-    // Paint paint(renderer);
-    // paint.draw(texture->getId(), 20, 20, texture->getWidth(),
-    //            texture->getHeight(), 1.0f, 1.0f, 1.0f, 1.0f);
-
-    this->windowFrame.unbind();
-    renderer.begin(fbw, fbh);
-
-    MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
-    if (map == nullptr)
-      return;
-
     // const Level &room = map->getLevels().front();
     const Level &room = map->getLevels().at(1);
+
+    const float cameraX = 0.0f;
+    const float cameraY = 0.0f;
+
     Paint paint(renderer);
-    paint.push(-static_cast<float>(room.x), -static_cast<float>(room.y));
+    // paint.push(-static_cast<float>(room.x), -static_cast<float>(room.y));
+
+    paint.push(-cameraX, -cameraY);
 
     for (int row = 0; row < room.rows; ++row) {
       for (int col = 0; col < room.cols; ++col) {
@@ -71,8 +66,12 @@ void Game::run() {
         if (cell == '0')
           continue;
 
-        const float px = static_cast<float>(col) * 8.0f;
-        const float py = static_cast<float>(row) * 8.0f;
+        // const float px = static_cast<float>(col) * 8.0f;
+        // const float py = static_cast<float>(row) * 8.0f;
+        const float px =
+            static_cast<float>(room.x) + static_cast<float>(col) * 8.0f;
+        const float py =
+            static_cast<float>(room.y) + static_cast<float>(row) * 8.0f;
 
         if (cell == '1')
           paint.drawRect(px, py, 8.0f, 8.0f, 0.30f, 0.50f, 0.85f, 1.0f);
@@ -84,6 +83,11 @@ void Game::run() {
     }
 
     paint.pop();
+
+    renderer.flush();
+
+    this->windowFrame.unbind();
+    renderer.begin(fbw, fbh);
 
     const float scaleX = static_cast<float>(fbw) / LOGICAL_WDITH;
     const float scaleY = static_cast<float>(fbh) / LOGICAL_HEIGHT;

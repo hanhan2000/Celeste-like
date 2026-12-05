@@ -33,6 +33,8 @@ add_executable(Celeste-like
   src/asset/texture.h
   src/asset/map_asset.cpp
   src/asset/map_asset.h
+  src/asset/tileset.cpp
+  src/asset/tileset.h
 
   src/core/game.cpp
   src/core/game.h

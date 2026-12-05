@@ -41,3 +41,12 @@ void Paint::drawRect(float x, float y, float width, float height, float r,
 void Paint::drawString(const std::string &text, float x, float y) {
   // 暂无实现
 }
+
+void Paint::drawRegion(unsigned int texture, float x, float y, float width,
+                       float height, float u0, float v0, float u1, float v1,
+                       float r, float g, float b, float a) {
+  this->renderer.drawRegion(texture, this->toScreenX(x), this->toScreenY(y),
+                            width * this->current.scaleX,
+                            height * this->current.scaleY, u0, v0, u1, v1, r, g,
+                            b, a * this->current.alpha);
+}

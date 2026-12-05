@@ -57,4 +57,9 @@ public:
 
   void drawFrame(const WindowFrame &frame, float x, float y, float width,
                  float height);
+
+  void drawRegion(unsigned int texture, float x, float y, float width,
+                  float height, float uStart, float vStart, float uEnd,
+                  float vEnd, float r = 1.0f, float g = 1.0f, float b = 1.0f,
+                  float a = 1.0);
 };
