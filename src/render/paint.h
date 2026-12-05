@@ -56,4 +56,9 @@ public:
                 float g = 1.0f, float b = 1.0f, float a = 1.0f);
 
   void drawString(const std::string &text, float x, float y);
+
+  void drawRegion(unsigned int texture, float x, float y, float width,
+                  float height, float u0, float v0, float u1, float v1,
+                  float r = 1.0f, float g = 1.0f, float b = 1.0f,
+                  float a = 1.0f);
 };

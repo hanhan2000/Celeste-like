@@ -170,3 +170,10 @@ void Renderer::drawFrame(const WindowFrame &frame, float x, float y,
   this->pushQuad(frame.getColorTexture(), x, y, width, height, 0.0f, 1.0f, 1.0f,
                  0.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 }
+
+void Renderer::drawRegion(unsigned int texture, float x, float y, float width,
+                          float height, float uStart, float vStart, float uEnd,
+                          float vEnd, float r, float g, float b, float a) {
+  this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd, r, g,
+                 b, a);
+}

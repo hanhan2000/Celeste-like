@@ -1,9 +1,9 @@
 #include "map_asset.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <filesystem>
 #include <fstream>
 #include <ios>
 #include <sstream>
@@ -340,7 +340,9 @@ bool MapAsset::load(const std::string &path) {
     std::string line;
 
     for (int row = 0; row < level.rows && std::getline(stream, line); ++row) {
-      for (int col = 0; col < level.cols; ++col) {
+      const int end = std::min(level.cols, static_cast<int>(line.size()));
+
+      for (int col = 0; col < end; ++col) {
         level.cells[static_cast<size_t>(row) * level.cols + col] = line[col];
       }
     }
