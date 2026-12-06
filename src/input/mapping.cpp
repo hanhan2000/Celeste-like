@@ -1,0 +1,24 @@
+#include "mapping.h"
+
+#include "input/action.h"
+#include <functional>
+#include <iterator>
+#include <vector>
+
+void InputMapping::bind(KeyCode key, std::vector<Action> actions) {
+  auto &vec = this->actions[std::move(key)];
+
+  vec.reserve(vec.size() + actions.size());
+  vec.insert(vec.end(), std::make_move_iterator(actions.begin()),
+             std::make_move_iterator(actions.end()));
+}
+
+void InputMapping::bind(KeyCode key, Action action) {
+  this->actions[std::move(key)].push_back(std::move(action));
+}
+
+void InputMapping::bind(KeyCode key, std::function<void()> handler) {
+  this->actions[std::move(key)].push_back(Action(handler));
+}
+
+void InputMapping::unbind(KeyCode key) { this->actions.erase(key); }

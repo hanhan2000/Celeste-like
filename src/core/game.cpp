@@ -2,7 +2,7 @@
 
 #include "asset/map_asset.h"
 #include "asset/texture.h"
-#include "asset/tileset.h"
+#include "input/mapping.h"
 #include "render/paint.h"
 #include "render/renderer.h"
 
@@ -15,6 +15,13 @@
 Game::Game() : assetMananger(CELESTE_ASSET_DIR) {
   this->window.createWindow(800, 600, "Celeste-like");
   this->windowFrame.create(320, 180);
+
+  InputMapping *mapping = new InputMapping();
+
+  mapping->bind(KeyCode::KEY_W, []() { std::printf("Hello World\n"); });
+
+  this->inputController =
+      new InputController(this->window.getHandle(), mapping);
 }
 
 void Game::run() {
@@ -36,6 +43,8 @@ void Game::run() {
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
+
+    this->inputController->update();
 
     GLFWwindow *handle = glfwGetCurrentContext();
     int fbw = 0;
