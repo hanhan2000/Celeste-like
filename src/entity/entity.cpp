@@ -1,12 +1,16 @@
 #include "entity.h"
 
-EntityAnimationManager::EntityAnimationManager(Animation idle, Animation run,
-                                               Animation jump,
-                                               Animation falling) {
-  this->animations.insert({EntityState::IDLE, idle});
-  this->animations.insert({EntityState::RUN, run});
-  this->animations.insert({EntityState::JUMP, jump});
-  this->animations.insert({EntityState::FALLING, falling});
+EntityAnimationManager::EntityAnimationManager() {
+  this->animations.insert({EntityState::RUN, {}});
+  this->animations.insert({EntityState::JUMP, {}});
+  this->animations.insert({EntityState::IDLE, {}});
+  this->animations.insert({EntityState::SNAKE, {}});
+  this->animations.insert({EntityState::FALLING, {}});
+}
+
+void EntityAnimationManager::setAnimation(EntityState state,
+                                          Animation animation) {
+  this->animations.insert_or_assign(state, animation);
 }
 
 void EntityAnimationManager::play(EntityState state) {
@@ -17,4 +21,9 @@ void EntityAnimationManager::play(EntityState state) {
   }
 
   this->animations.at(state).play();
+}
+
+void Entity::draw(Paint &paint) {
+  paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),
+             0, 0, 50, 50);
 }

@@ -60,6 +60,8 @@ target_include_directories(Celeste-like PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+# target_compile_options(Celeste-like PRIVATE -Wall -Wextra)
+
 target_compile_definitions(Celeste-like PRIVATE
   CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
   GLFW_INCLUDE_NONE

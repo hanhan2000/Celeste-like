@@ -2,6 +2,7 @@
 
 #include "asset/map_asset.h"
 #include "asset/texture.h"
+#include "entity/player.h"
 #include "input/mapping.h"
 #include "render/paint.h"
 #include "render/renderer.h"
@@ -40,6 +41,8 @@ void Game::run() {
 
   Texture *snow =
       this->assetMananger.get<Texture>("tilesets/foreground_3_snow.png");
+
+  Player player(&this->assetMananger);
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
@@ -92,6 +95,8 @@ void Game::run() {
     }
 
     paint.pop();
+
+    player.draw(paint);
 
     renderer.flush();
 

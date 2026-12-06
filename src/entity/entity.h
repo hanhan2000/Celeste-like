@@ -1,6 +1,8 @@
 #pragma once
 
-#include "../asset/animation.h"
+#include "asset/animation.h"
+#include "component/texture_component.h"
+#include "render/paint.h"
 
 #include <unordered_map>
 
@@ -9,6 +11,7 @@ enum EntityState {
   RUN,
   JUMP,
   FALLING,
+  SNAKE,
 };
 
 class EntityAnimationManager {
@@ -19,8 +22,10 @@ private:
   std::unordered_map<EntityState, Animation> animations;
 
 public:
-  EntityAnimationManager(Animation idle, Animation run, Animation jump,
-                         Animation falling);
+  EntityAnimationManager();
+  ~EntityAnimationManager();
+
+  void setAnimation(EntityState state, Animation animation);
 
   void play(EntityState state);
 
@@ -33,20 +38,20 @@ public:
     return it->second.getCurrentFrame();
   }
 };
-// class Entity : public TextureComponent {
-// private:
-//   /** 角色状态 */
-//   EntityState state = EntityState::IDLE;
-//
-// protected:
-//   /** 实体动画 */
-//   EntityAnimationManager animationManager;
-//
-// public:
-//   Entity(EntityAnimationManager manager)
-//       : TextureComponent(50, 50, nullptr), animationManager(manager) {}
-//
-//   EntityState getState() { return this->state; }
-//
-//   void setState(EntityState state) { this->state = state; }
-// };
+
+// 不出意外，此类未来将重构
+class Entity : public TextureComponent {
+protected:
+  EntityAnimationManager *animationManager;
+
+  EntityState state = EntityState::IDLE;
+
+public:
+  Entity(int width, int height) : TextureComponent(width, height, nullptr) {}
+
+  EntityState getState() { return this->state; }
+
+  void setState(EntityState state) { this->state = state; }
+
+  void draw(Paint &paint) override;
+};
