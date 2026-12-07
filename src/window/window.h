@@ -43,6 +43,8 @@ public:
 
   void createWindow(int width, int height, const char *title);
 
+  GLFWwindow *getHandle() { return this->window; }
+
   bool shouldClose();
 
   void pollEvents();

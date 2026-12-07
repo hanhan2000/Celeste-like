@@ -48,11 +48,22 @@ add_executable(Celeste-like
   src/entity/entity.h
   src/entity/player.cpp
   src/entity/player.h
+
+  src/input/action.h
+  src/input/controller.cpp
+  src/input/controller.h
+  src/input/mapping.cpp
+  src/input/mapping.h
+
+  src/scenes/scene.cpp
+  src/scenes/scene.h
 )
 
 target_include_directories(Celeste-like PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+
+# target_compile_options(Celeste-like PRIVATE -Wall -Wextra)
 
 target_compile_definitions(Celeste-like PRIVATE
   CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"

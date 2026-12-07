@@ -12,6 +12,8 @@ private:
 public:
   Frame(Texture *texture) : texture(texture) {}
   ~Frame();
+
+  Texture *getTexture() const { return this->texture; }
 };
 
 class Animation : public Asset {

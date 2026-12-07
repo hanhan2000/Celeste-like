@@ -1,22 +1,30 @@
+#pragma once
+
+#include "asset/animation.h"
 #include "entity.h"
 
-// class Player : public Entity {
-// private:
-//   const char *name;
-//
-//   static EntityAnimationManager constractor() {
-//     Animation idle("entity/player/idle");
-//     Animation run("entity/player/idle");
-//     Animation jump("entity/player/idle");
-//     Animation falling("entity/player/idle");
-//
-//     EntityAnimationManager animationManager(idle, run, jump, falling);
-//
-//     return animationManager;
-//   }
-//
-// public:
-//   Player() : Entity(constractor()) {};
-//
-//   void draw(Renderer *renderer) override;
-// };
+#include "asset/asset.h"
+
+class Player : public Entity {
+private:
+  const char *name;
+  AssetManager *assetManager;
+
+  static EntityAnimationManager constractor() {
+    return EntityAnimationManager();
+  }
+
+public:
+  // 简单编写构造方法，未来可能重构 Entity 相关实现
+  Player(AssetManager *assetManager) : Entity(50, 50) {
+    this->assetManager = assetManager;
+
+    EntityAnimationManager *animationManager = new EntityAnimationManager();
+
+    animationManager->setAnimation(
+        EntityState::IDLE,
+        *this->assetManager->get<Animation>("entity/player/idle"));
+
+    this->animationManager = animationManager;
+  }
+};

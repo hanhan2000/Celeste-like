@@ -9,6 +9,8 @@
 #include <nlohmann/json_fwd.hpp>
 #include <string>
 
+Animation::Animation() {}
+
 Animation::~Animation() {
   this->id.clear();
   this->element.clear();
