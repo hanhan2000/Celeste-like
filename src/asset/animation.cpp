@@ -1,6 +1,9 @@
 #include "animation.h"
 #include "asset/texture.h"
 
+#include <GLFW/glfw3.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -66,7 +69,9 @@ bool Animation::load(const std::string &animFolder) {
         continue;
       }
 
-      Frame *frame = new Frame(texture);
+      float in = element.at("in");
+      float out = element.at("out");
+      Frame *frame = new Frame(in, out, texture);
       this->frames.emplace_back(frame);
     }
   } catch (const nlohmann::json::exception &e) {
@@ -79,9 +84,27 @@ bool Animation::load(const std::string &animFolder) {
 
 void Animation::play() {
   // 后续实现时间戳
-  this->currentFrame = this->currentFrame + 1 >= this->frames.size()
-                           ? 0
-                           : this->currentFrame + 1;
+  // this->currentFrame = this->currentFrame + 1 >= this->frames.size()
+  //                          ? 0
+  //                          : this->currentFrame + 1;
+
+  // 考虑一下，是否外层套一层类似 tick 计算
+  // 抵消此处计算
+  double now = glfwGetTime();
+  float dt = std::min(static_cast<float>(now - this->last), 1.0f);
+
+  this->last = now;
+  this->elapsed += dt;
+
+  const float total = this->frames.back()->getOut();
+  this->elapsed = std::fmod(this->elapsed, total);
+
+  const auto it = std::upper_bound(
+      this->frames.begin(), this->frames.end(), this->elapsed,
+      [](float value, const Frame *frame) { return value < frame->getIn(); });
+
+  this->currentFrame =
+      std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
 }
 
 Frame *Animation::getCurrentFrame() {
@@ -91,7 +114,14 @@ Frame *Animation::getCurrentFrame() {
   return this->frames[this->currentFrame];
 }
 
+Frame *Animation::getNextFrame() {
+  return this->currentFrame + 1 >= this->frames.size()
+             ? this->frames.front()
+             : this->frames[this->currentFrame + 1];
+}
+
 void Animation::clear() {
-  this->frames.clear();
   this->currentFrame = 0;
+  this->elapsed = 0.0f;
+  this->last = 0.0f;
 }

@@ -4,6 +4,7 @@
 #include "asset/texture.h"
 #include "entity/player.h"
 #include "render/paint.h"
+#include <utility>
 
 class Scene {
 public:
@@ -28,7 +29,7 @@ private:
 
 public:
   GameScene(Player player, MapAsset *map, Texture *tilesets)
-      : player(player), map(map), tilesets(tilesets) {}
+      : player(std::move(player)), map(map), tilesets(tilesets) {}
 
   void open() override;
 

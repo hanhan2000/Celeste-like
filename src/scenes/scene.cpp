@@ -34,4 +34,6 @@ void GameScene::update(Paint &paint) {
 
   paint.draw(this->tilesets->getId(), 0, 0, this->tilesets->getWidth(),
              this->tilesets->getHeight());
+
+  this->player.draw(paint);
 }

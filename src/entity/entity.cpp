@@ -24,6 +24,8 @@ void EntityAnimationManager::play(EntityState state) {
 }
 
 void Entity::draw(Paint &paint) {
+  this->animationManager->play(this->state);
+
   paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),
              0, 0, 50, 50);
 }
