@@ -37,6 +37,10 @@ void Game::run() {
   }
 
   Player player(&this->assetMananger);
+  MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
+  GameScene scene(
+      player, map,
+      this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
@@ -53,30 +57,14 @@ void Game::run() {
     this->windowFrame.bind();
     renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
 
-    // const Level &room = map->getLevels().front();
-
-    MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
-    const Level &room = map->getLevels().at(1);
-
     const float cameraX = 0.0f;
     const float cameraY = 0.0f;
 
     Paint paint(renderer);
-    // paint.push(-static_cast<float>(room.x), -static_cast<float>(room.y));
-
-    // paint.push(-cameraX, -cameraY);
-
-    Player player(&this->assetMananger);
-
-    GameScene scene(
-        player, map,
-        this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
 
     scene.update(paint);
 
     paint.pop();
-
-    player.draw(paint);
 
     renderer.flush();
 

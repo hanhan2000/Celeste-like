@@ -4,6 +4,7 @@
 #include "component/texture_component.h"
 #include "render/paint.h"
 
+#include <glad/gl.h>
 #include <unordered_map>
 
 enum EntityState {
@@ -30,12 +31,7 @@ public:
   void play(EntityState state);
 
   Frame *getCurrentFrame() {
-    auto it = this->animations.find(this->currentState);
-
-    if (it == this->animations.end())
-      return nullptr;
-
-    return it->second.getCurrentFrame();
+    return this->animations.at(this->currentState).getCurrentFrame();
   }
 };
 
