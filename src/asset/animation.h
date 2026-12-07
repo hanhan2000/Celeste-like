@@ -7,17 +7,21 @@
 
 class Frame {
 private:
-  float time;
+  float in = 0.0f;
+  float out = 0.0f;
 
   Texture *texture = nullptr;
 
 public:
-  Frame(float time, Texture *texture) : time(time), texture(texture) {}
+  Frame(float in, float out, Texture *texture)
+      : in(in), out(out), texture(texture) {}
   ~Frame();
 
   Texture *getTexture() const { return this->texture; }
 
-  float getTime() const { return this->time; }
+  float getIn() const { return this->in; }
+
+  float getOut() const { return this->out; }
 };
 
 class Animation : public Asset {
@@ -30,7 +34,7 @@ private:
 
   bool loop = false;
   int currentFrame = 0;
-  float elasped = 0.0f;
+  float elapsed = 0.0f;
   float last = 0.0f;
 
 public:
