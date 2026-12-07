@@ -6,6 +6,7 @@
 #include "input/mapping.h"
 #include "render/paint.h"
 #include "render/renderer.h"
+#include "scenes/scene.h"
 
 #include <GLFW/glfw3.h>
 #include <cmath>
@@ -35,13 +36,6 @@ void Game::run() {
     return;
   }
 
-  MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
-  if (map == nullptr)
-    return;
-
-  Texture *snow =
-      this->assetMananger.get<Texture>("tilesets/foreground_3_snow.png");
-
   Player player(&this->assetMananger);
 
   while (!this->window.shouldClose()) {
@@ -60,6 +54,8 @@ void Game::run() {
     renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
 
     // const Level &room = map->getLevels().front();
+
+    MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
     const Level &room = map->getLevels().at(1);
 
     const float cameraX = 0.0f;
@@ -68,31 +64,15 @@ void Game::run() {
     Paint paint(renderer);
     // paint.push(-static_cast<float>(room.x), -static_cast<float>(room.y));
 
-    paint.push(-cameraX, -cameraY);
+    // paint.push(-cameraX, -cameraY);
 
-    for (int row = 0; row < room.rows; ++row) {
-      for (int col = 0; col < room.cols; ++col) {
-        const char cell =
-            room.cells[static_cast<size_t>(row) * room.cols + col];
+    Player player(&this->assetMananger);
 
-        if (cell == '0')
-          continue;
+    GameScene scene(
+        player, map,
+        this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
 
-        // const float px = static_cast<float>(col) * 8.0f;
-        // const float py = static_cast<float>(row) * 8.0f;
-        const float px =
-            static_cast<float>(room.x) + static_cast<float>(col) * 8.0f;
-        const float py =
-            static_cast<float>(room.y) + static_cast<float>(row) * 8.0f;
-
-        if (cell == '1')
-          paint.drawRect(px, py, 8.0f, 8.0f, 0.30f, 0.50f, 0.85f, 1.0f);
-        else if (cell == '3')
-          paint.drawRect(px, py, 8.0f, 8.0f, 0.35f, 0.85f, 0.45f, 1.0f);
-        else
-          paint.drawRect(px, py, 8.0f, 8.0f, 0.90f, 0.70f, 0.30f, 1.0f);
-      }
-    }
+    scene.update(paint);
 
     paint.pop();
 

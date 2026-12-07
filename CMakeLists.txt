@@ -54,6 +54,9 @@ add_executable(Celeste-like
   src/input/controller.h
   src/input/mapping.cpp
   src/input/mapping.h
+
+  src/scenes/scene.cpp
+  src/scenes/scene.h
 )
 
 target_include_directories(Celeste-like PRIVATE
