@@ -1,7 +1,6 @@
 #pragma once
 
 #include <GLFW/glfw3.h>
-#include <algorithm>
 #include <functional>
 
 // 封装 GLFW 键码，不直接与 GLFW 交互

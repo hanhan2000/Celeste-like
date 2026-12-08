@@ -2,8 +2,8 @@
 
 #include "component.h"
 
-#include "asset/texture.h"
-#include "render/paint.h"
+#include "engine/asset/texture.h"
+#include "engine/render/paint.h"
 
 class TextureComponent : public Component {
 protected:

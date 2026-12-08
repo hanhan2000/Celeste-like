@@ -1,7 +1,7 @@
 #include "scene.h"
 
-#include "asset/map_asset.h"
-#include "asset/texture.h"
+#include "engine/asset/map_asset.h"
+#include "engine/asset/texture.h"
 
 void GameScene::open() {}
 

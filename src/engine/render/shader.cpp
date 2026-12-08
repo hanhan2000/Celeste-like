@@ -1,4 +1,5 @@
 #include "shader.h"
+
 #include <cstdio>
 #include <fstream>
 #include <glad/gl.h>

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "asset/animation.h"
-#include "component/texture_component.h"
-#include "render/paint.h"
+#include "engine/asset/animation.h"
+#include "engine/component/texture_component.h"
+#include "engine/render/paint.h"
 
 #include <glad/gl.h>
 #include <unordered_map>

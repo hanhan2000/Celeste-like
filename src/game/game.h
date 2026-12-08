@@ -1,8 +1,8 @@
 #pragma once
 
-#include "asset/asset.h"
-#include "input/controller.h"
-#include "window/window.h"
+#include "engine/asset/asset.h"
+#include "engine/input/controller.h"
+#include "engine/window/window.h"
 
 class Game {
 private:

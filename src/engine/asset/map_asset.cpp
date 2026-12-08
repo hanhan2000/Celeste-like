@@ -1,13 +1,16 @@
 #include "map_asset.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <ios>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -310,10 +313,51 @@ BinaryPacker::lookupAt(const std::vector<std::string> &lookup, size_t index) {
   return lookup[index];
 }
 
+static void dumpElement(const Element &element, int depth) {
+  const std::string pad(static_cast<size_t>(depth) * 2, ' ');
+
+  std::printf("%s<%s", pad.c_str(), element.name.c_str());
+
+  for (const auto &[key, value] : element.attributes) {
+    std::visit(
+        [&](const auto &v) {
+          using T = std::decay_t<decltype(v)>;
+
+          if constexpr (std::is_same_v<T, std::string>) {
+            if (v.size() > 60)
+              std::printf(" %s=<%zu chars>", key.c_str(), v.size());
+            else
+              std::printf(" %s=\"%s\"", key.c_str(), v.c_str());
+          } else if constexpr (std::is_same_v<T, bool>) {
+            std::printf(" %s=%s", key.c_str(), v ? "true" : "false");
+          } else if constexpr (std::is_same_v<T, float>) {
+            std::printf(" %s=%g", key.c_str(), static_cast<double>(v));
+          } else {
+            std::printf(" %s=%lld", key.c_str(), static_cast<long long>(v));
+          }
+        },
+        value);
+  }
+
+  if (element.children.empty()) {
+    std::printf("/>\n");
+    return;
+  }
+
+  std::printf(">\n");
+
+  for (const auto &child : element.children)
+    dumpElement(child, depth + 1);
+
+  std::printf("%s</%s>\n", pad.c_str(), element.name.c_str());
+}
+
 bool MapAsset::load(const std::string &path) {
   Element root;
   if (!BinaryPacker::load(path, root))
     return false;
+
+  dumpElement(root, 0);
 
   const Element *levelsNode = root.find("levels");
   if (levelsNode == nullptr)
@@ -351,4 +395,16 @@ bool MapAsset::load(const std::string &path) {
   }
 
   return !this->levels.empty();
+}
+
+bool Level::isSolid(int col, int row) const {
+  if (col < 0 || row < 0 || col >= this->cols || row >= this->rows)
+    return true;
+
+  return this->cells[static_cast<size_t>(row) * this->cols + col] != '0';
+}
+
+bool Level::isSolidAt(int worldX, int worldY) const {
+  return this->isSolid(static_cast<int>(std::floor(worldX - this->x / 8.0f)),
+                       static_cast<int>(std::floor(worldY - this->y / 8.0f)));
 }

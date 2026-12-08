@@ -1,4 +1,4 @@
-#include "input/mapping.h"
+#include "engine/input/mapping.h"
 
 #include <GLFW/glfw3.h>
 

@@ -1,12 +1,12 @@
 #include "game.h"
 
-#include "asset/map_asset.h"
-#include "asset/texture.h"
-#include "entity/player.h"
-#include "input/mapping.h"
-#include "render/paint.h"
-#include "render/renderer.h"
-#include "scenes/scene.h"
+#include "engine/asset/map_asset.h"
+#include "engine/asset/texture.h"
+#include "engine/entity/player.h"
+#include "engine/input/mapping.h"
+#include "engine/render/paint.h"
+#include "engine/render/renderer.h"
+#include "engine/scenes/scene.h"
 
 #include <GLFW/glfw3.h>
 #include <cmath>

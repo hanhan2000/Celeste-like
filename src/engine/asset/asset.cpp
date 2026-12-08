@@ -1,4 +1,5 @@
 #include "asset.h"
+
 #include <string>
 
 AssetManager::AssetManager(const std::string &root)

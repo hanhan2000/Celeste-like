@@ -1,9 +1,9 @@
 #pragma once
 
-#include "asset/map_asset.h"
-#include "asset/texture.h"
-#include "entity/player.h"
-#include "render/paint.h"
+#include "engine/asset/map_asset.h"
+#include "engine/asset/texture.h"
+#include "engine/entity/player.h"
+#include "engine/render/paint.h"
 #include <utility>
 
 class Scene {

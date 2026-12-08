@@ -1,9 +1,9 @@
 #pragma once
 
-#include "asset/animation.h"
+#include "engine/asset/animation.h"
 #include "entity.h"
 
-#include "asset/asset.h"
+#include "engine/asset/asset.h"
 
 class Player : public Entity {
 private:

@@ -15,48 +15,48 @@ find_package(nlohmann_json REQUIRED)
 add_executable(Celeste-like
   src/main.cpp
 
-  src/window/window.cpp
-  src/window/window.h
+  src/engine/window/window.cpp
+  src/engine/window/window.h
 
-  src/render/shader.cpp
-  src/render/shader.h
-  src/render/renderer.cpp
-  src/render/renderer.h
-  src/render/paint.cpp
-  src/render/paint.h
+  src/engine/render/shader.cpp
+  src/engine/render/shader.h
+  src/engine/render/renderer.cpp
+  src/engine/render/renderer.h
+  src/engine/render/paint.cpp
+  src/engine/render/paint.h
 
-  src/asset/asset.cpp
-  src/asset/asset.h
-  src/asset/animation.cpp
-  src/asset/animation.h
-  src/asset/texture.cpp
-  src/asset/texture.h
-  src/asset/map_asset.cpp
-  src/asset/map_asset.h
-  src/asset/tileset.cpp
-  src/asset/tileset.h
+  src/engine/asset/asset.cpp
+  src/engine/asset/asset.h
+  src/engine/asset/animation.cpp
+  src/engine/asset/animation.h
+  src/engine/asset/texture.cpp
+  src/engine/asset/texture.h
+  src/engine/asset/map_asset.cpp
+  src/engine/asset/map_asset.h
+  src/engine/asset/tileset.cpp
+  src/engine/asset/tileset.h
 
-  src/core/game.cpp
-  src/core/game.h
+  src/game/game.cpp
+  src/game/game.h
 
-  src/component/component.cpp
-  src/component/component.h
-  src/component/texture_component.cpp
-  src/component/texture_component.h
+  src/engine/component/component.cpp
+  src/engine/component/component.h
+  src/engine/component/texture_component.cpp
+  src/engine/component/texture_component.h
 
-  src/entity/entity.cpp
-  src/entity/entity.h
-  src/entity/player.cpp
-  src/entity/player.h
+  src/engine/entity/entity.cpp
+  src/engine/entity/entity.h
+  src/engine/entity/player.cpp
+  src/engine/entity/player.h
 
-  src/input/action.h
-  src/input/controller.cpp
-  src/input/controller.h
-  src/input/mapping.cpp
-  src/input/mapping.h
+  src/engine/input/action.h
+  src/engine/input/controller.cpp
+  src/engine/input/controller.h
+  src/engine/input/mapping.cpp
+  src/engine/input/mapping.h
 
-  src/scenes/scene.cpp
-  src/scenes/scene.h
+  src/engine/scenes/scene.cpp
+  src/engine/scenes/scene.h
 )
 
 target_include_directories(Celeste-like PRIVATE

@@ -1,6 +1,6 @@
 #include "mapping.h"
 
-#include "input/action.h"
+#include "engine/input/action.h"
 #include <functional>
 #include <iterator>
 #include <vector>

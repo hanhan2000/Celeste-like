@@ -1,6 +1,7 @@
 #pragma once
 
 #include "asset.h"
+
 #include <string>
 #include <vector>
 
@@ -16,6 +17,10 @@ struct Level {
   int rows = 0;
 
   std::vector<char> cells;
+
+  bool isSolid(int col, int row) const;
+
+  bool isSolidAt(int worldX, int worldY) const;
 };
 
 class MapAsset : public Asset {
