@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/physics/vec.h"
+#include <nlohmann/detail/input/position_t.hpp>
 
 // 考虑是否采用其他方式描述
 enum BodyMode { STATIC, DYNAMIC, KINEMATIC };
@@ -20,9 +21,11 @@ private:
   bool collidesTerrian = true;
 
 public:
-  Vec2 getPosition() const { return this->position; }
+  Vec2 &getPosition() { return this->position; }
+  const Vec2 &getPosition() const { return this->position; }
 
-  Vec2 getVelocity() { return this->velocity; }
+  Vec2 &getVelocity() { return this->velocity; }
+  const Vec2 &getVelocity() const { return this->velocity; }
 
   float getGravityScale() { return this->gravityScale; }
 

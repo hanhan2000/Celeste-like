@@ -21,7 +21,7 @@ void Physics2D::integrate(float dt) {
     if (body->getMode() != BodyMode::DYNAMIC)
       continue;
 
-    body->getVelocity() = this->gravity * (body->getGravityScale() * dt);
+    body->getVelocity() += this->gravity * (body->getGravityScale() * dt);
   }
 }
 
@@ -33,28 +33,37 @@ void Physics2D::moveTerrian(float dt) {
     if (body->getMode() == BodyMode::STATIC || !body->getCollidesTerrian())
       continue;
 
-    body->getPosition().setX(body->getPosition().getX() +
-                             body->getVelocity().getX() * dt);
-    body->getVelocity().setX(0.0f);
+    Vec2 &pos = body->getPosition();
+    Vec2 &vel = body->getVelocity();
+    const Vec2 size = body->getSize();
 
-    body->getPosition().setY(body->getVelocity().getY() * dt);
-    if (this->terrian->isSolidRect(
-            body->getPosition().getX(), body->getPosition().getY(),
-            body->getSize().getX(), body->getSize().getY())) {
-      body->getPosition().setX(body->getPosition().getX() -
-                               body->getVelocity().getX() * dt);
+    const float oldX = pos.getX();
+    pos.setX(oldX + vel.getX() * dt);
 
-      if (body->getVelocity().getY() > 0.0f)
+    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
+                                   size.getY())) {
+      pos.setX(oldX);
+      vel.setX(0.0f);
+    }
+
+    const float oldY = pos.getY();
+    pos.setY(oldY + vel.getY() * dt);
+
+    if (this->terrian->isSolidRect(pos.getY(), pos.getY(), size.getX(),
+                                   size.getY())) {
+      pos.setY(oldY);
+
+      if (vel.getY() > 0.0f)
         body->setGrounded(true);
 
-      body->getVelocity().setY(0.0f);
+      vel.setY(0);
     }
   }
 }
 
 void Physics2D::detectePairs() {
-  for (size_t i = 0; i < this->bodies.size(); ++i) {
-    for (size_t j = 0; j < this->bodies.size(); ++j) {
+  for (size_t i = 0; i < this->bodies.size(); i++) {
+    for (size_t j = i + 1; j < this->bodies.size(); j++) {
       Body2D *a = this->bodies[i];
       Body2D *b = this->bodies[j];
 
@@ -77,11 +86,12 @@ void Physics2D::addBody(Body2D *body) {
 }
 
 void Physics2D::removeBody(Body2D *body) {
-  for (auto it = this->bodies.begin(); it != this->bodies.end(); ++it) {
+  for (auto it = this->bodies.begin(); it != this->bodies.end(); it++) {
     if (*it != body)
       continue;
 
     this->bodies.erase(it);
+    return;
   }
 }
 

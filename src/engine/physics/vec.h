@@ -23,26 +23,26 @@ public:
     return {this->x * scalar, this->y * scalar};
   }
 
-  Vec2 operator+=(const Vec2 &other) {
+  Vec2 &operator+=(const Vec2 &other) {
     this->x += other.x;
     this->y += other.y;
     return *this;
   }
 
-  Vec2 operator-=(const Vec2 &other) {
+  Vec2 &operator-=(const Vec2 &other) {
     this->x -= other.x;
     this->y -= other.y;
     return *this;
   }
 
   float getX() const { return this->x; }
-  Vec2 setX(float x) {
+  Vec2 &setX(float x) {
     this->x = x;
     return *this;
   }
 
   float getY() const { return this->y; }
-  Vec2 setY(float y) {
+  Vec2 &setY(float y) {
     this->y = y;
     return *this;
   }
