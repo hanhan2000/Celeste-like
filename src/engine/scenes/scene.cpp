@@ -10,8 +10,7 @@ void GameScene::update(Paint &paint) {
 
   for (int row = 0; row < level.getRows(); ++row) {
     for (int col = 0; col < level.getCols(); ++col) {
-      const char cell =
-          level.getCells()[static_cast<size_t>(row) * level.getCols() + col];
+      const char cell = level.getCell(col, row);
 
       if (cell == '0')
         continue;

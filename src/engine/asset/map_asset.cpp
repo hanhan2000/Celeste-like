@@ -378,8 +378,7 @@ bool MapAsset::load(const std::string &path) {
     if (solidNode == nullptr)
       continue;
 
-    level.getCells().assign(
-        static_cast<size_t>(level.getCols() * level.getRows()), '0');
+    level.resizeCells(level.getWidth() / 8, level.getHeight() / 8);
 
     std::istringstream stream(solidNode->getString("innerText"));
     std::string line;
@@ -388,10 +387,8 @@ bool MapAsset::load(const std::string &path) {
          ++row) {
       const int end = std::min(level.getCols(), static_cast<int>(line.size()));
 
-      for (int col = 0; col < end; ++col) {
-        level.getCells()[static_cast<size_t>(row) * level.getCols() + col] =
-            line[col];
-      }
+      for (int col = 0; col < end; ++col)
+        level.setCell(col, row, line[col]);
     }
 
     this->levels.push_back(std::move(level));

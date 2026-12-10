@@ -1,6 +1,6 @@
 #pragma once
 
-#include "asset.h"
+#include "engine/asset/asset.h"
 #include "engine/physics/terrian.h"
 
 #include <string>
@@ -42,8 +42,26 @@ public:
   int getRows() const { return this->rows; }
   void setRows(int rows) { this->rows = rows; }
 
-  std::vector<char> &getCells() { return this->cells; }
-  const std::vector<char> &getCells() const { return this->cells; }
+  void resizeCells(int cols, int rows) {
+    this->cols = cols;
+    this->rows = rows;
+
+    this->cells.assign(static_cast<size_t>(cols * rows), '0');
+  }
+
+  void setCell(int col, int row, char value) {
+    if (col < 0 || row < 0 || col >= this->cols || row >= this->rows)
+      return;
+
+    this->cells[static_cast<size_t>(row) * this->cols + col] = value;
+  }
+
+  char getCell(int col, int row) const {
+    if (col < 0 || row < 0 || col >= this->cols || row >= this->rows)
+      return '0';
+
+    return this->cells[static_cast<size_t>(row) * this->cols + col];
+  }
 
   bool isSolid(int col, int row) const;
 
