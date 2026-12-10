@@ -27,7 +27,7 @@ public:
   int getX() const { return this->x; }
   void setX(int x) { this->x = x; }
 
-  int getY() { return this->y; }
+  int getY() const { return this->y; }
   void setY(int y) { this->y = y; }
 
   int getWidth() const { return this->width; }
@@ -36,13 +36,14 @@ public:
   int getHeight() const { return this->height; }
   void setHeight(int height) { this->height = height; }
 
-  int getCols() { return this->cols; }
+  int getCols() const { return this->cols; }
   void setCols(int cols) { this->cols = cols; }
 
-  int getRows() { return this->rows; }
+  int getRows() const { return this->rows; }
   void setRows(int rows) { this->rows = rows; }
 
   std::vector<char> &getCells() { return this->cells; }
+  const std::vector<char> &getCells() const { return this->cells; }
 
   bool isSolid(int col, int row) const;
 

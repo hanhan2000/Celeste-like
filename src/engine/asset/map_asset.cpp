@@ -408,18 +408,18 @@ bool Level::isSolid(int col, int row) const {
 }
 
 bool Level::isSolidAt(int worldX, int worldY) const {
-  return this->isSolid(static_cast<int>(std::floor(worldX - this->x / 8.0f)),
-                       static_cast<int>(std::floor(worldY - this->y / 8.0f)));
+  return this->isSolid(static_cast<int>(std::floor((worldX - this->x) / 8.0f)),
+                       static_cast<int>(std::floor((worldY - this->y) / 8.0f)));
 }
 
 bool Level::isSolidRect(float x, float y, float width, float height) const {
-  const int left = static_cast<int>(std::floor((x - this->x) / 0.8f));
+  const int left = static_cast<int>(std::floor((x - this->x) / 8.0f));
   const int right =
-      static_cast<int>(std::floor((x + width - 1.0f - this->x) / 0.8f));
+      static_cast<int>(std::floor((x + width - 1.0f - this->x) / 8.0f));
 
-  const int top = static_cast<int>(std::floor((y - this->y) / 0.8f));
+  const int top = static_cast<int>(std::floor((y - this->y) / 8.0f));
   const int bottom =
-      static_cast<int>(std::floor((y + height - 1.0f - this->y) / 0.8f));
+      static_cast<int>(std::floor((y + height - 1.0f - this->y) / 8.0f));
 
   for (int row = top; row <= bottom; row++) {
     for (int col = left; col <= right; col++) {

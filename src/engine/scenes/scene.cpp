@@ -6,7 +6,7 @@
 void GameScene::open() {}
 
 void GameScene::update(Paint &paint) {
-  Level level = map->getLevels().at(this->currentLevel);
+  const Level &level = map->getLevels().at(this->currentLevel);
 
   for (int row = 0; row < level.getRows(); ++row) {
     for (int col = 0; col < level.getCols(); ++col) {
@@ -16,8 +16,6 @@ void GameScene::update(Paint &paint) {
       if (cell == '0')
         continue;
 
-      // const float px = static_cast<float>(col) * 8.0f;
-      // const float py = static_cast<float>(row) * 8.0f;
       const float px =
           static_cast<float>(level.getX()) + static_cast<float>(col) * 8.0f;
       const float py =
