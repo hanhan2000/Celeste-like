@@ -365,29 +365,32 @@ bool MapAsset::load(const std::string &path) {
 
   for (const auto &node : levelsNode->children) {
     Level level;
-    level.name = node.getString("name");
-    level.x = node.getInt("x");
-    level.y = node.getInt("y");
-    level.width = node.getInt("width");
-    level.height = node.getInt("height");
+    level.setName(node.getString("name"));
+    level.setX(node.getInt("x"));
+    level.setY(node.getInt("y"));
+    level.setWidth(node.getInt("width"));
+    level.setHeight(node.getInt("height"));
 
-    level.cols = level.width / 8;
-    level.rows = level.height / 8;
+    level.setCols(level.getWidth() / 8);
+    level.setRows(level.getHeight() / 8);
 
     const Element *solidNode = node.find("solids");
     if (solidNode == nullptr)
       continue;
 
-    level.cells.assign(static_cast<size_t>(level.cols * level.rows), '0');
+    level.getCells().assign(
+        static_cast<size_t>(level.getCols() * level.getRows()), '0');
 
     std::istringstream stream(solidNode->getString("innerText"));
     std::string line;
 
-    for (int row = 0; row < level.rows && std::getline(stream, line); ++row) {
-      const int end = std::min(level.cols, static_cast<int>(line.size()));
+    for (int row = 0; row < level.getRows() && std::getline(stream, line);
+         ++row) {
+      const int end = std::min(level.getCols(), static_cast<int>(line.size()));
 
       for (int col = 0; col < end; ++col) {
-        level.cells[static_cast<size_t>(row) * level.cols + col] = line[col];
+        level.getCells()[static_cast<size_t>(row) * level.getCols() + col] =
+            line[col];
       }
     }
 
@@ -407,4 +410,25 @@ bool Level::isSolid(int col, int row) const {
 bool Level::isSolidAt(int worldX, int worldY) const {
   return this->isSolid(static_cast<int>(std::floor(worldX - this->x / 8.0f)),
                        static_cast<int>(std::floor(worldY - this->y / 8.0f)));
+}
+
+bool Level::isSolidRect(float x, float y, float width, float height) const {
+  const int left = static_cast<int>(std::floor((x - this->x) / 0.8f));
+  const int right =
+      static_cast<int>(std::floor((x + width - 1.0f - this->x) / 0.8f));
+
+  const int top = static_cast<int>(std::floor((y - this->y) / 0.8f));
+  const int bottom =
+      static_cast<int>(std::floor((y + height - 1.0f - this->y) / 0.8f));
+
+  for (int row = top; row <= bottom; row++) {
+    for (int col = left; col <= right; col++) {
+      if (!this->isSolid(col, row))
+        continue;
+
+      return true;
+    }
+  }
+
+  return false;
 }

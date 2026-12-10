@@ -8,10 +8,10 @@ void GameScene::open() {}
 void GameScene::update(Paint &paint) {
   Level level = map->getLevels().at(this->currentLevel);
 
-  for (int row = 0; row < level.rows; ++row) {
-    for (int col = 0; col < level.cols; ++col) {
+  for (int row = 0; row < level.getRows(); ++row) {
+    for (int col = 0; col < level.getCols(); ++col) {
       const char cell =
-          level.cells[static_cast<size_t>(row) * level.cols + col];
+          level.getCells()[static_cast<size_t>(row) * level.getCols() + col];
 
       if (cell == '0')
         continue;
@@ -19,9 +19,9 @@ void GameScene::update(Paint &paint) {
       // const float px = static_cast<float>(col) * 8.0f;
       // const float py = static_cast<float>(row) * 8.0f;
       const float px =
-          static_cast<float>(level.x) + static_cast<float>(col) * 8.0f;
+          static_cast<float>(level.getX()) + static_cast<float>(col) * 8.0f;
       const float py =
-          static_cast<float>(level.y) + static_cast<float>(row) * 8.0f;
+          static_cast<float>(level.getY()) + static_cast<float>(row) * 8.0f;
 
       if (cell == '1')
         paint.drawRect(px, py, 8.0f, 8.0f, 0.30f, 0.50f, 0.85f, 1.0f);

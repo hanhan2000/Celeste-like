@@ -23,7 +23,7 @@ void EntityAnimationManager::play(EntityState state) {
   this->animations.at(state).play();
 }
 
-void Entity::draw(Paint &paint) {
+void Entity2D::draw(Paint &paint) {
   this->animationManager->play(this->state);
 
   paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),

@@ -2,6 +2,8 @@
 
 #include "engine/asset/animation.h"
 #include "engine/component/texture_component.h"
+#include "engine/physics/body.h"
+#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 
 #include <glad/gl.h>
@@ -36,14 +38,16 @@ public:
 };
 
 // 不出意外，此类未来将重构
-class Entity : public TextureComponent {
+class Entity2D : public TextureComponent {
 protected:
   EntityAnimationManager *animationManager;
 
   EntityState state = EntityState::IDLE;
 
+  Body2D *body = nullptr;
+
 public:
-  Entity(int width, int height) : TextureComponent(width, height, nullptr) {}
+  Entity2D(int width, int height) : TextureComponent(width, height, nullptr) {}
 
   EntityState getState() { return this->state; }
 

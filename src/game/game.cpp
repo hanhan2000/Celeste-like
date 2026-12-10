@@ -3,6 +3,7 @@
 #include "engine/asset/map_asset.h"
 #include "engine/asset/texture.h"
 #include "engine/entity/player.h"
+#include "engine/input/action.h"
 #include "engine/input/mapping.h"
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
@@ -87,16 +88,6 @@ void Game::run() {
 
     if (glfwGetKey(handle, GLFW_KEY_ESCAPE) == GLFW_PRESS)
       glfwSetWindowShouldClose(handle, GLFW_TRUE);
-
-    // 简单交互逻辑尝试
-    // if (glfwGetKey(handle, GLFW_KEY_DOWN) == GLFW_PRESS)
-    //   y++;
-    // if (glfwGetKey(handle, GLFW_KEY_UP) == GLFW_PRESS)
-    //   y--;
-    // if (glfwGetKey(handle, GLFW_KEY_LEFT) == GLFW_PRESS)
-    //   x--;
-    // if (glfwGetKey(handle, GLFW_KEY_RIGHT) == GLFW_PRESS)
-    //   x++;
 
     this->window.swapBuffers();
   }
