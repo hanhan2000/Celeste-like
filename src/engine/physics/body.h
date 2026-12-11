@@ -1,14 +1,13 @@
 #pragma once
 
 #include "engine/physics/vec.h"
-#include <nlohmann/detail/input/position_t.hpp>
 
 // 考虑是否采用其他方式描述
 enum BodyMode { STATIC, DYNAMIC, KINEMATIC };
 
 class Body2D {
 private:
-  BodyMode mode;
+  BodyMode mode = BodyMode::STATIC;
 
   Vec2 position;
   Vec2 velocity;
@@ -23,6 +22,7 @@ private:
 public:
   Vec2 &getPosition() { return this->position; }
   const Vec2 &getPosition() const { return this->position; }
+  void setPosition(const Vec2 position) { this->position = position; }
 
   Vec2 &getVelocity() { return this->velocity; }
   const Vec2 &getVelocity() const { return this->velocity; }
@@ -30,6 +30,7 @@ public:
   float getGravityScale() { return this->gravityScale; }
 
   Vec2 getSize() const { return this->size; }
+  void setSize(const Vec2 &size) { this->size = size; }
 
   bool getGrounded() { return this->grounded; }
   void setGrounded(bool isGrounded) { this->grounded = isGrounded; }

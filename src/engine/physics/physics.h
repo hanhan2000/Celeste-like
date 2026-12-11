@@ -17,7 +17,7 @@ private:
 
   std::vector<Contact2D> contacts;
 
-  Terrian2D *terrian = nullptr;
+  const Terrian2D *terrian = nullptr;
 
   Vec2 gravity{0.0f, 900.0f};
 
@@ -33,6 +33,10 @@ public:
   void step(float dt) override;
 
   bool overlaps(const Body2D &a, const Body2D &b);
+
+  void setTerrian(const Terrian2D *terrian);
+
+  const std::vector<Contact2D> &getContacts() const;
 };
 
 class Physics3D : public Physics {

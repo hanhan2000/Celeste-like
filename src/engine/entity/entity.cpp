@@ -1,4 +1,6 @@
 #include "entity.h"
+#include "engine/physics/body.h"
+#include "engine/physics/vec.h"
 
 EntityAnimationManager::EntityAnimationManager() {
   this->animations.insert({EntityState::RUN, {}});
@@ -23,7 +25,21 @@ void EntityAnimationManager::play(EntityState state) {
   this->animations.at(state).play();
 }
 
-void Entity2D::draw(Paint &paint) {
+float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }
+
+void SimpleEntity2D::setX(float x) { this->body->getPosition().setX(x); }
+
+float SimpleEntity2D::getY() const { return this->body->getPosition().getY(); }
+
+void SimpleEntity2D::setY(float y) { this->body->getPosition().setY(y); }
+
+EntityState SimpleEntity2D::getState() const { return this->state; }
+
+void SimpleEntity2D::setState(EntityState state) { this->state = state; }
+
+Body2D *SimpleEntity2D::getBody() { return this->body; }
+
+void SimpleEntity2D::draw(Paint &paint) {
   this->animationManager->play(this->state);
 
   paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),

@@ -50,7 +50,6 @@ add_executable(Celeste-like
 
   src/engine/entity/entity.cpp
   src/engine/entity/entity.h
-  src/engine/entity/player.h
 
   src/engine/input/action.h
   src/engine/input/controller.cpp
@@ -58,11 +57,14 @@ add_executable(Celeste-like
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
-  src/engine/scenes/scene.cpp
   src/engine/scenes/scene.h
 
   src/game/game.cpp
   src/game/game.h
+
+  src/game/entity/player.h
+  src/game/scene/scene.cpp
+  src/game/scene/scene.h
 )
 
 target_include_directories(Celeste-like PRIVATE

@@ -1,5 +1,6 @@
 #include "physics.h"
 #include "engine/physics/body.h"
+#include <vector>
 
 void Physics2D::step(float dt) {
   this->contacts.clear();
@@ -49,7 +50,7 @@ void Physics2D::moveTerrian(float dt) {
     const float oldY = pos.getY();
     pos.setY(oldY + vel.getY() * dt);
 
-    if (this->terrian->isSolidRect(pos.getY(), pos.getY(), size.getX(),
+    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
                                    size.getY())) {
       pos.setY(oldY);
 
@@ -100,4 +101,12 @@ bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
          a.getPosition().getX() + a.getSize().getX() > b.getPosition().getX() &&
          a.getPosition().getY() < b.getPosition().getY() + b.getSize().getY() &&
          a.getPosition().getY() + a.getSize().getY() > b.getPosition().getY();
+}
+
+void Physics2D::setTerrian(const Terrian2D *terrian) {
+  this->terrian = terrian;
+}
+
+const std::vector<Contact2D> &Physics2D::getContacts() const {
+  return this->contacts;
 }

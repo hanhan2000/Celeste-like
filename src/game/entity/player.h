@@ -1,13 +1,13 @@
 #pragma once
 
 #include "engine/asset/animation.h"
-#include "entity.h"
+#include "engine/entity/entity.h"
+#include "engine/physics/body.h"
 
 #include "engine/asset/asset.h"
 
-class Player : public Entity2D {
+class Player : public SimpleEntity2D {
 private:
-  const char *name;
   AssetManager *assetManager;
 
   static EntityAnimationManager constractor() {
@@ -15,8 +15,10 @@ private:
   }
 
 public:
+  ~Player() override {}
+
   // 简单编写构造方法，未来可能重构 Entity 相关实现
-  Player(AssetManager *assetManager) : Entity2D(50, 50) {
+  Player(AssetManager *assetManager) {
     this->assetManager = assetManager;
 
     EntityAnimationManager *animationManager = new EntityAnimationManager();
@@ -26,5 +28,9 @@ public:
         *this->assetManager->get<Animation>("entity/player/idle"));
 
     this->animationManager = animationManager;
+
+    this->body = new Body2D();
+    this->body->setMode(BodyMode::DYNAMIC);
+    this->body->setPosition({this->getX(), this->getY()});
   }
 };
