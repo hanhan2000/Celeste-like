@@ -92,8 +92,6 @@ void Game::run() {
 
     physics.step(dt);
 
-    // ... renderer.begin / Paint paint
-
     scene.update(paint);
 
     // paint.drawRect(body.getPosition().getX(), body.getPosition().getY(),

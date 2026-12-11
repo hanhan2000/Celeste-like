@@ -5,6 +5,7 @@
 #include "engine/physics/body.h"
 
 #include "engine/asset/asset.h"
+#include "engine/physics/vec.h"
 
 class Player : public SimpleEntity2D {
 private:
@@ -29,7 +30,7 @@ public:
 
     this->animationManager = animationManager;
 
-    this->body = new Body2D();
+    this->body->setSize({50, 50});
     this->body->setMode(BodyMode::DYNAMIC);
     this->body->setPosition({this->getX(), this->getY()});
   }

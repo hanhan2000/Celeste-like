@@ -43,5 +43,5 @@ void SimpleEntity2D::draw(Paint &paint) {
   this->animationManager->play(this->state);
 
   paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),
-             0, 0, 50, 50);
+             this->getX(), this->getY(), 50, 50);
 }
