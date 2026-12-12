@@ -1,4 +1,5 @@
 #include "map_asset.h"
+#include "engine/asset/asset.h"
 
 #include <algorithm>
 #include <cmath>
@@ -352,7 +353,7 @@ static void dumpElement(const Element &element, int depth) {
   std::printf("%s</%s>\n", pad.c_str(), element.name.c_str());
 }
 
-bool MapAsset::load(const std::string &path) {
+bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
   Element root;
   if (!BinaryPacker::load(path, root))
     return false;

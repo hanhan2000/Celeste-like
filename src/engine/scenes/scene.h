@@ -1,7 +1,5 @@
 #pragma once
 
-#include "engine/asset/map_asset.h"
-#include "engine/asset/texture.h"
 #include "engine/render/paint.h"
 
 class Scene {

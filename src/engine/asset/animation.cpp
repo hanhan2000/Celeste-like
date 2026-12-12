@@ -12,41 +12,41 @@
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
+#include <vector>
 
-Animation::Animation() {}
+void SimpleAnimation::play() {
+  double now = glfwGetTime();
+  float dt = std::min(static_cast<float>(now - this->last), 1.0f);
 
-Animation::~Animation() {
-  this->id.clear();
-  this->element.clear();
+  this->last = now;
+  this->elapsed += dt;
 
-  this->currentFrame = 0;
-  this->frames.clear();
+  const float total = this->frames.back().getOut();
+  this->elapsed = std::fmod(this->elapsed, total);
+
+  const auto it = std::upper_bound(
+      this->frames.begin(), this->frames.end(), this->elapsed,
+      [](float value, const Frame frame) { return value < frame.getIn(); });
+
+  this->currentFrame =
+      std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
 }
 
-bool Animation::load(const std::string &animFolder) {
-  // 处理 info.json
-  if (!std::filesystem::exists(animFolder)) {
-    std::fprintf(stderr, "文件(夹)不存在: %s\n", animFolder.c_str());
+bool SimpleAnimation::load(AssetManager &assetManager,
+                           const std::string &path) {
+  if (!std::filesystem::exists(path)) {
+    std::fprintf(stderr, "文件不存在");
     return false;
   }
 
-  std::string infoFile;
-
-  if (!std::filesystem::exists(animFolder)) {
-    std::fprintf(stderr, "文件夹不存在: %s\n", animFolder.c_str());
+  if (std::filesystem::is_directory(path)) {
+    std::fprintf(stderr, "SimpleAnimation 需求特定格式的 json 文件");
     return false;
   }
 
-  std::string folder = animFolder;
-  if (folder.ends_with("/"))
-    folder.pop_back();
-
-  infoFile = animFolder + "/info.json";
-
-  // 加载 info.json
-  std::ifstream file(infoFile);
+  std::ifstream file(path);
   if (!file.is_open()) {
-    std::fprintf(stderr, "无法打开 %s\n", infoFile.c_str());
+    std::fprintf(stderr, "无法打开 %s\n", path.c_str());
     return false;
   }
 
@@ -58,22 +58,38 @@ bool Animation::load(const std::string &animFolder) {
   }
 
   try {
-    this->element = j.at("element").get<std::string>();
-    this->id = j.at("id").get<std::string>();
+    this->texture =
+        assetManager.get<Texture>(j.at("source").get<std::string>());
+    this->loop = j.at("loop").get<bool>();
 
     for (const auto &element : j.at("frames")) {
-      std::string file = folder + "/" + element.at("file").get<std::string>();
+      std::vector<float> rect = element.at("rect").get<std::vector<float>>();
 
-      Texture *texture = new Texture();
-      if (!texture->load(file)) {
-        delete texture;
-        continue;
-      }
+      float x = rect[0];
+      float y = rect[1];
+      float width = rect[2];
+      float height = rect[3];
 
-      float in = element.at("in");
-      float out = element.at("out");
-      Frame *frame = new Frame(in, out, texture);
-      this->frames.emplace_back(frame);
+      std::vector<float> offset =
+          element.at("offset").get<std::vector<float>>();
+
+      float offsetX = offset[0];
+      float offsetY = offset[1];
+
+      std::vector<float> size = element.at("size").get<std::vector<float>>();
+      float sourceWidth = size[0];
+      float sourceHeight = size[1];
+
+      float in = element.at("in").get<float>();
+      float out = element.at("out").get<float>();
+
+      Subtexture subtexture(texture, sourceWidth, sourceHeight, width, height,
+                            x, y);
+      subtexture.setOffsetX(-offsetX);
+      subtexture.setOffsetY(-offsetY);
+
+      Frame frame(in, out, subtexture);
+      this->frames.push_back(frame);
     }
   } catch (const nlohmann::json::exception &e) {
     std::fprintf(stderr, "字段错误: %s\n", e.what());
@@ -83,46 +99,24 @@ bool Animation::load(const std::string &animFolder) {
   return true;
 }
 
-void Animation::play() {
-  // 后续实现时间戳
-  // this->currentFrame = this->currentFrame + 1 >= this->frames.size()
-  //                          ? 0
-  //                          : this->currentFrame + 1;
-
-  // 考虑一下，是否外层套一层类似 tick 计算
-  // 抵消此处计算
-  double now = glfwGetTime();
-  float dt = std::min(static_cast<float>(now - this->last), 1.0f);
-
-  this->last = now;
-  this->elapsed += dt;
-
-  const float total = this->frames.back()->getOut();
-  this->elapsed = std::fmod(this->elapsed, total);
-
-  const auto it = std::upper_bound(
-      this->frames.begin(), this->frames.end(), this->elapsed,
-      [](float value, const Frame *frame) { return value < frame->getIn(); });
-
-  this->currentFrame =
-      std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
-}
-
-Frame *Animation::getCurrentFrame() {
-  if (this->frames.empty())
-    return nullptr;
-
-  return this->frames[this->currentFrame];
-}
-
-Frame *Animation::getNextFrame() {
-  return this->currentFrame + 1 >= this->frames.size()
-             ? this->frames.front()
-             : this->frames[this->currentFrame + 1];
-}
-
-void Animation::clear() {
+void SimpleAnimation::clear() {
   this->currentFrame = 0;
   this->elapsed = 0.0f;
   this->last = 0.0f;
+}
+
+const Frame *SimpleAnimation::getCurrentFrame() const {
+  if (this->frames.empty())
+    return nullptr;
+
+  if (this->currentFrame < 0 || this->currentFrame >= this->frames.size())
+    return nullptr;
+
+  return &this->frames[this->currentFrame];
+}
+
+const Frame *SimpleAnimation::getNextFrame() const {
+  return this->currentFrame + 1 >= this->frames.size()
+             ? &this->frames.front()
+             : &this->frames[this->currentFrame + 1];
 }

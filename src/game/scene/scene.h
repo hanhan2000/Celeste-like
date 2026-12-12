@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/asset/map_asset.h"
 #include "engine/scenes/scene.h"
 
 #include "game/entity/player.h"

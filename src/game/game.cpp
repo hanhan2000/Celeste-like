@@ -4,6 +4,7 @@
 #include "engine/asset/texture.h"
 #include "engine/input/action.h"
 #include "engine/input/mapping.h"
+#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
 #include "game/entity/player.h"
@@ -42,6 +43,9 @@ void Game::run() {
   GameScene scene(
       player, map,
       this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
+
+  // Texture *texture =
+  //     this->assetMananger.get<Texture>("atlases/GamePlay0/sheet.png");
 
   const Level &level = map->getLevels().at(1);
 

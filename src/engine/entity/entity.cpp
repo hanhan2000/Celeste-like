@@ -11,18 +11,18 @@ EntityAnimationManager::EntityAnimationManager() {
 }
 
 void EntityAnimationManager::setAnimation(EntityState state,
-                                          Animation animation) {
+                                          Animation *animation) {
   this->animations.insert_or_assign(state, animation);
 }
 
 void EntityAnimationManager::play(EntityState state) {
   // 切换 EntityState
   if (this->currentState != state) {
-    this->animations.at(this->currentState).clear();
+    this->animations.at(this->currentState)->clear();
     this->currentState = state;
   }
 
-  this->animations.at(state).play();
+  this->animations.at(state)->play();
 }
 
 float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }
@@ -42,6 +42,9 @@ Body2D *SimpleEntity2D::getBody() { return this->body; }
 void SimpleEntity2D::draw(Paint &paint) {
   this->animationManager->play(this->state);
 
-  paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),
+  paint.draw(this->animationManager->getCurrentFrame()
+                 ->getSubtexture()
+                 .getTexture()
+                 ->getId(),
              this->getX(), this->getY(), 50, 50);
 }

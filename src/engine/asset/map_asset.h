@@ -79,7 +79,7 @@ private:
 public:
   static constexpr const char *TYPE_NAME = "map";
 
-  bool load(const std::string &path) override;
+  bool load(AssetManager &assetManager, const std::string &path) override;
 
   const std::vector<Level> &getLevels() const { return this->levels; }
 };

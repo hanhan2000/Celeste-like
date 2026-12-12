@@ -6,14 +6,11 @@
 
 #include "engine/asset/asset.h"
 #include "engine/physics/vec.h"
+#include "engine/render/paint.h"
 
 class Player : public SimpleEntity2D {
 private:
   AssetManager *assetManager;
-
-  static EntityAnimationManager constractor() {
-    return EntityAnimationManager();
-  }
 
 public:
   ~Player() override {}
@@ -26,12 +23,18 @@ public:
 
     animationManager->setAnimation(
         EntityState::IDLE,
-        *this->assetManager->get<Animation>("entity/player/idle"));
+        this->assetManager->get<SimpleAnimation>("animation/player/idle.json"));
 
     this->animationManager = animationManager;
 
-    this->body->setSize({50, 50});
+    this->body->setSize({8.0f, 11.0f});
     this->body->setMode(BodyMode::DYNAMIC);
     this->body->setPosition({this->getX(), this->getY()});
   }
+
+  void draw(Paint &paint) override;
+
+  Vec2 getCenter() const;
+
+  Vec2 getFoot() const;
 };

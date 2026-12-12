@@ -1,9 +1,7 @@
 #pragma once
 
 #include "engine/asset/animation.h"
-#include "engine/component/texture_component.h"
 #include "engine/physics/body.h"
-#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 
 #include <glad/gl.h>
@@ -22,18 +20,18 @@ private:
   /** 当前 EntityState，用于动画切换 */
   EntityState currentState = EntityState::IDLE;
 
-  std::unordered_map<EntityState, Animation> animations;
+  std::unordered_map<EntityState, Animation *> animations;
 
 public:
   EntityAnimationManager();
   ~EntityAnimationManager();
 
-  void setAnimation(EntityState state, Animation animation);
+  void setAnimation(EntityState state, Animation *animation);
 
   void play(EntityState state);
 
-  Frame *getCurrentFrame() {
-    return this->animations.at(this->currentState).getCurrentFrame();
+  const Frame *getCurrentFrame() const {
+    return this->animations.at(this->currentState)->getCurrentFrame();
   }
 };
 

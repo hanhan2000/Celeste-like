@@ -62,6 +62,7 @@ add_executable(Celeste-like
   src/game/game.cpp
   src/game/game.h
 
+  src/game/entity/player.cpp
   src/game/entity/player.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
