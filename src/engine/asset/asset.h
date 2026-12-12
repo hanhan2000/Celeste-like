@@ -7,11 +7,13 @@
 #include <unordered_map>
 #include <unordered_set>
 
+class AssetManager;
+
 class Asset {
 public:
   virtual ~Asset() = default;
 
-  virtual bool load(const std::string &path) = 0;
+  virtual bool load(AssetManager &assetManager, const std::string &path) = 0;
 };
 
 class AssetManager {
@@ -38,7 +40,7 @@ public:
       return static_cast<T *>(it->second);
 
     T *item = new T();
-    if (!item->load(this->getPath(key))) {
+    if (!item->load(*this, this->getPath(key))) {
       std::fprintf(stderr, "找不到资源: %s\n", fullKey.c_str());
       this->failed.insert(fullKey);
       delete item;

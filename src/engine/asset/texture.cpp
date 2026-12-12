@@ -1,4 +1,5 @@
 #include "texture.h"
+#include "engine/asset/asset.h"
 
 #include <glad/gl.h>
 
@@ -12,7 +13,7 @@ Texture::~Texture() {
   }
 }
 
-bool Texture::load(const std::string &path) {
+bool Texture::load(AssetManager &assetManager, const std::string &path) {
   if (path.empty())
     return false;
 

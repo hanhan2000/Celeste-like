@@ -1,4 +1,6 @@
 #include "entity.h"
+#include "engine/physics/body.h"
+#include "engine/physics/vec.h"
 
 EntityAnimationManager::EntityAnimationManager() {
   this->animations.insert({EntityState::RUN, {}});
@@ -9,23 +11,40 @@ EntityAnimationManager::EntityAnimationManager() {
 }
 
 void EntityAnimationManager::setAnimation(EntityState state,
-                                          Animation animation) {
+                                          Animation *animation) {
   this->animations.insert_or_assign(state, animation);
 }
 
 void EntityAnimationManager::play(EntityState state) {
   // 切换 EntityState
   if (this->currentState != state) {
-    this->animations.at(this->currentState).clear();
+    this->animations.at(this->currentState)->clear();
     this->currentState = state;
   }
 
-  this->animations.at(state).play();
+  this->animations.at(state)->play();
 }
 
-void Entity::draw(Paint &paint) {
+float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }
+
+void SimpleEntity2D::setX(float x) { this->body->getPosition().setX(x); }
+
+float SimpleEntity2D::getY() const { return this->body->getPosition().getY(); }
+
+void SimpleEntity2D::setY(float y) { this->body->getPosition().setY(y); }
+
+EntityState SimpleEntity2D::getState() const { return this->state; }
+
+void SimpleEntity2D::setState(EntityState state) { this->state = state; }
+
+Body2D *SimpleEntity2D::getBody() { return this->body; }
+
+void SimpleEntity2D::draw(Paint &paint) {
   this->animationManager->play(this->state);
 
-  paint.draw(this->animationManager->getCurrentFrame()->getTexture()->getId(),
-             0, 0, 50, 50);
+  paint.draw(this->animationManager->getCurrentFrame()
+                 ->getSubtexture()
+                 .getTexture()
+                 ->getId(),
+             this->getX(), this->getY(), 50, 50);
 }

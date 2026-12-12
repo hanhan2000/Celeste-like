@@ -25,6 +25,13 @@ add_executable(Celeste-like
   src/engine/render/paint.cpp
   src/engine/render/paint.h
 
+  src/engine/physics/physics.cpp
+  src/engine/physics/physics.h
+  src/engine/physics/body.h
+  src/engine/physics/shape.h
+  src/engine/physics/terrian.h
+  src/engine/physics/vec.h
+
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
   src/engine/asset/animation.cpp
@@ -36,9 +43,6 @@ add_executable(Celeste-like
   src/engine/asset/tileset.cpp
   src/engine/asset/tileset.h
 
-  src/game/game.cpp
-  src/game/game.h
-
   src/engine/component/component.cpp
   src/engine/component/component.h
   src/engine/component/texture_component.cpp
@@ -46,8 +50,6 @@ add_executable(Celeste-like
 
   src/engine/entity/entity.cpp
   src/engine/entity/entity.h
-  src/engine/entity/player.cpp
-  src/engine/entity/player.h
 
   src/engine/input/action.h
   src/engine/input/controller.cpp
@@ -55,8 +57,15 @@ add_executable(Celeste-like
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
-  src/engine/scenes/scene.cpp
   src/engine/scenes/scene.h
+
+  src/game/game.cpp
+  src/game/game.h
+
+  src/game/entity/player.cpp
+  src/game/entity/player.h
+  src/game/scene/scene.cpp
+  src/game/scene/scene.h
 )
 
 target_include_directories(Celeste-like PRIVATE

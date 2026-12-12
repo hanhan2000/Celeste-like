@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/asset/animation.h"
-#include "engine/component/texture_component.h"
+#include "engine/physics/body.h"
 #include "engine/render/paint.h"
 
 #include <glad/gl.h>
@@ -20,34 +20,59 @@ private:
   /** 当前 EntityState，用于动画切换 */
   EntityState currentState = EntityState::IDLE;
 
-  std::unordered_map<EntityState, Animation> animations;
+  std::unordered_map<EntityState, Animation *> animations;
 
 public:
   EntityAnimationManager();
   ~EntityAnimationManager();
 
-  void setAnimation(EntityState state, Animation animation);
+  void setAnimation(EntityState state, Animation *animation);
 
   void play(EntityState state);
 
-  Frame *getCurrentFrame() {
-    return this->animations.at(this->currentState).getCurrentFrame();
+  const Frame *getCurrentFrame() const {
+    return this->animations.at(this->currentState)->getCurrentFrame();
   }
 };
 
 // 不出意外，此类未来将重构
-class Entity : public TextureComponent {
+class Entity2D {
+public:
+  virtual ~Entity2D() = default;
+
+  virtual float getX() const = 0;
+  virtual void setX(float x) = 0;
+
+  virtual float getY() const = 0;
+  virtual void setY(float y) = 0;
+
+  virtual EntityState getState() const = 0;
+  virtual void setState(EntityState state) = 0;
+
+  virtual Body2D *getBody() = 0;
+
+  virtual void draw(Paint &paint) = 0;
+};
+
+class SimpleEntity2D : public Entity2D {
 protected:
-  EntityAnimationManager *animationManager;
+  Body2D *body = new Body2D();
+
+  EntityAnimationManager *animationManager = nullptr;
 
   EntityState state = EntityState::IDLE;
 
 public:
-  Entity(int width, int height) : TextureComponent(width, height, nullptr) {}
+  float getX() const override;
+  void setX(float x) override;
 
-  EntityState getState() { return this->state; }
+  float getY() const override;
+  void setY(float y) override;
 
-  void setState(EntityState state) { this->state = state; }
+  EntityState getState() const override;
+  void setState(EntityState state) override;
+
+  Body2D *getBody() override;
 
   void draw(Paint &paint) override;
 };

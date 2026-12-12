@@ -10,27 +10,41 @@ private:
   float in = 0.0f;
   float out = 0.0f;
 
-  Texture *texture = nullptr;
+  Subtexture subtexture;
 
 public:
-  Frame(float in, float out, Texture *texture)
-      : in(in), out(out), texture(texture) {}
-  ~Frame();
+  Frame(float in, float out, Subtexture subtexture)
+      : in(in), out(out), subtexture(subtexture) {}
 
-  Texture *getTexture() const { return this->texture; }
+  Subtexture getSubtexture() const { return this->subtexture; }
 
   float getIn() const { return this->in; }
 
   float getOut() const { return this->out; }
 };
 
+// 暂时改为全虚函数，交给 game 实现
+// 创建相关讨论
 class Animation : public Asset {
+protected:
+  std::vector<Frame> frames;
+
+public:
+  static constexpr const char *TYPE_NAME = "animation";
+
+  virtual void play() = 0;
+
+  virtual const Frame *getCurrentFrame() const = 0;
+
+  virtual const Frame *getNextFrame() const = 0;
+
+  /** 清除当前动画进度 */
+  virtual void clear() = 0;
+};
+
+class SimpleAnimation : public Animation {
 private:
-  std::vector<Frame *> frames;
-
-  std::string element;
-
-  std::string id;
+  Texture *texture = nullptr;
 
   bool loop = false;
   int currentFrame = 0;
@@ -38,19 +52,16 @@ private:
   float last = 0.0f;
 
 public:
-  static constexpr const char *TYPE_NAME = "animation";
+  SimpleAnimation() = default;
+  ~SimpleAnimation() = default;
 
-  Animation();
-  ~Animation();
+  void play() override;
 
-  bool load(const std::string &path) override;
+  bool load(AssetManager &assetManager, const std::string &path) override;
 
-  void play();
+  const Frame *getCurrentFrame() const override;
 
-  Frame *getCurrentFrame();
+  const Frame *getNextFrame() const override;
 
-  Frame *getNextFrame();
-
-  /** 清除当前动画进度 */
-  void clear();
+  void clear() override;
 };

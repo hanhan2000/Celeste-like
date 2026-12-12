@@ -24,5 +24,51 @@ public:
 
   int getHeight() const { return this->height; }
 
-  bool load(const std::string &path) override;
+  bool load(AssetManager &assetManager, const std::string &path) override;
+};
+
+class Subtexture {
+private:
+  Texture *texture;
+
+  float x = 0.0f, y = 0.0f;
+  float width = 0.0f, height = 0.0f;
+
+  float offsetX = 0.0f, offsetY = 0.0f;
+
+  float sourceWidth = 0.0f, sourceHeight = 0.0f;
+
+public:
+  Subtexture(Texture *texture, float sourceWidth, float sourceHeight,
+             float width, float height, float x = 0.0f, float y = 0.0f)
+      : texture(texture), sourceWidth(sourceWidth), sourceHeight(sourceHeight),
+        width(width), height(height), x(x), y(y) {}
+
+  Texture *getTexture() { return this->texture; }
+
+  float getX() const { return this->x; }
+  void setX(float x) { this->x = x; }
+
+  float getY() const { return this->y; }
+  void setY(float y) { this->y = y; }
+
+  float getOffsetX() const { return this->offsetX; }
+  void setOffsetX(float offsetX) { this->offsetX = offsetX; }
+
+  float getOffsetY() const { return this->offsetY; }
+  void setOffsetY(float offsetY) { this->offsetY = offsetY; }
+
+  float getWidth() const { return this->width; }
+  void setWidth(float width) { this->width = width; }
+
+  float getHeight() const { return this->height; }
+  void setHeight(float height) { this->height = height; }
+
+  float getSourceWidth() const { return this->sourceWidth; }
+  void setSourceWidth(float sourceWidth) { this->sourceWidth = sourceWidth; }
+
+  float getSourceHeight() const { return this->sourceHeight; }
+  void setSourceHeight(float sourceHeight) {
+    this->sourceHeight = sourceHeight;
+  }
 };
