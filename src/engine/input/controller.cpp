@@ -4,12 +4,8 @@
 
 void InputController::update() {
   for (auto &[key, value] : this->mapping->getBinds()) {
-
     for (auto &action : value) {
-      action.setPressed(glfwGetKey(this->device, key));
-
-      if (action.isPressed())
-        action.run();
+      action.update(glfwGetKey(this->device, key) == GLFW_PRESS);
     }
   }
 }

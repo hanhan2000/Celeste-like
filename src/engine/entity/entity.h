@@ -51,6 +51,8 @@ public:
 
   virtual Body2D *getBody() = 0;
 
+  virtual void update(float dt) = 0;
+
   virtual void draw(Paint &paint) = 0;
 };
 

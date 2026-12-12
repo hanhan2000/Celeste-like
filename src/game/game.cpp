@@ -23,6 +23,9 @@ Game::Game() : assetMananger(CELESTE_ASSET_DIR) {
   InputMapping *mapping = new InputMapping();
 
   mapping->bind(KeyCode::KEY_W, []() { std::printf("Hello World\n"); });
+  mapping->bind(KeyCode::KEY_RIGHT, []() {
+
+  });
 
   this->inputController =
       new InputController(this->window.getHandle(), mapping);

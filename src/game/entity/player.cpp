@@ -3,6 +3,8 @@
 #include "engine/asset/texture.h"
 #include "engine/physics/vec.h"
 
+void Player::update(float dt) { float MOVE_SPEED = 90.0f; }
+
 void Player::draw(Paint &paint) {
   this->animationManager->play(this->state);
 

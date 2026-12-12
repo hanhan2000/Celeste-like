@@ -32,6 +32,8 @@ public:
     this->body->setPosition({this->getX(), this->getY()});
   }
 
+  void update(float dt) override;
+
   void draw(Paint &paint) override;
 
   Vec2 getCenter() const;
