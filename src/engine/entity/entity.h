@@ -31,6 +31,11 @@ public:
   void play(EntityState state);
 
   const Frame *getCurrentFrame() const {
+    Animation *animation = this->animations.at(this->currentState);
+
+    if (animation == nullptr)
+      return nullptr;
+
     return this->animations.at(this->currentState)->getCurrentFrame();
   }
 };
@@ -50,6 +55,8 @@ public:
   virtual void setState(EntityState state) = 0;
 
   virtual Body2D *getBody() = 0;
+
+  virtual void update(float dt) = 0;
 
   virtual void draw(Paint &paint) = 0;
 };

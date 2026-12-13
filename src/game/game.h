@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/asset/asset.h"
+#include "engine/core/time.h"
 #include "engine/input/controller.h"
 #include "engine/window/window.h"
 
@@ -12,6 +13,8 @@ private:
   AssetManager assetMananger;
 
   InputController *inputController;
+
+  Time time;
 
 public:
   Game();

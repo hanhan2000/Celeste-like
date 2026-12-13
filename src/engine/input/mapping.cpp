@@ -18,7 +18,9 @@ void InputMapping::bind(KeyCode key, Action action) {
 }
 
 void InputMapping::bind(KeyCode key, std::function<void()> handler) {
-  this->actions[std::move(key)].push_back(Action(handler));
+  Action action;
+  action.set(ActionType::HOLD, handler);
+  this->actions[std::move(key)].push_back(action);
 }
 
 void InputMapping::unbind(KeyCode key) { this->actions.erase(key); }

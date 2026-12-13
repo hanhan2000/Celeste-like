@@ -18,5 +18,7 @@ public:
   InputController(const InputController &) = delete;
   InputController &operator=(const InputController &) = delete;
 
+  InputMapping *getMapping() { return this->mapping; }
+
   void update();
 };

@@ -22,6 +22,9 @@ public:
 
   void bind(KeyCode key, Action action);
 
+  /**
+   * 绑定按键操作(默认 HOLD 状态，PRESS 和 RELEASE 无触发效果)
+   */
   void bind(KeyCode key, std::function<void()> handler);
 
   void unbind(KeyCode key);
@@ -33,7 +36,7 @@ public:
     return &this->actions.at(key);
   }
 
-  std::unordered_map<KeyCode, std::vector<Action>> getBinds() {
+  std::unordered_map<KeyCode, std::vector<Action>> &getBinds() {
     return this->actions;
   }
 };

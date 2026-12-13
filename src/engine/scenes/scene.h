@@ -1,15 +1,23 @@
 #pragma once
 
+#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 
 class Scene {
 public:
   virtual void open() {}
 
-  virtual void update(Paint &paint) {}
+  virtual void update(double dt) = 0;
+
+  virtual void render(Paint &paint) = 0;
 };
 
 class TitleScene : public Scene {
+protected:
+  Physics3D physics3D;
+
 public:
   void open() override;
+
+  void update(double dt) override;
 };

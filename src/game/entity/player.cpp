@@ -1,7 +1,44 @@
 #include "game/entity/player.h"
+
 #include "engine/asset/animation.h"
 #include "engine/asset/texture.h"
+#include "engine/input/action.h"
 #include "engine/physics/vec.h"
+
+void Player::bind(InputController &inputController) {
+  Action right;
+  right
+      .set(ActionType::PRESS,
+           [this]() { this->getController()->setRight(true); })
+      .set(ActionType::RELEASE,
+           [this]() { this->getController()->setRight(false); });
+
+  Action left;
+  left.set(ActionType::PRESS,
+           [this]() { this->getController()->setLeft(true); })
+      .set(ActionType::RELEASE,
+           [this]() { this->getController()->setLeft(false); });
+
+  inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
+  inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
+}
+
+void Player::update(float dt) {
+  float MOVE_SPEED = 90.0f;
+
+  // 简单实现交互
+  float inputX = 0.0f;
+
+  if (this->controller->getLeft())
+    inputX -= 1.0f;
+  if (this->controller->getRight())
+    inputX += 1.0f;
+
+  if (inputX != 0.0f)
+    this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
+
+  this->body->getVelocity().setX(inputX * MOVE_SPEED);
+}
 
 void Player::draw(Paint &paint) {
   this->animationManager->play(this->state);
@@ -33,6 +70,12 @@ void Player::draw(Paint &paint) {
                    (subtexture.getX() + subtexture.getWidth()) / texWidth,
                    (subtexture.getY() + subtexture.getHeight()) / texHeight);
 }
+
+Direction Player::getDirection() const { return this->direction; }
+
+void Player::setDirection(Direction direction) { this->direction = direction; }
+
+PlayerController *Player::getController() const { return this->controller; }
 
 Vec2 Player::getCenter() const { return {0, 0}; }
 

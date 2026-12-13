@@ -7,10 +7,49 @@
 #include "engine/asset/asset.h"
 #include "engine/physics/vec.h"
 #include "engine/render/paint.h"
+#include "game/game.h"
+
+// 暂时定义到 Player.h 中，之后会迁移到 engine
+enum Direction {
+  UP,
+  DOWN,
+  LEFT,
+  RIGHT,
+  UP_RIGHT,
+  UP_LEFT,
+  DOWN_RIGHT,
+  DOWN_LEFT,
+  NONE,
+};
+
+class PlayerController {
+private:
+  bool right = false;
+  bool left = false;
+  bool up = false;
+  bool down = false;
+
+public:
+  bool getRight() { return this->right; }
+  void setRight(bool triggle) { this->right = triggle; }
+
+  bool getLeft() { return this->left; }
+  void setLeft(bool triggle) { this->left = triggle; }
+
+  bool getUp() { return this->up; }
+  void setUp(bool triggle) { this->up = triggle; }
+
+  bool getDown() { return this->down; }
+  void setDown(bool triggle) { this->down = triggle; }
+};
 
 class Player : public SimpleEntity2D {
 private:
   AssetManager *assetManager;
+
+  Direction direction = Direction::NONE;
+
+  PlayerController *controller = new PlayerController();
 
 public:
   ~Player() override {}
@@ -32,7 +71,16 @@ public:
     this->body->setPosition({this->getX(), this->getY()});
   }
 
+  void bind(InputController &inputController);
+
+  void update(float dt) override;
+
   void draw(Paint &paint) override;
+
+  Direction getDirection() const;
+  void setDirection(Direction direction);
+
+  PlayerController *getController() const;
 
   Vec2 getCenter() const;
 
