@@ -31,6 +31,11 @@ public:
   void play(EntityState state);
 
   const Frame *getCurrentFrame() const {
+    Animation *animation = this->animations.at(this->currentState);
+
+    if (animation == nullptr)
+      return nullptr;
+
     return this->animations.at(this->currentState)->getCurrentFrame();
   }
 };

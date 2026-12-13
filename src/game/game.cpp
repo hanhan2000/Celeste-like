@@ -4,7 +4,6 @@
 #include "engine/asset/texture.h"
 #include "engine/input/action.h"
 #include "engine/input/mapping.h"
-#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
 #include "game/entity/player.h"
@@ -41,29 +40,16 @@ void Game::run() {
     return;
   }
 
-  Player player(&this->assetMananger);
   MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
   GameScene scene(
-      player, map,
+      this->assetMananger, map,
       this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
+
+  scene.getPlayer()->bind(*this->inputController);
+  scene.open();
 
   // Texture *texture =
   //     this->assetMananger.get<Texture>("atlases/GamePlay0/sheet.png");
-
-  const Level &level = map->getLevels().at(1);
-
-  // 先把地形打成 ASCII，挑一个靠谱的落点
-  for (int row = 0; row < level.getRows(); ++row) {
-    std::string line;
-    for (int col = 0; col < level.getCols(); ++col)
-      line += level.isSolid(col, row) ? '#' : '.';
-    std::printf("%s\n", line.c_str());
-  }
-
-  Physics2D physics;
-  physics.setTerrian(&level);
-
-  physics.addBody(player.getBody());
 
   // Body2D body;
   // body.setMode(BodyMode::DYNAMIC);
@@ -71,12 +57,15 @@ void Game::run() {
   // body.setPosition(Vec2(80.0f, 20.0f)); // 先随手放，看打印结果再调
   // physics.addBody(&body);
 
-  float last = static_cast<float>(glfwGetTime());
+  this->time.tick(glfwGetTime());
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
-
     this->inputController->update();
+
+    this->time.tick(glfwGetTime());
+    while (this->time.consumeFixedStep())
+      scene.update(this->time.getFixedDelta());
 
     GLFWwindow *handle = glfwGetCurrentContext();
     int fbw = 0;
@@ -93,21 +82,7 @@ void Game::run() {
 
     Paint paint(renderer);
 
-    const float now = static_cast<float>(glfwGetTime());
-    const float dt = std::min(now - last, 0.05f);
-    last = now;
-
-    physics.step(dt);
-
-    scene.update(paint);
-
-    // paint.drawRect(body.getPosition().getX(), body.getPosition().getY(),
-    //                body.getSize().getX(), body.getSize().getY(), 1.0f, 0.0f,
-    //                0.0f, 1.0f); // 红色方块 = body
-
-    paint.pop();
-
-    scene.update(paint);
+    scene.render(paint);
 
     paint.pop();
 

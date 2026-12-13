@@ -1,8 +1,17 @@
 #include "game/scene/scene.h"
+#include "engine/physics/physics.h"
 
-void GameScene::open() {}
+void GameScene::open() {
+  physics.setTerrian(&this->map->getLevels().at(this->currentLevel));
+  physics.addBody(this->player.getBody());
+}
 
-void GameScene::update(Paint &paint) {
+void GameScene::update(double dt) {
+  this->player.update(dt);
+  this->physics.step(dt);
+}
+
+void GameScene::render(Paint &paint) {
   const Level &level = map->getLevels().at(this->currentLevel);
 
   for (int row = 0; row < level.getRows(); ++row) {

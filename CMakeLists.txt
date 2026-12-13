@@ -18,6 +18,9 @@ add_executable(Celeste-like
   src/engine/window/window.cpp
   src/engine/window/window.h
 
+  src/engine/core/time.cpp
+  src/engine/core/time.h
+
   src/engine/render/shader.cpp
   src/engine/render/shader.h
   src/engine/render/renderer.cpp

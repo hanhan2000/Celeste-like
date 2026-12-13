@@ -1,4 +1,5 @@
 #include "entity.h"
+#include "engine/asset/animation.h"
 #include "engine/physics/body.h"
 #include "engine/physics/vec.h"
 
@@ -16,9 +17,18 @@ void EntityAnimationManager::setAnimation(EntityState state,
 }
 
 void EntityAnimationManager::play(EntityState state) {
+  Animation *nextAnim = this->animations.at(state);
+
+  if (nextAnim == nullptr)
+    return;
+
   // 切换 EntityState
   if (this->currentState != state) {
-    this->animations.at(this->currentState)->clear();
+    Animation *currentAnim = this->animations.at(this->currentState);
+
+    if (currentAnim != nullptr)
+      currentAnim->clear();
+
     this->currentState = state;
   }
 
