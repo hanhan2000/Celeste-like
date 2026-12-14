@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/transform.h"
 #include "engine/physics/vec.h"
 
 // 考虑是否采用其他方式描述
@@ -13,16 +14,23 @@ private:
   Vec2 velocity;
   Vec2 size;
 
+  Vec2 previousPosition;
+
   float gravityScale = 1.0f;
 
   bool grounded = false;
 
   bool collidesTerrian = true;
 
+  Transform2D *transform = nullptr;
+
 public:
   Vec2 &getPosition() { return this->position; }
   const Vec2 &getPosition() const { return this->position; }
-  void setPosition(const Vec2 position) { this->position = position; }
+  void setPosition(const Vec2 position) {
+    this->position = position;
+    this->previousPosition = position;
+  }
 
   Vec2 &getVelocity() { return this->velocity; }
   const Vec2 &getVelocity() const { return this->velocity; }
@@ -40,6 +48,13 @@ public:
 
   BodyMode getMode() { return this->mode; }
   void setMode(BodyMode mode) { this->mode = mode; }
+
+  void attachTransform(Transform2D *transform) { this->transform = transform; }
+  Transform2D *getTransform() { return this->transform; }
+  const Transform2D *getTransform() const { return this->transform; }
+
+  const Vec2 &getPreviousPosition() const { return this->previousPosition; }
+  void beginStep() { this->previousPosition = this->position; }
 };
 
 class Body3D {};

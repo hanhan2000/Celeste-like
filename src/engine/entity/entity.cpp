@@ -37,11 +37,15 @@ void EntityAnimationManager::play(EntityState state) {
 
 float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }
 
-void SimpleEntity2D::setX(float x) { this->body->getPosition().setX(x); }
+void SimpleEntity2D::setX(float x) {
+  this->body->setPosition({x, this->getY()});
+}
 
 float SimpleEntity2D::getY() const { return this->body->getPosition().getY(); }
 
-void SimpleEntity2D::setY(float y) { this->body->getPosition().setY(y); }
+void SimpleEntity2D::setY(float y) {
+  this->body->setPosition({this->getX(), y});
+}
 
 EntityState SimpleEntity2D::getState() const { return this->state; }
 

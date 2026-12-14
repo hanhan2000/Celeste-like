@@ -45,6 +45,10 @@ public:
 
   GLFWwindow *getHandle() { return this->window; }
 
+  void getFrameBufferSize(int &width, int &height) {
+    glfwGetFramebufferSize(this->window, &width, &height);
+  }
+
   bool shouldClose();
 
   void pollEvents();

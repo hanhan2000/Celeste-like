@@ -2,6 +2,7 @@
 
 #include "engine/asset/map_asset.h"
 #include "engine/asset/texture.h"
+#include "engine/core/viewport.h"
 #include "engine/input/action.h"
 #include "engine/input/mapping.h"
 #include "engine/render/paint.h"
@@ -48,65 +49,47 @@ void Game::run() {
   scene.getPlayer()->bind(*this->inputController);
   scene.open();
 
-  // Texture *texture =
-  //     this->assetMananger.get<Texture>("atlases/GamePlay0/sheet.png");
-
-  // Body2D body;
-  // body.setMode(BodyMode::DYNAMIC);
-  // body.setSize(Vec2(8.0f, 11.0f));
-  // body.setPosition(Vec2(80.0f, 20.0f)); // 先随手放，看打印结果再调
-  // physics.addBody(&body);
-
   this->time.tick(glfwGetTime());
+
+  if (!this->gameViewport->init({.width = 320,
+                                 .height = 180,
+                                 .useRenderTarget = true,
+                                 .fit = ViewportConfig::Fit::INTEGER_SCALE},
+                                this->window, renderer))
+    return;
 
   while (!this->window.shouldClose()) {
     this->window.pollEvents();
     this->inputController->update();
 
+    // static int frames = 0;
+    // static float acc = 0.0f;
+    // static int steps = 0;
+    //
+    // ++frames;
+    // acc += this->time.getDelta();
+    // steps += 0; // 把 while 循环里的步数攒到外面
+    //
+    // if (acc >= 1.0f) {
+    //   std::printf("fps=%.1f\n", frames / acc);
+    //   frames = 0;
+    //   acc = 0.0f;
+    // }
+
     this->time.tick(glfwGetTime());
     while (this->time.consumeFixedStep())
       scene.update(this->time.getFixedDelta());
 
-    GLFWwindow *handle = glfwGetCurrentContext();
-    int fbw = 0;
-    int fbh = 0;
-    glfwGetFramebufferSize(handle, &fbw, &fbh);
+    this->gameViewport->bind();
 
-    const int LOGICAL_WDITH = 320;
-    const int LOGICAL_HEIGHT = 180;
-    this->windowFrame.bind();
-    renderer.begin(LOGICAL_WDITH, LOGICAL_HEIGHT);
+    Paint paint(renderer, *this->gameViewport);
 
-    const float cameraX = 0.0f;
-    const float cameraY = 0.0f;
-
-    Paint paint(renderer);
-
+    scene.present(this->time.getAlpha());
     scene.render(paint);
-
     paint.pop();
 
     renderer.flush();
-
-    this->windowFrame.unbind();
-    renderer.begin(fbw, fbh);
-
-    const float scaleX = static_cast<float>(fbw) / LOGICAL_WDITH;
-    const float scaleY = static_cast<float>(fbh) / LOGICAL_HEIGHT;
-    float scale = scaleX < scaleY ? scaleX : scaleY;
-    scale = std::floor(scale);
-    if (scale < 1.0f)
-      scale = 1.0f;
-
-    const float drawWidth = LOGICAL_WDITH * scale;
-    const float drawHeight = LOGICAL_HEIGHT * scale;
-
-    renderer.drawFrame(this->windowFrame, (fbw - drawWidth) * 0.5f,
-                       (fbh - drawHeight) * 0.5f, drawWidth, drawHeight);
-    renderer.flush();
-
-    if (glfwGetKey(handle, GLFW_KEY_ESCAPE) == GLFW_PRESS)
-      glfwSetWindowShouldClose(handle, GLFW_TRUE);
+    this->gameViewport->unbind();
 
     this->window.swapBuffers();
   }

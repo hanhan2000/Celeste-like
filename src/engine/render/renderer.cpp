@@ -1,4 +1,5 @@
 #include "renderer.h"
+#include "engine/render/render_target.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -165,10 +166,10 @@ void Renderer::drawRect(float x, float y, float width, float height, float r,
   this->draw(0, x, y, width, height, r, g, b, a);
 }
 
-void Renderer::drawFrame(const WindowFrame &frame, float x, float y,
+void Renderer::drawFrame(const RenderTarget &target, float x, float y,
                          float width, float height) {
-  this->pushQuad(frame.getColorTexture(), x, y, width, height, 0.0f, 1.0f, 1.0f,
-                 0.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+  this->pushQuad(target.getColorTexture(), x, y, width, height, 0.0f, 1.0f,
+                 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 void Renderer::drawRegion(unsigned int texture, float x, float y, float width,

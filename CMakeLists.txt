@@ -20,6 +20,9 @@ add_executable(Celeste-like
 
   src/engine/core/time.cpp
   src/engine/core/time.h
+  src/engine/core/transform.h
+  src/engine/core/viewport.cpp
+  src/engine/core/viewport.h
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
@@ -27,6 +30,8 @@ add_executable(Celeste-like
   src/engine/render/renderer.h
   src/engine/render/paint.cpp
   src/engine/render/paint.h
+  src/engine/render/render_target.cpp
+  src/engine/render/render_target.h
 
   src/engine/physics/physics.cpp
   src/engine/physics/physics.h

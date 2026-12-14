@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/asset/animation.h"
+#include "engine/core/transform.h"
 #include "engine/physics/body.h"
 #include "engine/render/paint.h"
 
@@ -42,6 +43,9 @@ public:
 
 // 不出意外，此类未来将重构
 class Entity2D {
+protected:
+  Transform2D transform;
+
 public:
   virtual ~Entity2D() = default;
 
@@ -59,6 +63,10 @@ public:
   virtual void update(float dt) = 0;
 
   virtual void draw(Paint &paint) = 0;
+
+  Transform2D &getTransform() { return this->transform; }
+
+  const Transform2D &getTransform() const { return this->transform; }
 };
 
 class SimpleEntity2D : public Entity2D {
@@ -70,6 +78,8 @@ protected:
   EntityState state = EntityState::IDLE;
 
 public:
+  SimpleEntity2D() { this->body->attachTransform(&this->transform); }
+
   float getX() const override;
   void setX(float x) override;
 
