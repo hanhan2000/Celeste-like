@@ -11,6 +11,8 @@ void GameScene::update(double dt) {
   this->physics.step(dt);
 }
 
+void GameScene::present(float alpha) { this->physics.present(alpha); }
+
 void GameScene::render(Paint &paint) {
   const Level &level = map->getLevels().at(this->currentLevel);
 

@@ -10,7 +10,7 @@ private:
 
 public:
   InputController() = default;
-  ~InputController();
+  ~InputController() { delete this->mapping; }
 
   InputController(GLFWwindow *device, InputMapping *mapping)
       : device(device), mapping(mapping) {}

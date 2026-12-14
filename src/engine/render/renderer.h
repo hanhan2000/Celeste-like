@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/render/render_target.h"
 #include "engine/window/window.h"
 #include "shader.h"
 
@@ -55,7 +56,7 @@ public:
 
   // void drawSprite(const Texture &texture, float x, float y);
 
-  void drawFrame(const WindowFrame &frame, float x, float y, float width,
+  void drawFrame(const RenderTarget &target, float x, float y, float width,
                  float height);
 
   void drawRegion(unsigned int texture, float x, float y, float width,

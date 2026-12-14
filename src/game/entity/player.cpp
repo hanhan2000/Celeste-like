@@ -50,7 +50,7 @@ void Player::draw(Paint &paint) {
   Subtexture subtexture = frame->getSubtexture();
 
   Texture *texture = subtexture.getTexture();
-  const Vec2 &pos = this->getBody()->getPosition();
+  const Vec2 &pos = this->getBody()->getTransform()->getPosition();
   const Vec2 &size = this->getBody()->getSize();
 
   const float canvasX =

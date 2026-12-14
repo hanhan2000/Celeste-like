@@ -29,5 +29,7 @@ public:
 
   void render(Paint &paint) override;
 
+  virtual void present(float alpha);
+
   Player *getPlayer() { return &this->player; }
 };

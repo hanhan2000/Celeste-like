@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "engine/core/viewport.h"
 #include <string>
 #include <vector>
 
@@ -26,6 +27,8 @@ private:
 
   std::vector<State> stack;
 
+  bool pixelSnap = false;
+
   float toScreenX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;
   }
@@ -35,7 +38,7 @@ private:
   }
 
 public:
-  explicit Paint(Renderer &renderer) : renderer(renderer) {}
+  explicit Paint(Renderer &renderer, const Viewport &viewport);
 
   Paint(const Paint &) = delete;
   Paint &operator=(const Paint &) = delete;

@@ -1,9 +1,13 @@
 #include "physics.h"
+#include "engine/core/transform.h"
 #include "engine/physics/body.h"
 #include <vector>
 
 void Physics2D::step(float dt) {
   this->contacts.clear();
+
+  for (auto *body : this->bodies)
+    body->beginStep();
 
   this->clearFlag(dt);
   this->integrate(dt);
@@ -109,4 +113,16 @@ void Physics2D::setTerrian(const Terrian2D *terrian) {
 
 const std::vector<Contact2D> &Physics2D::getContacts() const {
   return this->contacts;
+}
+
+void Physics2D::present(float alpha) {
+  for (auto *body : this->bodies) {
+    Transform2D *transform = body->getTransform();
+    if (transform == nullptr)
+      continue;
+
+    transform->setPosition(body->getPreviousPosition() +
+                           (body->getPosition() - body->getPreviousPosition()) *
+                               alpha);
+  }
 }
