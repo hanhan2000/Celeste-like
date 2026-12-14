@@ -4,7 +4,9 @@
 
 #pragma once
 
+#include "engine/asset/texture.h"
 #include "engine/core/viewport.h"
+
 #include <string>
 #include <vector>
 
@@ -54,6 +56,9 @@ public:
   void draw(unsigned const int texture, float x, float y, float width,
             float height, float r = 1.0f, float g = 1.0f, float b = 1.0f,
             float a = 1.0f);
+
+  void draw(const Subtexture &subtexture, float x, float y, float r = 1.0f,
+            float g = 1.0f, float b = 1.0f, float a = 1.0f);
 
   void drawRect(float x, float y, float width, float height, float r = 1.0f,
                 float g = 1.0f, float b = 1.0f, float a = 1.0f);

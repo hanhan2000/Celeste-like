@@ -44,7 +44,7 @@ public:
       : texture(texture), sourceWidth(sourceWidth), sourceHeight(sourceHeight),
         width(width), height(height), x(x), y(y) {}
 
-  Texture *getTexture() { return this->texture; }
+  Texture *getTexture() const { return this->texture; }
 
   float getX() const { return this->x; }
   void setX(float x) { this->x = x; }

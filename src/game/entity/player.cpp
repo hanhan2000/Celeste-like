@@ -58,17 +58,7 @@ void Player::draw(Paint &paint) {
   const float canvasY =
       pos.getY() + (size.getY() - subtexture.getSourceHeight());
 
-  const float x = canvasX + subtexture.getOffsetX();
-  const float y = canvasY + subtexture.getOffsetY();
-
-  const float texWidth = texture->getWidth();
-  const float texHeight = texture->getHeight();
-
-  paint.drawRegion(texture->getId(), x, y, subtexture.getWidth(),
-                   subtexture.getHeight(), subtexture.getX() / texWidth,
-                   subtexture.getY() / texHeight,
-                   (subtexture.getX() + subtexture.getWidth()) / texWidth,
-                   (subtexture.getY() + subtexture.getHeight()) / texHeight);
+  paint.draw(subtexture, canvasX, canvasY);
 }
 
 Direction Player::getDirection() const { return this->direction; }
