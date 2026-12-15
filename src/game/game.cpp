@@ -11,7 +11,6 @@
 #include "game/scene/scene.h"
 
 #include <GLFW/glfw3.h>
-#include <cmath>
 #include <cstdio>
 #include <glad/gl.h>
 #include <string>
@@ -42,9 +41,7 @@ void Game::run() {
   }
 
   MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
-  GameScene scene(
-      this->assetMananger, map,
-      this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
+  GameScene scene(this->assetMananger, map);
 
   scene.getPlayer()->bind(*this->inputController);
   scene.open();

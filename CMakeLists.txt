@@ -48,8 +48,6 @@ add_executable(Celeste-like
   src/engine/asset/texture.h
   src/engine/asset/map_asset.cpp
   src/engine/asset/map_asset.h
-  src/engine/asset/tileset.cpp
-  src/engine/asset/tileset.h
 
   src/engine/component/component.cpp
   src/engine/component/component.h
@@ -72,6 +70,10 @@ add_executable(Celeste-like
 
   src/game/entity/player.cpp
   src/game/entity/player.h
+
+  src/game/asset/autotiler.cpp
+  src/game/asset/autotiler.h
+
   src/game/scene/scene.cpp
   src/game/scene/scene.h
 )
