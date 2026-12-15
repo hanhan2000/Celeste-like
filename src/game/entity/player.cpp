@@ -19,8 +19,24 @@ void Player::bind(InputController &inputController) {
       .set(ActionType::RELEASE,
            [this]() { this->getController()->setLeft(false); });
 
+  Action up;
+  up.set(ActionType::PRESS, [this]() {
+      this->state = "lookup";
+    }).set(ActionType::RELEASE, [this]() { this->state = "idle"; });
+
+  Action down;
+  down.set(ActionType::PRESS, [this]() {}).set(ActionType::RELEASE, [this]() {
+  });
+
+  Action jump;
+  jump.set(ActionType::PRESS, [this]() {
+
+  });
+
   inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
   inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
+  inputController.getMapping()->bind(KeyCode::KEY_UP, up);
+  inputController.getMapping()->bind(KeyCode::KEY_C, jump);
 }
 
 void Player::update(float dt) {
@@ -38,11 +54,11 @@ void Player::update(float dt) {
     this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
   this->body->getVelocity().setX(inputX * MOVE_SPEED);
+
+  this->animationManager->play(this->state, dt);
 }
 
 void Player::draw(Paint &paint) {
-  this->animationManager->play(this->state);
-
   const Frame *frame = this->animationManager->getCurrentFrame();
   if (frame == nullptr)
     return;

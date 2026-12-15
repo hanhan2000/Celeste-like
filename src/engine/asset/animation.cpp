@@ -2,7 +2,6 @@
 
 #include "engine/asset/texture.h"
 
-#include <GLFW/glfw3.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,19 +13,22 @@
 #include <string>
 #include <vector>
 
-void SimpleAnimation::play() {
-  double now = glfwGetTime();
-  float dt = std::min(static_cast<float>(now - this->last), 1.0f);
-
-  this->last = now;
-  this->elapsed += dt;
+void SimpleAnimation::play(float dt) {
+  if (this->frames.empty())
+    return;
 
   const float total = this->frames.back().getOut();
-  this->elapsed = std::fmod(this->elapsed, total);
+
+  this->elapsed += dt;
+
+  if (this->loop)
+    this->elapsed = std::fmod(this->elapsed, total);
+  else if (this->elapsed > total)
+    this->elapsed = total;
 
   const auto it = std::upper_bound(
       this->frames.begin(), this->frames.end(), this->elapsed,
-      [](float value, const Frame frame) { return value < frame.getIn(); });
+      [](float value, const Frame &frame) { return value < frame.getIn(); });
 
   this->currentFrame =
       std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
@@ -102,7 +104,6 @@ bool SimpleAnimation::load(AssetManager &assetManager,
 void SimpleAnimation::clear() {
   this->currentFrame = 0;
   this->elapsed = 0.0f;
-  this->last = 0.0f;
 }
 
 const Frame *SimpleAnimation::getCurrentFrame() const {

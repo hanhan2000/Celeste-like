@@ -29,10 +29,12 @@ class Animation : public Asset {
 protected:
   std::vector<Frame> frames;
 
+  bool loop = false;
+
 public:
   static constexpr const char *TYPE_NAME = "animation";
 
-  virtual void play() = 0;
+  virtual void play(float dt) = 0;
 
   virtual const Frame *getCurrentFrame() const = 0;
 
@@ -46,16 +48,14 @@ class SimpleAnimation : public Animation {
 private:
   Texture *texture = nullptr;
 
-  bool loop = false;
   int currentFrame = 0;
   float elapsed = 0.0f;
-  float last = 0.0f;
 
 public:
   SimpleAnimation() = default;
   ~SimpleAnimation() = default;
 
-  void play() override;
+  void play(float dt) override;
 
   bool load(AssetManager &assetManager, const std::string &path) override;
 
