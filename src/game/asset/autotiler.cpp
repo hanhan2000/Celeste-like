@@ -224,8 +224,12 @@ Autotiler::TileMap Autotiler::generate(const Level &level) const {
       if (tiles == nullptr || tiles->empty())
         continue;
 
+      const size_t pick = (static_cast<size_t>(col) * 73856093u ^
+                           static_cast<size_t>(row) * 19349663u) %
+                          tiles->size();
+
       result.tiles[static_cast<size_t>(row) * result.cols + col] =
-          tiles->front();
+          (*tiles)[pick];
     }
   }
 
