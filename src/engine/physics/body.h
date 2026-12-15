@@ -36,6 +36,9 @@ public:
   const Vec2 &getVelocity() const { return this->velocity; }
 
   float getGravityScale() { return this->gravityScale; }
+  void setGravityScale(float gravityScale) {
+    this->gravityScale = gravityScale;
+  }
 
   Vec2 getSize() const { return this->size; }
   void setSize(const Vec2 &size) { this->size = size; }

@@ -1,6 +1,7 @@
 #include "physics.h"
 #include "engine/core/transform.h"
 #include "engine/physics/body.h"
+#include "engine/physics/vec.h"
 #include <vector>
 
 void Physics2D::step(float dt) {
@@ -22,11 +23,14 @@ void Physics2D::clearFlag(float dt) {
 
 void Physics2D::integrate(float dt) {
   for (auto *body : this->bodies) {
-
     if (body->getMode() != BodyMode::DYNAMIC)
       continue;
 
-    body->getVelocity() += this->gravity * (body->getGravityScale() * dt);
+    Vec2 &vel = body->getVelocity();
+    vel += this->gravity * (body->getGravityScale() * dt);
+
+    if (vel.getY() > 160.0f)
+      vel.setY(160.0f);
   }
 }
 

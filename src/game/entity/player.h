@@ -57,6 +57,10 @@ private:
 
   PlayerController *controller = new PlayerController();
 
+  float varJumpTimer = 0.0f;
+  float jumpGraceTimer = 0.0f;
+  float jumpBufferTimer = 0.0f;
+
 public:
   ~Player() override {}
 

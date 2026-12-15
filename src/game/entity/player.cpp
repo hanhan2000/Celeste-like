@@ -4,6 +4,12 @@
 #include "engine/asset/texture.h"
 #include "engine/input/action.h"
 #include "engine/physics/vec.h"
+#include <algorithm>
+#include <cmath>
+
+float approach(float from, float to, float step) {
+  return from > to ? std::max(from - step, to) : std::min(from + step, to);
+}
 
 void Player::bind(InputController &inputController) {
   Action right;
@@ -29,7 +35,11 @@ void Player::bind(InputController &inputController) {
   });
 
   Action jump;
-  jump.set(ActionType::PRESS, [this]() { this->controller->setJump(true); })
+  jump.set(ActionType::PRESS,
+           [this]() {
+             this->controller->setJump(true);
+             this->jumpBufferTimer = .1f;
+           })
       .set(ActionType::RELEASE, [this]() { this->controller->setJump(false); });
 
   inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
@@ -50,9 +60,46 @@ void Player::update(float dt) {
   if (inputX != 0.0f)
     this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
-  this->body->getVelocity().setX(inputX * this->attribute->getMoveSpeed());
+  Vec2 &vel = this->body->getVelocity();
+  const float mult = this->body->getGrounded() ? 1.0f : .65f;
+  const float max = this->getAttribute().getMoveSpeed();
+  const float accel =
+      (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
+          ? 400.0f
+          : 1000.0f;
+  vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
 
   this->animationManager->play(this->state, dt);
+  if (this->body->getGrounded())
+    this->jumpGraceTimer = .1f;
+  else if (this->jumpGraceTimer > 0.0f)
+    this->jumpGraceTimer -= dt;
+
+  if (this->jumpBufferTimer > 0.0f)
+    this->jumpBufferTimer -= dt;
+
+  if (this->jumpBufferTimer > 0.0f &&
+      (this->body->getGrounded() || this->jumpGraceTimer > 0.0f)) {
+    this->body->getVelocity().setY(-this->getAttribute().getJumpSpeed());
+    this->body->getVelocity().setX(this->body->getVelocity().getX() +
+                                   40.0 * inputX);
+    this->varJumpTimer = .2f;
+    this->jumpBufferTimer = 0.0f;
+    this->jumpGraceTimer = 0.0f;
+  }
+
+  if (this->varJumpTimer > 0.0f && this->controller->getJump()) {
+    this->varJumpTimer -= dt;
+    this->body->setGravityScale(0.0f);
+  } else {
+    this->varJumpTimer = 0.0f;
+
+    const float vy = this->body->getVelocity().getY();
+    if (this->controller->getJump() && std::fabs(vy) < 40.0f)
+      this->body->setGravityScale(.5f);
+    else
+      this->body->setGravityScale(1.0f);
+  }
 }
 
 void Player::draw(Paint &paint) {
