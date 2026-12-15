@@ -118,7 +118,17 @@ void Player::draw(Paint &paint) {
   const float canvasY =
       pos.getY() + (size.getY() - subtexture.getSourceHeight());
 
+  const bool flipX = this->direction == Direction::LEFT;
+  if (flipX) {
+    const float centerX =
+        std::floor(canvasX + subtexture.getSourceWidth() * .5f);
+    paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+  }
+
   paint.draw(subtexture, canvasX, canvasY);
+
+  if (flipX)
+    paint.pop();
 }
 
 Direction Player::getDirection() const { return this->direction; }
