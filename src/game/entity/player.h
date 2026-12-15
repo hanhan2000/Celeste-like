@@ -61,9 +61,11 @@ public:
     EntityAnimationManager *animationManager = new EntityAnimationManager();
 
     animationManager->setAnimation(
-        EntityState::IDLE,
+        "idle",
         this->assetManager->get<SimpleAnimation>("animation/player/idle.json"));
-
+    animationManager->setAnimation("lookup",
+                                   this->assetManager->get<SimpleAnimation>(
+                                       "animation/player/lookup.json"));
     this->animationManager = animationManager;
 
     this->body->setSize({8.0f, 11.0f});

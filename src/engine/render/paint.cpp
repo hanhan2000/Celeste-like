@@ -1,7 +1,9 @@
 #include "paint.h"
 
+#include "engine/asset/texture.h"
 #include "engine/core/viewport.h"
 #include "renderer.h"
+
 #include <cmath>
 
 Paint::Paint(Renderer &renderer, const Viewport &viewport)
@@ -48,6 +50,25 @@ void Paint::draw(const unsigned int texture, float x, float y, float width,
                       width * this->current.scaleX,
                       height * this->current.scaleY, r, g, b,
                       a * this->current.alpha);
+}
+
+void Paint::draw(const Subtexture &subtexture, float x, float y, float r,
+                 float g, float b, float a) {
+  Texture *texture = subtexture.getTexture();
+
+  if (texture == nullptr)
+    return;
+
+  const float texWidth = static_cast<float>(texture->getWidth());
+  const float texHeight = static_cast<float>(texture->getHeight());
+
+  this->drawRegion(texture->getId(), x + subtexture.getOffsetX(),
+                   y + subtexture.getOffsetY(), subtexture.getWidth(),
+                   subtexture.getHeight(), subtexture.getX() / texWidth,
+                   subtexture.getY() / texHeight,
+                   (subtexture.getX() + subtexture.getWidth()) / texWidth,
+                   (subtexture.getY() + subtexture.getHeight()) / texHeight, r,
+                   g, b, a);
 }
 
 void Paint::drawRect(float x, float y, float width, float height, float r,

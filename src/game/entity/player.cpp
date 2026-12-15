@@ -19,8 +19,24 @@ void Player::bind(InputController &inputController) {
       .set(ActionType::RELEASE,
            [this]() { this->getController()->setLeft(false); });
 
+  Action up;
+  up.set(ActionType::PRESS, [this]() {
+      this->state = "lookup";
+    }).set(ActionType::RELEASE, [this]() { this->state = "idle"; });
+
+  Action down;
+  down.set(ActionType::PRESS, [this]() {}).set(ActionType::RELEASE, [this]() {
+  });
+
+  Action jump;
+  jump.set(ActionType::PRESS, [this]() {
+
+  });
+
   inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
   inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
+  inputController.getMapping()->bind(KeyCode::KEY_UP, up);
+  inputController.getMapping()->bind(KeyCode::KEY_C, jump);
 }
 
 void Player::update(float dt) {
@@ -38,11 +54,11 @@ void Player::update(float dt) {
     this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
   this->body->getVelocity().setX(inputX * MOVE_SPEED);
+
+  this->animationManager->play(this->state, dt);
 }
 
 void Player::draw(Paint &paint) {
-  this->animationManager->play(this->state);
-
   const Frame *frame = this->animationManager->getCurrentFrame();
   if (frame == nullptr)
     return;
@@ -58,17 +74,7 @@ void Player::draw(Paint &paint) {
   const float canvasY =
       pos.getY() + (size.getY() - subtexture.getSourceHeight());
 
-  const float x = canvasX + subtexture.getOffsetX();
-  const float y = canvasY + subtexture.getOffsetY();
-
-  const float texWidth = texture->getWidth();
-  const float texHeight = texture->getHeight();
-
-  paint.drawRegion(texture->getId(), x, y, subtexture.getWidth(),
-                   subtexture.getHeight(), subtexture.getX() / texWidth,
-                   subtexture.getY() / texHeight,
-                   (subtexture.getX() + subtexture.getWidth()) / texWidth,
-                   (subtexture.getY() + subtexture.getHeight()) / texHeight);
+  paint.draw(subtexture, canvasX, canvasY);
 }
 
 Direction Player::getDirection() const { return this->direction; }
@@ -77,6 +83,11 @@ void Player::setDirection(Direction direction) { this->direction = direction; }
 
 PlayerController *Player::getController() const { return this->controller; }
 
-Vec2 Player::getCenter() const { return {0, 0}; }
+Vec2 Player::getCenter() const {
+  const Vec2 &pos = this->body->getTransform()->getPosition();
+  const Vec2 size = this->body->getSize();
+
+  return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
+}
 
 Vec2 Player::getFoot() const { return {0, 0}; }

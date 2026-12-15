@@ -13,7 +13,7 @@ bool SimpleTargetViewport::init(const ViewportConfig &config, Window &window,
       Vec2(static_cast<float>(config.width), static_cast<float>(config.height));
 
   if (!this->config.useRenderTarget)
-    return false;
+    return true;
 
   if (!this->target.create(config.width, config.height)) {
     std::fprintf(stderr, "Viewport 渲染目标创建失败: %dx%d\n", config.width,

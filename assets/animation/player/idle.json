@@ -1,6 +1,6 @@
 {
   "id": "idle",
-  "loop": false,
+  "loop": true,
   "origin": [
     16,
     32

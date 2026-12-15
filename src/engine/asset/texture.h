@@ -29,7 +29,7 @@ public:
 
 class Subtexture {
 private:
-  Texture *texture;
+  Texture *texture = nullptr;
 
   float x = 0.0f, y = 0.0f;
   float width = 0.0f, height = 0.0f;
@@ -39,12 +39,14 @@ private:
   float sourceWidth = 0.0f, sourceHeight = 0.0f;
 
 public:
+  Subtexture() = default;
+
   Subtexture(Texture *texture, float sourceWidth, float sourceHeight,
              float width, float height, float x = 0.0f, float y = 0.0f)
       : texture(texture), sourceWidth(sourceWidth), sourceHeight(sourceHeight),
         width(width), height(height), x(x), y(y) {}
 
-  Texture *getTexture() { return this->texture; }
+  Texture *getTexture() const { return this->texture; }
 
   float getX() const { return this->x; }
   void setX(float x) { this->x = x; }
@@ -71,4 +73,6 @@ public:
   void setSourceHeight(float sourceHeight) {
     this->sourceHeight = sourceHeight;
   }
+
+  bool isEmpty() const { return this->texture == nullptr; }
 };

@@ -6,38 +6,31 @@
 #include "engine/render/paint.h"
 
 #include <glad/gl.h>
+#include <string>
 #include <unordered_map>
-
-enum EntityState {
-  IDLE,
-  RUN,
-  JUMP,
-  FALLING,
-  SNAKE,
-};
 
 class EntityAnimationManager {
 private:
   /** 当前 EntityState，用于动画切换 */
-  EntityState currentState = EntityState::IDLE;
+  std::string currentState = "idle";
 
-  std::unordered_map<EntityState, Animation *> animations;
+  std::unordered_map<std::string, Animation *> animations;
 
 public:
   EntityAnimationManager();
   ~EntityAnimationManager();
 
-  void setAnimation(EntityState state, Animation *animation);
+  void setAnimation(std::string state, Animation *animation);
 
-  void play(EntityState state);
+  void play(const std::string &state, float dt);
 
   const Frame *getCurrentFrame() const {
-    Animation *animation = this->animations.at(this->currentState);
+    const auto it = this->animations.find(this->currentState);
 
-    if (animation == nullptr)
+    if (it == this->animations.end() || it->second == nullptr)
       return nullptr;
 
-    return this->animations.at(this->currentState)->getCurrentFrame();
+    return it->second->getCurrentFrame();
   }
 };
 
@@ -55,8 +48,8 @@ public:
   virtual float getY() const = 0;
   virtual void setY(float y) = 0;
 
-  virtual EntityState getState() const = 0;
-  virtual void setState(EntityState state) = 0;
+  virtual std::string getState() const = 0;
+  virtual void setState(std::string state) = 0;
 
   virtual Body2D *getBody() = 0;
 
@@ -75,7 +68,7 @@ protected:
 
   EntityAnimationManager *animationManager = nullptr;
 
-  EntityState state = EntityState::IDLE;
+  std::string state = "idle";
 
 public:
   SimpleEntity2D() { this->body->attachTransform(&this->transform); }
@@ -86,8 +79,8 @@ public:
   float getY() const override;
   void setY(float y) override;
 
-  EntityState getState() const override;
-  void setState(EntityState state) override;
+  std::string getState() const override;
+  void setState(std::string state) override;
 
   Body2D *getBody() override;
 

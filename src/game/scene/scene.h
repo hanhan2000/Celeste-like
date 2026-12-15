@@ -2,26 +2,33 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/map_asset.h"
+#include "engine/core/camera.h"
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/scenes/scene.h"
 
+#include "game/asset/autotiler.h"
 #include "game/entity/player.h"
 
 class GameScene : public Scene {
 private:
+  AssetManager &assetMananger;
+
   Physics2D physics;
+
+  Camera2D camera;
 
   Player player;
 
   MapAsset *map;
   int currentLevel = 1;
 
-  Texture *tilesets;
+  Autotiler autotiler;
+  Autotiler::TileMap tileMap;
 
 public:
-  GameScene(AssetManager &assetMananger, MapAsset *map, Texture *tilesets)
-      : player(&assetMananger), map(map), tilesets(tilesets) {}
+  GameScene(AssetManager &assetMananger, MapAsset *map)
+      : assetMananger(assetMananger), player(&assetMananger), map(map) {}
 
   void open() override;
 

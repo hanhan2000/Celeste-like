@@ -1,9 +1,7 @@
 #include "game.h"
 
 #include "engine/asset/map_asset.h"
-#include "engine/asset/texture.h"
 #include "engine/core/viewport.h"
-#include "engine/input/action.h"
 #include "engine/input/mapping.h"
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
@@ -11,7 +9,6 @@
 #include "game/scene/scene.h"
 
 #include <GLFW/glfw3.h>
-#include <cmath>
 #include <cstdio>
 #include <glad/gl.h>
 #include <string>
@@ -20,15 +17,8 @@ Game::Game() : assetMananger(CELESTE_ASSET_DIR) {
   this->window.createWindow(800, 600, "Celeste-like");
   this->windowFrame.create(320, 180);
 
-  InputMapping *mapping = new InputMapping();
-
-  mapping->bind(KeyCode::KEY_W, []() { std::printf("Hello World\n"); });
-  mapping->bind(KeyCode::KEY_RIGHT, []() {
-
-  });
-
   this->inputController =
-      new InputController(this->window.getHandle(), mapping);
+      new InputController(this->window.getHandle(), new InputMapping());
 }
 
 void Game::run() {
@@ -42,11 +32,10 @@ void Game::run() {
   }
 
   MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
-  GameScene scene(
-      this->assetMananger, map,
-      this->assetMananger.get<Texture>("tilesets/foreground_8_rock.png"));
+  GameScene scene(this->assetMananger, map);
 
   scene.getPlayer()->bind(*this->inputController);
+  scene.getPlayer()->setY(100);
   scene.open();
 
   this->time.tick(glfwGetTime());
