@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/asset/animation.h"
+#include "engine/entity/attribute.h"
 #include "engine/entity/entity.h"
 #include "engine/physics/body.h"
 
@@ -8,6 +9,7 @@
 #include "engine/physics/vec.h"
 #include "engine/render/paint.h"
 #include "game/game.h"
+#include <memory>
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
 enum Direction {
@@ -28,6 +30,7 @@ private:
   bool left = false;
   bool up = false;
   bool down = false;
+  bool jump = false;
 
 public:
   bool getRight() { return this->right; }
@@ -41,6 +44,9 @@ public:
 
   bool getDown() { return this->down; }
   void setDown(bool triggle) { this->down = triggle; }
+
+  bool getJump() { return this->jump; }
+  void setJump(bool jump) { this->jump = jump; }
 };
 
 class Player : public SimpleEntity2D {
@@ -71,6 +77,10 @@ public:
     this->body->setSize({8.0f, 11.0f});
     this->body->setMode(BodyMode::DYNAMIC);
     this->body->setPosition({this->getX(), this->getY()});
+
+    this->attribute = std::make_unique<SimpleAttribute>();
+    this->attribute->setMoveSpeed(90.0f);
+    this->attribute->setJumpSpeed(105.0f);
   }
 
   void bind(InputController &inputController);

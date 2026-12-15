@@ -29,9 +29,8 @@ void Player::bind(InputController &inputController) {
   });
 
   Action jump;
-  jump.set(ActionType::PRESS, [this]() {
-
-  });
+  jump.set(ActionType::PRESS, [this]() { this->controller->setJump(true); })
+      .set(ActionType::RELEASE, [this]() { this->controller->setJump(false); });
 
   inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
   inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
@@ -40,8 +39,6 @@ void Player::bind(InputController &inputController) {
 }
 
 void Player::update(float dt) {
-  float MOVE_SPEED = 90.0f;
-
   // 简单实现交互
   float inputX = 0.0f;
 
@@ -53,7 +50,7 @@ void Player::update(float dt) {
   if (inputX != 0.0f)
     this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
-  this->body->getVelocity().setX(inputX * MOVE_SPEED);
+  this->body->getVelocity().setX(inputX * this->attribute->getMoveSpeed());
 
   this->animationManager->play(this->state, dt);
 }

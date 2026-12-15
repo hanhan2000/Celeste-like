@@ -58,6 +58,7 @@ add_executable(Celeste-like
 
   src/engine/entity/entity.cpp
   src/engine/entity/entity.h
+  src/engine/entity/attribute.h
 
   src/engine/input/action.h
   src/engine/input/controller.cpp

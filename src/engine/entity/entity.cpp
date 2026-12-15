@@ -1,5 +1,6 @@
 #include "entity.h"
 #include "engine/asset/animation.h"
+#include "engine/entity/attribute.h"
 #include "engine/physics/body.h"
 #include "engine/physics/vec.h"
 #include <string>
@@ -28,6 +29,12 @@ void EntityAnimationManager::play(const std::string &state, float dt) {
   }
 
   it->second->play(dt);
+}
+
+Attribute &SimpleEntity2D::getAttribute() { return *this->attribute.get(); }
+
+const Attribute &SimpleEntity2D::getAttribute() const {
+  return *this->attribute.get();
 }
 
 float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }

@@ -2,10 +2,12 @@
 
 #include "engine/asset/animation.h"
 #include "engine/core/transform.h"
+#include "engine/entity/attribute.h"
 #include "engine/physics/body.h"
 #include "engine/render/paint.h"
 
 #include <glad/gl.h>
+#include <memory>
 #include <string>
 #include <unordered_map>
 
@@ -39,8 +41,13 @@ class Entity2D {
 protected:
   Transform2D transform;
 
+  std::unique_ptr<Attribute> attribute;
+
 public:
   virtual ~Entity2D() = default;
+
+  virtual Attribute &getAttribute() = 0;
+  virtual const Attribute &getAttribute() const = 0;
 
   virtual float getX() const = 0;
   virtual void setX(float x) = 0;
@@ -72,6 +79,9 @@ protected:
 
 public:
   SimpleEntity2D() { this->body->attachTransform(&this->transform); }
+
+  Attribute &getAttribute() override;
+  const Attribute &getAttribute() const override;
 
   float getX() const override;
   void setX(float x) override;
