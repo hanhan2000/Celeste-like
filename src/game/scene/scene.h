@@ -2,6 +2,7 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/map_asset.h"
+#include "engine/core/camera.h"
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/scenes/scene.h"
@@ -14,6 +15,8 @@ private:
   AssetManager &assetMananger;
 
   Physics2D physics;
+
+  Camera2D camera;
 
   Player player;
 

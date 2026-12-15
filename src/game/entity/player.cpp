@@ -67,6 +67,11 @@ void Player::setDirection(Direction direction) { this->direction = direction; }
 
 PlayerController *Player::getController() const { return this->controller; }
 
-Vec2 Player::getCenter() const { return {0, 0}; }
+Vec2 Player::getCenter() const {
+  const Vec2 &pos = this->body->getTransform()->getPosition();
+  const Vec2 size = this->body->getSize();
+
+  return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
+}
 
 Vec2 Player::getFoot() const { return {0, 0}; }

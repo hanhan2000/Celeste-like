@@ -23,6 +23,8 @@ add_executable(Celeste-like
   src/engine/core/transform.h
   src/engine/core/viewport.cpp
   src/engine/core/viewport.h
+  src/engine/core/camera.cpp
+  src/engine/core/camera.h
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
