@@ -1,0 +1,61 @@
+{
+  "id": "fallFast",
+  "loop": false,
+  "origin": [
+    16,
+    32
+  ],
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [
+        153,
+        713,
+        13,
+        12
+      ],
+      "offset": [
+        -9,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "hair": {
+        "offset": [
+          1,
+          -2
+        ],
+        "frame": 0
+      },
+      "in": 0.0,
+      "out": 0.1
+    },
+    {
+      "rect": [
+        360,
+        320,
+        14,
+        12
+      ],
+      "offset": [
+        -8,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "hair": {
+        "offset": [
+          0,
+          -2
+        ],
+        "frame": 0
+      },
+      "in": 0.1,
+      "out": 0.2
+    }
+  ]
+}

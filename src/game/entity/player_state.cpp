@@ -7,6 +7,11 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
                                                               float dt) {
   PlayerInput &input = player.getInput();
 
+  const bool grounded = player.getBody()->getGrounded();
+
+  if (grounded)
+    this->fastJump = false;
+
   float inputX = 0.0f;
 
   if (input.getLeft())
@@ -21,7 +26,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     this->jumpBufferTimer = .1f;
 
   Vec2 &vel = player.getBody()->getVelocity();
-  const float mult = player.getBody()->getGrounded() ? 1.0f : .65f;
+  const float mult = grounded ? 1.0f : .65f;
   const float max = player.getAttribute().getMoveSpeed();
   const float accel =
       (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
@@ -34,7 +39,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
 
-  if (player.getBody()->getGrounded())
+  if (grounded)
     this->jumpGraceTimer = .1f;
   else if (this->jumpGraceTimer > 0.0f)
     this->jumpGraceTimer -= dt;
@@ -43,7 +48,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     this->jumpBufferTimer -= dt;
 
   if (this->jumpBufferTimer > 0.0f &&
-      (player.getBody()->getGrounded() || this->jumpGraceTimer > 0.0f)) {
+      (grounded || this->jumpGraceTimer > 0.0f)) {
     player.getBody()->getVelocity().setY(
         -player.getAttribute().getJumpSpeed());
     player.getBody()->getVelocity().setX(
@@ -51,6 +56,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     this->varJumpTimer = .2f;
     this->jumpBufferTimer = 0.0f;
     this->jumpGraceTimer = 0.0f;
+    player.setAnimationTrigger("jump");
   }
 
   if (this->varJumpTimer > 0.0f && input.getJump()) {
@@ -66,9 +72,19 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
       player.getBody()->setGravityScale(1.0f);
   }
 
+  if (vel.getY() < 0.0f && std::fabs(vel.getX()) > max)
+    this->fastJump = true;
+
+  if (!grounded && vel.getY() >= PlayerNormalState::MAX_FALL_SPEED)
+    this->fastJump = true;
+
+  const bool falling = !grounded && vel.getY() >= 0.0f;
+
   player.setAnimationBool("moving", inputX != 0.0f);
-  player.setAnimationBool(
-      "lookUp", player.getBody()->getGrounded() && input.getUp());
+  player.setAnimationBool("lookUp", grounded && input.getUp());
+  player.setAnimationBool("grounded", grounded);
+  player.setAnimationBool("falling", falling);
+  player.setAnimationBool("fastJump", this->fastJump);
 
   return nullptr;
 }

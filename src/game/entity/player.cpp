@@ -123,10 +123,76 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
       this->assetManager.get<PlayerAnimation>("animation/player/lookup.json");
   PlayerAnimation *run =
       this->assetManager.get<PlayerAnimation>("animation/player/runFast.json");
+  PlayerAnimation *jumpSlow =
+      this->assetManager.get<PlayerAnimation>("animation/player/jumpSlow.json");
+  PlayerAnimation *jumpFast =
+      this->assetManager.get<PlayerAnimation>("animation/player/jumpFast.json");
+  PlayerAnimation *fallSlow =
+      this->assetManager.get<PlayerAnimation>("animation/player/fallSlow.json");
+  PlayerAnimation *fallFast =
+      this->assetManager.get<PlayerAnimation>("animation/player/fallFast.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
   this->animator.addState({"run", run});
+  this->animator.addState({"jumpSlow", jumpSlow});
+  this->animator.addState({"jumpFast", jumpFast});
+  this->animator.addState({"fallSlow", fallSlow});
+  this->animator.addState({"fallFast", fallFast});
+
+  // 起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
+  this->animator.addTransition(
+      {"", "jumpFast",
+       {{"jump", AnimationConditionOp::TRIGGER},
+        {"fastJump", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"", "jumpSlow",
+       {{"jump", AnimationConditionOp::TRIGGER},
+        {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
+
+  this->animator.addTransition(
+      {"jumpSlow",
+       "jumpFast",
+       {{"fastJump", AnimationConditionOp::BOOL_TRUE},
+        {"falling", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"jumpFast", "fallFast", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"jumpSlow", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"fallSlow", "fallFast", {{"fastJump", AnimationConditionOp::BOOL_TRUE}}});
+
+  auto addLandingTransitions = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from,
+         "run",
+         {{"grounded", AnimationConditionOp::BOOL_TRUE},
+          {"moving", AnimationConditionOp::BOOL_TRUE}}});
+    this->animator.addTransition(
+        {from,
+         "lookup",
+         {{"grounded", AnimationConditionOp::BOOL_TRUE},
+          {"moving", AnimationConditionOp::BOOL_FALSE},
+          {"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+    this->animator.addTransition(
+        {from,
+         "idle",
+         {{"grounded", AnimationConditionOp::BOOL_TRUE},
+          {"moving", AnimationConditionOp::BOOL_FALSE},
+          {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+  };
+
+  addLandingTransitions("jumpSlow");
+  addLandingTransitions("jumpFast");
+  addLandingTransitions("fallSlow");
+  addLandingTransitions("fallFast");
+
+  this->animator.addTransition(
+      {"idle", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"run", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"lookup", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
 
   this->animator.addTransition(
       {"idle", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
