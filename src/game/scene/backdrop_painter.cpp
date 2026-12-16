@@ -2,10 +2,9 @@
 
 #include <cmath>
 
-bool BackdropPainter::load(
-    const std::vector<StyleLayerData> &backgroundData,
-    const std::vector<StyleLayerData> &foregroundData,
-    const SpriteAtlas &atlas) {
+bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
+                           const std::vector<StyleLayerData> &foregroundData,
+                           const SpriteAtlas &atlas) {
   auto loadLayers = [&atlas](const std::vector<StyleLayerData> &data,
                              std::vector<Layer> &layers) {
     layers.clear();

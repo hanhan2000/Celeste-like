@@ -22,9 +22,14 @@ private:
     float y = 0.0f;
     float scaleX = 1.0f;
     float scaleY = 1.0f;
+
+    bool sway = false;
+    float phase = 0.0f;
+    std::vector<Subtexture> slices;
   };
 
   const Level *level = nullptr;
+  float elapsed = 0.0f;
 
   Autotiler::TileMap backgroundTiles;
   Autotiler::TileMap foregroundTiles;
@@ -45,12 +50,14 @@ private:
                  const std::vector<Subtexture> &tiles, float originX,
                  float originY) const;
 
-  void drawDecals(Paint &paint, const std::vector<Decal> &decals,
-                  float originX, float originY) const;
+  void drawDecals(Paint &paint, const std::vector<Decal> &decals, float originX,
+                  float originY) const;
 
 public:
   bool load(AssetManager &assetManager, const Level &level,
             const SpriteAtlas &atlas);
+
+  void update(double dt);
 
   void drawBackground(Paint &paint) const;
 

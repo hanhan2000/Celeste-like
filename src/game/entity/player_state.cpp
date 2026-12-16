@@ -4,7 +4,7 @@
 #include <cmath>
 
 std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
-                                                              float dt) {
+                                                               float dt) {
   PlayerInput &input = player.getInput();
 
   const bool grounded = player.getBody()->getGrounded();
@@ -49,13 +49,14 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   if (this->jumpBufferTimer > 0.0f &&
       (grounded || this->jumpGraceTimer > 0.0f)) {
-    player.getBody()->getVelocity().setY(
-        -player.getAttribute().getJumpSpeed());
+    player.getBody()->getVelocity().setY(-player.getAttribute().getJumpSpeed());
     player.getBody()->getVelocity().setX(
         player.getBody()->getVelocity().getX() + 40.0 * inputX);
+
     this->varJumpTimer = .2f;
     this->jumpBufferTimer = 0.0f;
     this->jumpGraceTimer = 0.0f;
+
     player.setAnimationTrigger("jump");
   }
 

@@ -11,9 +11,9 @@ class SpriteAtlas {
 private:
   std::unordered_map<std::string, Subtexture> frames;
 
+public:
   static std::string normalize(std::string_view name);
 
-public:
   bool load(AssetManager &assetManager, const std::string &indexPath);
 
   const Subtexture *get(std::string_view name) const;

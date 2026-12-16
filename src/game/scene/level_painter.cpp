@@ -1,11 +1,15 @@
 #include "game/scene/level_painter.h"
 
+#include <cmath>
 #include <cstddef>
+#include <random>
 #include <string>
+#include <utility>
 
 bool LevelPainter::load(AssetManager &assetManager, const Level &level,
                         const SpriteAtlas &atlas) {
   this->level = &level;
+  this->elapsed = 0.0f;
 
   Autotiler foreground;
   if (!foreground.load(assetManager, "tilesets/tilesets.json", "foreground"))
@@ -38,8 +42,9 @@ bool LevelPainter::load(AssetManager &assetManager, const Level &level,
   return true;
 }
 
-LevelPainter::Scenery LevelPainter::buildScenery(
-    const SceneryLayerData &layer, const Subtexture &atlasFrame) const {
+LevelPainter::Scenery
+LevelPainter::buildScenery(const SceneryLayerData &layer,
+                           const Subtexture &atlasFrame) const {
   if (layer.cols <= 0 || layer.rows <= 0)
     return Scenery{};
 
@@ -68,28 +73,58 @@ LevelPainter::Scenery LevelPainter::buildScenery(
       if (tileRow >= rows)
         continue;
 
-      result.tiles[i] = Subtexture(
-          atlasFrame.getTexture(), atlasFrame.getSourceWidth(),
-          atlasFrame.getSourceHeight(), 8.0f, 8.0f,
-          atlasFrame.getX() + static_cast<float>(tileCol) * 8.0f,
-          atlasFrame.getY() + static_cast<float>(tileRow) * 8.0f);
+      result.tiles[i] =
+          Subtexture(atlasFrame.getTexture(), atlasFrame.getSourceWidth(),
+                     atlasFrame.getSourceHeight(), 8.0f, 8.0f,
+                     atlasFrame.getX() + static_cast<float>(tileCol) * 8.0f,
+                     atlasFrame.getY() + static_cast<float>(tileRow) * 8.0f);
     }
   }
 
   return result;
 }
 
-std::vector<LevelPainter::Decal> LevelPainter::buildDecals(
-    const std::vector<DecalData> &decals, const SpriteAtlas &atlas) const {
+std::vector<LevelPainter::Decal>
+LevelPainter::buildDecals(const std::vector<DecalData> &decals,
+                          const SpriteAtlas &atlas) const {
   std::vector<Decal> result;
   result.reserve(decals.size());
 
+  std::mt19937 random(0);
+  std::uniform_real_distribution<float> phaseDistribution(0.0f, 1.0f);
+
   for (const DecalData &data : decals) {
-    const Subtexture *frame = atlas.get(std::string("decals/") + data.texture);
+    const std::string name =
+        SpriteAtlas::normalize(std::string("decals/") + data.texture);
+    const Subtexture *frame = atlas.get(name);
     if (frame == nullptr)
       continue;
 
-    result.push_back({*frame, data.x, data.y, data.scaleX, data.scaleY});
+    Decal decal;
+    decal.frame = *frame;
+    decal.x = data.x;
+    decal.y = data.y;
+    decal.scaleX = data.scaleX;
+    decal.scaleY = data.scaleY;
+
+    decal.sway =
+        name == "decals/generic/grass_a" || name == "decals/generic/grass_b" ||
+        name == "decals/generic/grass_c" || name == "decals/generic/grass_d";
+
+    if (decal.sway) {
+      decal.phase = phaseDistribution(random);
+
+      const int rows = static_cast<int>(frame->getHeight());
+      decal.slices.reserve(static_cast<size_t>(rows));
+
+      for (int row = 0; row < rows; ++row)
+        decal.slices.emplace_back(frame->getTexture(), frame->getSourceWidth(),
+                                  frame->getSourceHeight(), frame->getWidth(),
+                                  1.0f, frame->getX(),
+                                  frame->getY() + static_cast<float>(row));
+    }
+
+    result.push_back(std::move(decal));
   }
 
   return result;
@@ -98,8 +133,7 @@ std::vector<LevelPainter::Decal> LevelPainter::buildDecals(
 void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
                              const std::vector<Subtexture> &tiles,
                              float originX, float originY) const {
-  if (cols <= 0 || rows <= 0 ||
-      tiles.size() < static_cast<size_t>(cols) * rows)
+  if (cols <= 0 || rows <= 0 || tiles.size() < static_cast<size_t>(cols) * rows)
     return;
 
   for (int row = 0; row < rows; ++row) {
@@ -122,10 +156,46 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
 
     paint.push(originX + decal.x, originY + decal.y, decal.scaleX,
                decal.scaleY);
-    paint.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
-               -decal.frame.getSourceHeight() * 0.5f);
+
+    if (!decal.sway) {
+      paint.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
+                 -decal.frame.getSourceHeight() * 0.5f);
+      paint.pop();
+      continue;
+    }
+
+    // 原版 Decal.MakeBanner 的草丛参数
+    constexpr float swaySpeed = 2.0f;
+    constexpr float swayAmplitude = 2.0f;
+    constexpr float swayOffset = -2.0f;
+    constexpr float swayRowPhase = 0.05f;
+
+    const float frameWidth = decal.frame.getSourceWidth();
+    const float frameHeight = decal.frame.getSourceHeight();
+    const float offsetX = decal.frame.getOffsetX();
+    const float offsetY = decal.frame.getOffsetY();
+    const float left = -frameWidth * 0.5f + offsetX;
+    const float top = -frameHeight * 0.5f + offsetY;
+
+    for (size_t row = 0; row < decal.slices.size(); ++row) {
+      const float logicalRow = offsetY + static_cast<float>(row);
+      const float weight = 1.0f - logicalRow / frameHeight;
+      const float dx = std::sin((decal.phase + this->elapsed) * swaySpeed +
+                                logicalRow * swayRowPhase) *
+                           weight * swayAmplitude +
+                       weight * swayOffset;
+
+      // 风偏移保持世界方向，镜像草也保持向左摆
+      paint.draw(decal.slices[row], left + dx / decal.scaleX,
+                 top + static_cast<float>(row));
+    }
+
     paint.pop();
   }
+}
+
+void LevelPainter::update(double dt) {
+  this->elapsed += static_cast<float>(dt);
 }
 
 void LevelPainter::drawBackground(Paint &paint) const {
@@ -135,9 +205,8 @@ void LevelPainter::drawBackground(Paint &paint) const {
   const float originX = static_cast<float>(this->level->getX());
   const float originY = static_cast<float>(this->level->getY());
 
-  this->drawTiles(paint, this->backgroundTiles.cols,
-                  this->backgroundTiles.rows, this->backgroundTiles.tiles,
-                  originX, originY);
+  this->drawTiles(paint, this->backgroundTiles.cols, this->backgroundTiles.rows,
+                  this->backgroundTiles.tiles, originX, originY);
   this->drawTiles(paint, this->backgroundScenery.cols,
                   this->backgroundScenery.rows, this->backgroundScenery.tiles,
                   originX, originY);
@@ -151,9 +220,8 @@ void LevelPainter::drawForeground(Paint &paint) const {
   const float originX = static_cast<float>(this->level->getX());
   const float originY = static_cast<float>(this->level->getY());
 
-  this->drawTiles(paint, this->foregroundTiles.cols,
-                  this->foregroundTiles.rows, this->foregroundTiles.tiles,
-                  originX, originY);
+  this->drawTiles(paint, this->foregroundTiles.cols, this->foregroundTiles.rows,
+                  this->foregroundTiles.tiles, originX, originY);
   this->drawTiles(paint, this->foregroundScenery.cols,
                   this->foregroundScenery.rows, this->foregroundScenery.tiles,
                   originX, originY);

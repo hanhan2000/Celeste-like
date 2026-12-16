@@ -35,6 +35,8 @@ void GameScene::update(double dt) {
   this->player.update(dt);
   this->physics.step(dt);
   this->player.lastUpdate(dt);
+
+  this->levelPainter.update(dt);
 }
 
 void GameScene::present(float alpha) {
@@ -48,9 +50,11 @@ void GameScene::render(Paint &paint) {
   this->backdropPainter.drawBackgrounds(paint, this->camera);
 
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
+
   this->levelPainter.drawBackground(paint);
   this->player.draw(paint);
   this->levelPainter.drawForeground(paint);
+
   paint.pop();
 
   this->backdropPainter.drawForegrounds(paint, this->camera);

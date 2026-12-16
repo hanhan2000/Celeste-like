@@ -11,11 +11,15 @@ class BackdropPainter {
 private:
   struct Layer {
     Subtexture frame;
+
     float x = 0.0f;
     float y = 0.0f;
+
     float scrollX = 0.0f;
     float scrollY = 0.0f;
+
     float alpha = 1.0f;
+
     bool loopX = false;
     bool loopY = false;
   };
