@@ -76,6 +76,8 @@ add_executable(Celeste-like
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h
+  src/game/asset/player_animation.cpp
+  src/game/asset/player_animation.h
 
   src/game/scene/scene.cpp
   src/game/scene/scene.h

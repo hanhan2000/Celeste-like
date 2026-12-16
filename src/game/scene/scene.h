@@ -28,7 +28,7 @@ private:
 
 public:
   GameScene(AssetManager &assetMananger, MapAsset *map)
-      : assetMananger(assetMananger), player(&assetMananger), map(map) {}
+      : assetMananger(assetMananger), player(assetMananger), map(map) {}
 
   void open() override;
 

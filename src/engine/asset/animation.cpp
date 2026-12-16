@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <glad/gl.h>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <nlohmann/json_fwd.hpp>
 #include <string>
@@ -17,7 +18,7 @@ void SimpleAnimation::play(float dt) {
   if (this->frames.empty())
     return;
 
-  const float total = this->frames.back().getOut();
+  const float total = this->frames.back()->getOut();
 
   this->elapsed += dt;
 
@@ -26,9 +27,11 @@ void SimpleAnimation::play(float dt) {
   else if (this->elapsed > total)
     this->elapsed = total;
 
-  const auto it = std::upper_bound(
-      this->frames.begin(), this->frames.end(), this->elapsed,
-      [](float value, const Frame &frame) { return value < frame.getIn(); });
+  const auto it =
+      std::upper_bound(this->frames.begin(), this->frames.end(), this->elapsed,
+                       [](float value, const std::unique_ptr<Frame> &frame) {
+                         return value < frame->getIn();
+                       });
 
   this->currentFrame =
       std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
@@ -91,7 +94,7 @@ bool SimpleAnimation::load(AssetManager &assetManager,
       subtexture.setOffsetY(-offsetY);
 
       Frame frame(in, out, subtexture);
-      this->frames.push_back(frame);
+      this->frames.push_back(std::make_unique<Frame>(in, out, subtexture));
     }
   } catch (const nlohmann::json::exception &e) {
     std::fprintf(stderr, "字段错误: %s\n", e.what());
@@ -113,11 +116,11 @@ const Frame *SimpleAnimation::getCurrentFrame() const {
   if (this->currentFrame < 0 || this->currentFrame >= this->frames.size())
     return nullptr;
 
-  return &this->frames[this->currentFrame];
+  return this->frames[this->currentFrame].get();
 }
 
 const Frame *SimpleAnimation::getNextFrame() const {
   return this->currentFrame + 1 >= this->frames.size()
-             ? &this->frames.front()
-             : &this->frames[this->currentFrame + 1];
+             ? this->frames.front().get()
+             : this->frames[this->currentFrame + 1].get();
 }

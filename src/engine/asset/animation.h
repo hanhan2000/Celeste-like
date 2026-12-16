@@ -1,18 +1,21 @@
 #pragma once
 
-#include "texture.h"
+#include "engine/asset/texture.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
 class Frame {
-private:
+protected:
   float in = 0.0f;
   float out = 0.0f;
 
   Subtexture subtexture;
 
 public:
+  virtual ~Frame() = default;
+
   Frame(float in, float out, Subtexture subtexture)
       : in(in), out(out), subtexture(subtexture) {}
 
@@ -27,7 +30,7 @@ public:
 // 创建相关讨论
 class Animation : public Asset {
 protected:
-  std::vector<Frame> frames;
+  std::vector<std::unique_ptr<Frame>> frames;
 
   bool loop = false;
 

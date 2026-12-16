@@ -26,6 +26,7 @@ void GameScene::open() {
 void GameScene::update(double dt) {
   this->player.update(dt);
   this->physics.step(dt);
+  this->player.lastUpdate(dt);
 }
 
 void GameScene::present(float alpha) {

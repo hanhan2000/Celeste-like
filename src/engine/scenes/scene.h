@@ -5,7 +5,7 @@
 
 class Scene {
 public:
-  virtual void open() {}
+  virtual void open() = 0;
 
   virtual void update(double dt) = 0;
 

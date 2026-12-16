@@ -1,15 +1,39 @@
 #pragma once
 
-#include "engine/asset/animation.h"
+#include "engine/asset/asset.h"
+#include "engine/asset/texture.h"
 #include "engine/entity/attribute.h"
 #include "engine/entity/entity.h"
 #include "engine/physics/body.h"
-
-#include "engine/asset/asset.h"
 #include "engine/physics/vec.h"
 #include "engine/render/paint.h"
+
+#include "game/asset/player_animation.h"
 #include "game/game.h"
+
 #include <memory>
+
+class PlayerHair {
+private:
+  static constexpr int NODE_COUNT = 4;
+
+  Texture *hairTexture = nullptr;
+  Texture *bangsTexture = nullptr;
+
+  Vec2 nodes[NODE_COUNT];
+  Vec2 previousNode[NODE_COUNT];
+
+  bool facingRight = false;
+  bool initialized = false;
+
+public:
+  explicit PlayerHair(AssetManager &assetManager);
+
+  void update(float dt, const Vec2 &head, bool facingRight);
+
+  void draw(Paint &paint, float alpha, const Vec2 &head,
+            bool facingRight) const;
+};
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
 enum Direction {
@@ -51,7 +75,7 @@ public:
 
 class Player : public SimpleEntity2D {
 private:
-  AssetManager *assetManager;
+  AssetManager &assetManager;
 
   Direction direction = Direction::NONE;
 
@@ -61,21 +85,25 @@ private:
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
 
+  std::unique_ptr<PlayerHair> hair;
+
 public:
   ~Player() override {}
 
-  // 简单编写构造方法，未来可能重构 Entity 相关实现
-  Player(AssetManager *assetManager) {
-    this->assetManager = assetManager;
+  Player(AssetManager &assetManager) : assetManager(assetManager) {
+    this->hair = std::make_unique<PlayerHair>(assetManager);
 
     EntityAnimationManager *animationManager = new EntityAnimationManager();
 
     animationManager->setAnimation(
         "idle",
-        this->assetManager->get<SimpleAnimation>("animation/player/idle.json"));
+        this->assetManager.get<PlayerAnimation>("animation/player/idle.json"));
     animationManager->setAnimation("lookup",
-                                   this->assetManager->get<SimpleAnimation>(
+                                   this->assetManager.get<PlayerAnimation>(
                                        "animation/player/lookup.json"));
+    animationManager->setAnimation("run",
+                                   this->assetManager.get<PlayerAnimation>(
+                                       "animation/player/runFast.json"));
     this->animationManager = animationManager;
 
     this->body->setSize({8.0f, 11.0f});
@@ -90,6 +118,7 @@ public:
   void bind(InputController &inputController);
 
   void update(float dt) override;
+  void lastUpdate(float dt);
 
   void draw(Paint &paint) override;
 
