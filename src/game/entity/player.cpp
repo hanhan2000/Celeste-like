@@ -1,11 +1,10 @@
 #include "game/entity/player.h"
 
-#include "engine/asset/animation.h"
-#include "engine/asset/asset.h"
-#include "engine/asset/texture.h"
 #include "engine/input/action.h"
-#include "engine/physics/vec.h"
+#include "engine/input/controller.h"
 #include "game/asset/player_animation.h"
+#include "game/entity/player_state.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -107,36 +106,74 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
   }
 }
 
+Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
+  this->hair = std::make_unique<PlayerHair>(assetManager);
+
+  this->body->setSize({8.0f, 11.0f});
+  this->body->setMode(BodyMode::DYNAMIC);
+  this->body->setPosition({this->getX(), this->getY()});
+
+  this->attribute = std::make_unique<SimpleAttribute>();
+  this->attribute->setMoveSpeed(90.0f);
+  this->attribute->setJumpSpeed(105.0f);
+
+  PlayerAnimation *idle =
+      this->assetManager.get<PlayerAnimation>("animation/player/idle.json");
+  PlayerAnimation *lookup =
+      this->assetManager.get<PlayerAnimation>("animation/player/lookup.json");
+  PlayerAnimation *run =
+      this->assetManager.get<PlayerAnimation>("animation/player/runFast.json");
+
+  this->animator.addState({"idle", idle});
+  this->animator.addState({"lookup", lookup});
+  this->animator.addState({"run", run});
+
+  this->animator.addTransition(
+      {"idle", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"idle", "lookup", {{"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition({"run",
+                                "lookup",
+                                {{"moving", AnimationConditionOp::BOOL_FALSE},
+                                 {"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"run",
+       "idle",
+       {{"moving", AnimationConditionOp::BOOL_FALSE},
+        {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"lookup", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"lookup",
+       "idle",
+       {{"moving", AnimationConditionOp::BOOL_FALSE},
+        {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.setInitialState("idle");
+
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+}
+
 void Player::bind(InputController &inputController) {
   Action right;
-  right
-      .set(ActionType::PRESS,
-           [this]() { this->getController()->setRight(true); })
-      .set(ActionType::RELEASE,
-           [this]() { this->getController()->setRight(false); });
+  right.set(ActionType::PRESS, [this]() { this->input.setRight(true); })
+      .set(ActionType::RELEASE, [this]() { this->input.setRight(false); });
 
   Action left;
-  left.set(ActionType::PRESS,
-           [this]() { this->getController()->setLeft(true); })
-      .set(ActionType::RELEASE,
-           [this]() { this->getController()->setLeft(false); });
+  left.set(ActionType::PRESS, [this]() { this->input.setLeft(true); })
+      .set(ActionType::RELEASE, [this]() { this->input.setLeft(false); });
 
   Action up;
   up.set(ActionType::PRESS, [this]() {
-      this->state = "lookup";
-    }).set(ActionType::RELEASE, [this]() { this->state = "idle"; });
-
-  Action down;
-  down.set(ActionType::PRESS, [this]() {}).set(ActionType::RELEASE, [this]() {
-  });
+      this->input.setUp(true);
+    }).set(ActionType::RELEASE, [this]() { this->input.setUp(false); });
 
   Action jump;
   jump.set(ActionType::PRESS,
            [this]() {
-             this->controller->setJump(true);
-             this->jumpBufferTimer = .1f;
+             this->input.setJump(true);
+             this->input.setJumpPressed(true);
            })
-      .set(ActionType::RELEASE, [this]() { this->controller->setJump(false); });
+      .set(ActionType::RELEASE, [this]() { this->input.setJump(false); });
 
   inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
   inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
@@ -145,66 +182,12 @@ void Player::bind(InputController &inputController) {
 }
 
 void Player::update(float dt) {
-  // 简单实现交互
-  float inputX = 0.0f;
-
-  if (this->controller->getLeft())
-    inputX -= 1.0f;
-  if (this->controller->getRight())
-    inputX += 1.0f;
-
-  if (inputX != 0.0f)
-    this->setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
-
-  Vec2 &vel = this->body->getVelocity();
-  const float mult = this->body->getGrounded() ? 1.0f : .65f;
-  const float max = this->getAttribute().getMoveSpeed();
-  const float accel =
-      (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
-          ? 400.0f
-          : 1000.0f;
-
-  auto approach = [](float from, float to, float step) {
-    return from > to ? std::max(from - step, to) : std::min(from + step, to);
-  };
-
-  vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
-
-  this->animationManager->play(this->state, dt);
-  if (this->body->getGrounded())
-    this->jumpGraceTimer = .1f;
-  else if (this->jumpGraceTimer > 0.0f)
-    this->jumpGraceTimer -= dt;
-
-  if (this->jumpBufferTimer > 0.0f)
-    this->jumpBufferTimer -= dt;
-
-  if (this->jumpBufferTimer > 0.0f &&
-      (this->body->getGrounded() || this->jumpGraceTimer > 0.0f)) {
-    this->body->getVelocity().setY(-this->getAttribute().getJumpSpeed());
-    this->body->getVelocity().setX(this->body->getVelocity().getX() +
-                                   40.0 * inputX);
-    this->varJumpTimer = .2f;
-    this->jumpBufferTimer = 0.0f;
-    this->jumpGraceTimer = 0.0f;
-  }
-
-  if (this->varJumpTimer > 0.0f && this->controller->getJump()) {
-    this->varJumpTimer -= dt;
-    this->body->setGravityScale(0.0f);
-  } else {
-    this->varJumpTimer = 0.0f;
-
-    const float vy = this->body->getVelocity().getY();
-    if (this->controller->getJump() && std::fabs(vy) < 40.0f)
-      this->body->setGravityScale(.5f);
-    else
-      this->body->setGravityScale(1.0f);
-  }
+  this->stateMachine.update(*this, dt);
+  this->animator.update(dt);
 }
 
 void Player::lastUpdate(float dt) {
-  const Frame *base = this->animationManager->getCurrentFrame();
+  const Frame *base = this->animator.getCurrentFrame();
 
   if (base == nullptr)
     return;
@@ -223,7 +206,7 @@ void Player::lastUpdate(float dt) {
 }
 
 void Player::draw(Paint &paint) {
-  const Frame *base = this->animationManager->getCurrentFrame();
+  const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
     return;
 
@@ -259,11 +242,23 @@ void Player::draw(Paint &paint) {
     paint.pop();
 }
 
+void Player::setAnimationBool(const std::string &name, bool value) {
+  this->animator.setBool(name, value);
+}
+
+void Player::setAnimationFloat(const std::string &name, float value) {
+  this->animator.setFloat(name, value);
+}
+
+void Player::setAnimationTrigger(const std::string &name) {
+  this->animator.setTrigger(name);
+}
+
 Direction Player::getDirection() const { return this->direction; }
 
 void Player::setDirection(Direction direction) { this->direction = direction; }
 
-PlayerController *Player::getController() const { return this->controller; }
+PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
   const Vec2 &pos = this->body->getTransform()->getPosition();

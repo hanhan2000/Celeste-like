@@ -44,12 +44,20 @@ add_executable(Celeste-like
 
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
-  src/engine/asset/animation.cpp
-  src/engine/asset/animation.h
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
   src/engine/asset/map_asset.cpp
   src/engine/asset/map_asset.h
+
+  src/engine/animation/animation.cpp
+  src/engine/animation/animation.h
+  src/engine/animation/animation_machine.cpp
+  src/engine/animation/animation_machine.h
+  src/engine/animation/animation_parameter.cpp
+  src/engine/animation/animation_parameter.h
+  src/engine/animation/animation_player.cpp
+  src/engine/animation/animation_player.h
+  src/engine/animation/animation_state.h
 
   src/engine/component/component.cpp
   src/engine/component/component.h
@@ -59,6 +67,7 @@ add_executable(Celeste-like
   src/engine/entity/entity.cpp
   src/engine/entity/entity.h
   src/engine/entity/attribute.h
+  src/engine/entity/state.h
 
   src/engine/input/action.h
   src/engine/input/controller.cpp
@@ -73,6 +82,8 @@ add_executable(Celeste-like
 
   src/game/entity/player.cpp
   src/game/entity/player.h
+  src/game/entity/player_state.cpp
+  src/game/entity/player_state.h
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h

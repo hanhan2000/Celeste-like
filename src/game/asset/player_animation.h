@@ -4,11 +4,8 @@
 
 #pragma once
 
-#include "engine/asset/animation.h"
-#include "engine/asset/asset.h"
+#include "engine/animation/animation.h"
 #include "engine/asset/texture.h"
-#include <memory>
-#include <vector>
 
 /**
  * 继承 Frame，用于实现 Player 特定动画帧(如头发)
@@ -37,21 +34,8 @@ public:
 
 class PlayerAnimation : public Animation {
 private:
-  Texture *texture;
-
-  int currentFrame = 0;
-  float elapsed = 0.0f;
-
-  std::vector<std::unique_ptr<PlayerFrame>> frames;
+  Texture *texture = nullptr;
 
 public:
-  void play(float dt) override;
-
   bool load(AssetManager &assetManager, const std::string &path) override;
-
-  const Frame *getCurrentFrame() const override;
-
-  const Frame *getNextFrame() const override;
-
-  void clear() override;
 };

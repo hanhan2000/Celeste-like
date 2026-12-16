@@ -1,41 +1,43 @@
-#include "animation.h"
+#include "engine/animation/animation.h"
 
 #include "engine/asset/texture.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <glad/gl.h>
 #include <memory>
 #include <nlohmann/json.hpp>
-#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <vector>
 
-void SimpleAnimation::play(float dt) {
+const Frame *Animation::getFrame(float time) const {
   if (this->frames.empty())
-    return;
+    return nullptr;
 
-  const float total = this->frames.back()->getOut();
+  if (time < 0.0f)
+    time = 0.0f;
 
-  this->elapsed += dt;
+  const auto it = std::upper_bound(
+      this->frames.begin(), this->frames.end(), time,
+      [](float value, const std::unique_ptr<Frame> &frame) {
+        return value < frame->getIn();
+      });
 
-  if (this->loop)
-    this->elapsed = std::fmod(this->elapsed, total);
-  else if (this->elapsed > total)
-    this->elapsed = total;
-
-  const auto it =
-      std::upper_bound(this->frames.begin(), this->frames.end(), this->elapsed,
-                       [](float value, const std::unique_ptr<Frame> &frame) {
-                         return value < frame->getIn();
-                       });
-
-  this->currentFrame =
+  const int index =
       std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
+
+  return this->frames[static_cast<size_t>(index)].get();
 }
+
+float Animation::getDuration() const {
+  if (this->frames.empty())
+    return 0.0f;
+
+  return this->frames.back()->getOut();
+}
+
+bool Animation::isLoop() const { return this->loop; }
 
 bool SimpleAnimation::load(AssetManager &assetManager,
                            const std::string &path) {
@@ -60,6 +62,7 @@ bool SimpleAnimation::load(AssetManager &assetManager,
     file >> j;
   } catch (const nlohmann::json::parse_error &e) {
     std::fprintf(stderr, "JSON 解析失败: %s\n", e.what());
+    return false;
   }
 
   try {
@@ -93,7 +96,6 @@ bool SimpleAnimation::load(AssetManager &assetManager,
       subtexture.setOffsetX(-offsetX);
       subtexture.setOffsetY(-offsetY);
 
-      Frame frame(in, out, subtexture);
       this->frames.push_back(std::make_unique<Frame>(in, out, subtexture));
     }
   } catch (const nlohmann::json::exception &e) {
@@ -102,25 +104,4 @@ bool SimpleAnimation::load(AssetManager &assetManager,
   }
 
   return true;
-}
-
-void SimpleAnimation::clear() {
-  this->currentFrame = 0;
-  this->elapsed = 0.0f;
-}
-
-const Frame *SimpleAnimation::getCurrentFrame() const {
-  if (this->frames.empty())
-    return nullptr;
-
-  if (this->currentFrame < 0 || this->currentFrame >= this->frames.size())
-    return nullptr;
-
-  return this->frames[this->currentFrame].get();
-}
-
-const Frame *SimpleAnimation::getNextFrame() const {
-  return this->currentFrame + 1 >= this->frames.size()
-             ? this->frames.front().get()
-             : this->frames[this->currentFrame + 1].get();
 }

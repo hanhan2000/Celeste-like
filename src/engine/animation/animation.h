@@ -26,8 +26,6 @@ public:
   float getOut() const { return this->out; }
 };
 
-// 暂时改为全虚函数，交给 game 实现
-// 创建相关讨论
 class Animation : public Asset {
 protected:
   std::vector<std::unique_ptr<Frame>> frames;
@@ -37,34 +35,22 @@ protected:
 public:
   static constexpr const char *TYPE_NAME = "animation";
 
-  virtual void play(float dt) = 0;
+  virtual ~Animation() = default;
 
-  virtual const Frame *getCurrentFrame() const = 0;
+  virtual const Frame *getFrame(float time) const;
 
-  virtual const Frame *getNextFrame() const = 0;
+  virtual float getDuration() const;
 
-  /** 清除当前动画进度 */
-  virtual void clear() = 0;
+  bool isLoop() const;
 };
 
 class SimpleAnimation : public Animation {
 private:
   Texture *texture = nullptr;
 
-  int currentFrame = 0;
-  float elapsed = 0.0f;
-
 public:
   SimpleAnimation() = default;
-  ~SimpleAnimation() = default;
-
-  void play(float dt) override;
+  ~SimpleAnimation() override = default;
 
   bool load(AssetManager &assetManager, const std::string &path) override;
-
-  const Frame *getCurrentFrame() const override;
-
-  const Frame *getNextFrame() const override;
-
-  void clear() override;
 };

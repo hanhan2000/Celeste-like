@@ -2,40 +2,13 @@
 
 #include "engine/asset/texture.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <glad/gl.h>
 #include <memory>
 #include <nlohmann/json.hpp>
-#include <nlohmann/json_fwd.hpp>
 #include <string>
 #include <vector>
-
-void PlayerAnimation::play(float dt) {
-  if (this->frames.empty())
-    return;
-
-  const float total = this->frames.back()->getOut();
-
-  this->elapsed += dt;
-
-  if (this->loop)
-    this->elapsed = std::fmod(this->elapsed, total);
-  else if (this->elapsed > total)
-    this->elapsed = total;
-
-  const auto it = std::upper_bound(
-      this->frames.begin(), this->frames.end(), this->elapsed,
-      [](float value, const std::unique_ptr<PlayerFrame> &frame) {
-        return value < frame->getIn();
-      });
-
-  this->currentFrame =
-      std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
-}
 
 bool PlayerAnimation::load(AssetManager &assetManager,
                            const std::string &path) {
@@ -45,7 +18,7 @@ bool PlayerAnimation::load(AssetManager &assetManager,
   }
 
   if (std::filesystem::is_directory(path)) {
-    std::fprintf(stderr, "SimpleAnimation 需求特定格式的 json 文件");
+    std::fprintf(stderr, "PlayerAnimation 需求特定格式的 json 文件");
     return false;
   }
 
@@ -60,6 +33,7 @@ bool PlayerAnimation::load(AssetManager &assetManager,
     file >> j;
   } catch (const nlohmann::json::parse_error &e) {
     std::fprintf(stderr, "JSON 解析失败: %s\n", e.what());
+    return false;
   }
 
   try {
@@ -107,25 +81,4 @@ bool PlayerAnimation::load(AssetManager &assetManager,
   }
 
   return true;
-}
-
-void PlayerAnimation::clear() {
-  this->currentFrame = 0;
-  this->elapsed = 0.0f;
-}
-
-const Frame *PlayerAnimation::getCurrentFrame() const {
-  if (this->frames.empty())
-    return nullptr;
-
-  if (this->currentFrame < 0 || this->currentFrame >= this->frames.size())
-    return nullptr;
-
-  return this->frames[this->currentFrame].get();
-}
-
-const Frame *PlayerAnimation::getNextFrame() const {
-  return this->currentFrame + 1 >= this->frames.size()
-             ? this->frames.front().get()
-             : this->frames[this->currentFrame + 1].get();
 }
