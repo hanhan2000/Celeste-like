@@ -1,8 +1,8 @@
 #pragma once
 
 #include "engine/asset/asset.h"
-#include "engine/asset/map_asset.h"
 #include "engine/asset/texture.h"
+#include "game/asset/map_asset.h"
 
 #include <array>
 #include <cstdint>
@@ -28,11 +28,12 @@ private:
 
   std::unordered_map<char, TerrianType> lookup;
 
-  bool checkTile(const TerrianType &terrian, const Level &level, int x,
-                 int y) const;
+  bool checkTile(const TerrianType &terrian, const Level &level,
+                 const std::vector<char> &cells, int x, int y) const;
 
   const std::vector<Subtexture> *
-  pickTiles(const TerrianType &terrian, const Level &level, int x, int y) const;
+  pickTiles(const TerrianType &terrian, const Level &level,
+            const std::vector<char> &cells, int x, int y) const;
 
 public:
   struct TileMap {
@@ -44,5 +45,5 @@ public:
   bool load(AssetManager &assetManager, const std::string &path,
             const std::string &kind = "foreground");
 
-  TileMap generate(const Level &level) const;
+  TileMap generate(const Level &level, const std::vector<char> &cells) const;
 };

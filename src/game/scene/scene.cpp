@@ -1,8 +1,7 @@
 #include "game/scene/scene.h"
 
-#include "engine/asset/map_asset.h"
-#include "engine/asset/texture.h"
 #include "engine/physics/physics.h"
+#include "game/asset/map_asset.h"
 
 #include <cmath>
 #include <cstdio>
@@ -16,9 +15,17 @@ void GameScene::open() {
                          static_cast<float>(level.getWidth()),
                          static_cast<float>(level.getHeight()));
 
-  if (!this->autotiler.load(this->assetMananger, "tilesets/tilesets.json"))
-    std::fprintf(stderr, "autotiler 加载失败\n");
-  this->tileMap = this->autotiler.generate(level);
+  if (!this->spriteAtlas.load(this->assetMananger,
+                              "atlases/Gameplay0/index.json"))
+    std::fprintf(stderr, "SpriteAtlas 加载失败\n");
+
+  if (!this->levelPainter.load(this->assetMananger, level, this->spriteAtlas))
+    std::fprintf(stderr, "LevelPainter 加载失败\n");
+
+  if (!this->backdropPainter.load(this->map->getStyleBackgrounds(),
+                                  this->map->getStyleForegrounds(),
+                                  this->spriteAtlas))
+    std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
   physics.setTerrian(&this->map->getLevels().at(this->currentLevel));
   physics.addBody(this->player.getBody());
@@ -37,29 +44,14 @@ void GameScene::present(float alpha) {
 
 void GameScene::render(Paint &paint) {
   const Vec2 &cam = this->camera.getPosition();
+
+  this->backdropPainter.drawBackgrounds(paint, this->camera);
+
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
-
-  const Level &level = map->getLevels().at(this->currentLevel);
-
-  for (int row = 0; row < this->tileMap.rows; ++row) {
-    for (int col = 0; col < this->tileMap.cols; ++col) {
-      const Subtexture &tile =
-          this->tileMap
-              .tiles[static_cast<size_t>(row) * this->tileMap.cols + col];
-
-      if (tile.isEmpty())
-        continue;
-
-      const float px =
-          static_cast<float>(level.getX()) + static_cast<float>(col) * 8.0f;
-      const float py =
-          static_cast<float>(level.getY()) + static_cast<float>(row) * 8.0f;
-
-      paint.draw(tile, px, py);
-    }
-  }
-
+  this->levelPainter.drawBackground(paint);
   this->player.draw(paint);
-
+  this->levelPainter.drawForeground(paint);
   paint.pop();
+
+  this->backdropPainter.drawForegrounds(paint, this->camera);
 }

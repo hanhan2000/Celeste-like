@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/physics/vec.h"
+
 class Camera {};
 
 class Camera2D : public Camera {
@@ -17,6 +18,8 @@ public:
   void setBounds(float x, float y, float width, float height);
 
   const Vec2 &getPosition() const;
+
+  const Vec2 &getViewSize() const;
 
   void follow(const Vec2 &target);
 };

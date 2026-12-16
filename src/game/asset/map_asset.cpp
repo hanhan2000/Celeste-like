@@ -1,4 +1,4 @@
-#include "map_asset.h"
+#include "game/asset/map_asset.h"
 #include "engine/asset/asset.h"
 
 #include <algorithm>
@@ -64,6 +64,10 @@ struct Element {
   }
 
   int getInt(const std::string &key, int fallback = 0) const;
+
+  float getFloat(const std::string &key, float fallback = 0.0f) const;
+
+  bool getBool(const std::string &key, bool fallback = false) const;
 
   std::string getString(const std::string &key,
                         const std::string &fallback = "") const;
@@ -304,6 +308,34 @@ int Element::getInt(const std::string &key, int fallback) const {
   return fallback;
 }
 
+float Element::getFloat(const std::string &key, float fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  if (const auto *value = std::get_if<float>(&it->second))
+    return *value;
+  if (const auto *value = std::get_if<int32_t>(&it->second))
+    return static_cast<float>(*value);
+  if (const auto *value = std::get_if<int16_t>(&it->second))
+    return static_cast<float>(*value);
+  if (const auto *value = std::get_if<uint8_t>(&it->second))
+    return static_cast<float>(*value);
+
+  return fallback;
+}
+
+bool Element::getBool(const std::string &key, bool fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  if (const auto *value = std::get_if<bool>(&it->second))
+    return *value;
+
+  return fallback;
+}
+
 const std::string &
 BinaryPacker::lookupAt(const std::vector<std::string> &lookup, size_t index) {
   static const std::string EMPTY;
@@ -353,6 +385,112 @@ static void dumpElement(const Element &element, int depth) {
   std::printf("%s</%s>\n", pad.c_str(), element.name.c_str());
 }
 
+static std::vector<char> readCells(const Element *node, int cols, int rows) {
+  std::vector<char> cells(static_cast<size_t>(cols) * rows, '0');
+  if (node == nullptr)
+    return cells;
+
+  std::istringstream stream(node->getString("innerText"));
+  std::string line;
+
+  for (int row = 0; row < rows && std::getline(stream, line); ++row) {
+    const int end = std::min(cols, static_cast<int>(line.size()));
+
+    for (int col = 0; col < end; ++col)
+      cells[static_cast<size_t>(row) * cols + col] = line[col];
+  }
+
+  return cells;
+}
+
+static SceneryLayerData readSceneryLayer(const Element *node, int cols,
+                                         int rows) {
+  if (node == nullptr)
+    return {};
+
+  const std::string text = node->getString("innerText");
+  if (text.find_first_not_of(" \r\n\t") == std::string::npos)
+    return {};
+
+  SceneryLayerData layer;
+  layer.cols = cols;
+  layer.rows = rows;
+  layer.tiles.assign(static_cast<size_t>(cols) * rows, -1);
+
+  std::istringstream stream(text);
+  std::string line;
+
+  for (int row = 0; row < rows && std::getline(stream, line); ++row) {
+    std::istringstream tokens(line);
+    std::string token;
+    int col = 0;
+
+    while (col < cols && std::getline(tokens, token, ',')) {
+      if (!token.empty())
+        layer.tiles[static_cast<size_t>(row) * cols + col] = std::stoi(token);
+
+      ++col;
+    }
+  }
+
+  return layer;
+}
+
+static std::vector<DecalData> readDecals(const Element *node) {
+  std::vector<DecalData> decals;
+  if (node == nullptr)
+    return decals;
+
+  for (const auto &child : node->children) {
+    if (child.name != "decal")
+      continue;
+
+    DecalData decal;
+    decal.x = child.getFloat("x");
+    decal.y = child.getFloat("y");
+    decal.scaleX = child.getFloat("scaleX", 1.0f);
+    decal.scaleY = child.getFloat("scaleY", 1.0f);
+    decal.texture = child.getString("texture");
+
+    if (decal.texture.empty())
+      continue;
+
+    decals.push_back(std::move(decal));
+  }
+
+  return decals;
+}
+
+static void readStyleLayers(const Element *section,
+                            std::vector<StyleLayerData> &layers) {
+  if (section == nullptr)
+    return;
+
+  for (const auto &node : section->children) {
+    if (node.name != "parallax")
+      continue;
+    if (!node.getString("blendmode").empty())
+      continue;
+    if (node.getFloat("speedx") != 0.0f || node.getFloat("speedy") != 0.0f)
+      continue;
+
+    StyleLayerData layer;
+    layer.texture = node.getString("texture");
+    if (layer.texture.empty())
+      continue;
+
+    layer.x = node.getFloat("x");
+    layer.y = node.getFloat("y");
+    layer.scrollX = node.getFloat("scrollx");
+    layer.scrollY = node.getFloat("scrolly");
+    layer.alpha = node.getFloat("alpha", 1.0f);
+    layer.loopX = node.getBool("loopx");
+    layer.loopY = node.getBool("loopy");
+
+    layers.push_back(std::move(layer));
+  }
+}
+
 bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
   Element root;
   if (!BinaryPacker::load(path, root))
@@ -375,24 +513,37 @@ bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
     level.setCols(level.getWidth() / 8);
     level.setRows(level.getHeight() / 8);
 
-    const Element *solidNode = node.find("solids");
-    if (solidNode == nullptr)
-      continue;
-
     level.resizeCells(level.getWidth() / 8, level.getHeight() / 8);
+    level.resizeBackgroundCells(level.getWidth() / 8, level.getHeight() / 8);
 
-    std::istringstream stream(solidNode->getString("innerText"));
-    std::string line;
+    const std::vector<char> solidCells =
+        readCells(node.find("solids"), level.getCols(), level.getRows());
+    const std::vector<char> backgroundCells =
+        readCells(node.find("bg"), level.getCols(), level.getRows());
 
-    for (int row = 0; row < level.getRows() && std::getline(stream, line);
-         ++row) {
-      const int end = std::min(level.getCols(), static_cast<int>(line.size()));
+    for (int row = 0; row < level.getRows(); ++row) {
+      for (int col = 0; col < level.getCols(); ++col) {
+        const size_t i = static_cast<size_t>(row) * level.getCols() + col;
 
-      for (int col = 0; col < end; ++col)
-        level.setCell(col, row, line[col]);
+        level.setCell(col, row, solidCells[i]);
+        level.setBackgroundCell(col, row, backgroundCells[i]);
+      }
     }
 
+    level.setBackgroundScenery(readSceneryLayer(
+        node.find("bgtiles"), level.getCols(), level.getRows()));
+    level.setForegroundScenery(readSceneryLayer(
+        node.find("fgtiles"), level.getCols(), level.getRows()));
+    level.setBackgroundDecals(readDecals(node.find("bgdecals")));
+    level.setForegroundDecals(readDecals(node.find("fgdecals")));
+
     this->levels.push_back(std::move(level));
+  }
+
+  const Element *styleNode = root.find("Style");
+  if (styleNode != nullptr) {
+    readStyleLayers(styleNode->find("Backgrounds"), this->styleBackgrounds);
+    readStyleLayers(styleNode->find("Foregrounds"), this->styleForegrounds);
   }
 
   return !this->levels.empty();

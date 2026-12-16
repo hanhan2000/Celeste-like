@@ -1,10 +1,10 @@
 #include "game.h"
 
-#include "engine/asset/map_asset.h"
 #include "engine/core/viewport.h"
 #include "engine/input/mapping.h"
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
+#include "game/asset/map_asset.h"
 #include "game/entity/player.h"
 #include "game/scene/scene.h"
 

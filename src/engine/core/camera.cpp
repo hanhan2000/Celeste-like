@@ -14,6 +14,8 @@ void Camera2D::setBounds(float x, float y, float width, float height) {
 
 const Vec2 &Camera2D::getPosition() const { return this->position; }
 
+const Vec2 &Camera2D::getViewSize() const { return this->viewSize; }
+
 void Camera2D::follow(const Vec2 &target) {
   float x = target.getX() - this->viewSize.getX() * .5f;
   float y = target.getY() - this->viewSize.getY() * .5f;

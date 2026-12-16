@@ -1,14 +1,16 @@
 #pragma once
 
 #include "engine/asset/asset.h"
-#include "engine/asset/map_asset.h"
 #include "engine/core/camera.h"
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/scenes/scene.h"
 
-#include "game/asset/autotiler.h"
+#include "game/asset/map_asset.h"
+#include "game/asset/sprite_atlas.h"
 #include "game/entity/player.h"
+#include "game/scene/backdrop_painter.h"
+#include "game/scene/level_painter.h"
 
 class GameScene : public Scene {
 private:
@@ -23,8 +25,9 @@ private:
   MapAsset *map;
   int currentLevel = 1;
 
-  Autotiler autotiler;
-  Autotiler::TileMap tileMap;
+  SpriteAtlas spriteAtlas;
+  LevelPainter levelPainter;
+  BackdropPainter backdropPainter;
 
 public:
   GameScene(AssetManager &assetMananger, MapAsset *map)
