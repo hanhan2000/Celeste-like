@@ -1,4 +1,4 @@
-#include "game/entity/lamp.h"
+#include "game/entity/decorator/lamp.h"
 
 #include "game/asset/texture_atlas.h"
 #include "game/render/depth.h"

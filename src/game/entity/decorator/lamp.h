@@ -1,12 +1,12 @@
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/entity/entity.h"
 #include "engine/physics/vec.h"
+#include "game/entity/decorator/decorator.h"
 
 class TextureAtlas;
 
-class Lamp : public Entity2D {
+class Lamp : public Decorator {
 private:
   Subtexture frame;
 

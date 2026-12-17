@@ -2,7 +2,7 @@
 
 #include "engine/physics/physics.h"
 #include "game/asset/map_asset.h"
-#include "game/entity/snow_wall.h"
+#include "game/entity/obstacle/snow_wall.h"
 
 #include <cmath>
 #include <cstdio>

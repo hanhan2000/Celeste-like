@@ -1,9 +1,9 @@
 #pragma once
 
-#include "engine/entity/entity.h"
 #include "engine/physics/vec.h"
+#include "game/entity/decorator/decorator.h"
 
-class Wire : public Entity2D {
+class Wire : public Decorator {
 private:
   Vec2 endOffset;
 

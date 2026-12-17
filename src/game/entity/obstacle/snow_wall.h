@@ -3,7 +3,7 @@
 #include "engine/asset/asset.h"
 #include "engine/physics/vec.h"
 #include "game/asset/autotiler.h"
-#include "game/entity/obstacle.h"
+#include "game/entity/obstacle/obstacle.h"
 
 #include <random>
 

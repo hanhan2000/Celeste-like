@@ -9,10 +9,10 @@
 
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
-#include "game/entity/lamp.h"
-#include "game/entity/obstacle.h"
+#include "game/entity/decorator/lamp.h"
+#include "game/entity/decorator/wire.h"
+#include "game/entity/obstacle/obstacle.h"
 #include "game/entity/player.h"
-#include "game/entity/wire.h"
 #include "game/particle/particle_types.h"
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_painter.h"

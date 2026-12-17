@@ -88,13 +88,14 @@ add_executable(Celeste-like
   src/game/entity/player.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
-  src/game/entity/obstacle.h
-  src/game/entity/lamp.cpp
-  src/game/entity/lamp.h
-  src/game/entity/wire.cpp
-  src/game/entity/wire.h
-  src/game/entity/snow_wall.cpp
-  src/game/entity/snow_wall.h
+  src/game/entity/decorator/decorator.h
+  src/game/entity/decorator/lamp.cpp
+  src/game/entity/decorator/lamp.h
+  src/game/entity/decorator/wire.cpp
+  src/game/entity/decorator/wire.h
+  src/game/entity/obstacle/obstacle.h
+  src/game/entity/obstacle/snow_wall.cpp
+  src/game/entity/obstacle/snow_wall.h
 
   src/game/render/depth.h
 

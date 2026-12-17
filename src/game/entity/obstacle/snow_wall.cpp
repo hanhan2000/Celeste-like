@@ -1,4 +1,4 @@
-#include "game/entity/snow_wall.h"
+#include "game/entity/obstacle/snow_wall.h"
 
 #include "engine/particle/particle_manager.h"
 #include "game/entity/player.h"

@@ -1,4 +1,4 @@
-#include "game/entity/wire.h"
+#include "game/entity/decorator/wire.h"
 
 #include "game/render/depth.h"
 
