@@ -9,8 +9,10 @@
 
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/entity/lamp.h"
 #include "game/entity/obstacle.h"
 #include "game/entity/player.h"
+#include "game/entity/wire.h"
 #include "game/particle/particle_types.h"
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_painter.h"
@@ -34,6 +36,10 @@ private:
 
   std::vector<std::unique_ptr<Obstacle>> obstacles;
 
+  std::vector<std::unique_ptr<Lamp>> lamps;
+
+  std::vector<std::unique_ptr<Wire>> wires;
+
   MapAsset *map;
   int currentLevel = 1;
 
@@ -42,6 +48,8 @@ private:
   BackdropPainter backdropPainter;
 
   void createObstacles(const Level &level);
+
+  void createDecorations(const Level &level);
 
 public:
   GameScene(AssetManager &assetMananger, MapAsset *map)

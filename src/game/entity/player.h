@@ -31,8 +31,8 @@ public:
 
   void update(float dt, const Vec2 &head, bool facingRight);
 
-  void draw(Paint &paint, float alpha, const Vec2 &head,
-            bool facingRight) const;
+  void draw(Paint &paint, float alpha, const Vec2 &head, bool facingRight,
+            int depth) const;
 };
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
@@ -80,7 +80,7 @@ public:
   }
 };
 
-class Player : public SimpleEntity2D {
+class Player : public PhysicsEntity2D {
 private:
   AssetManager &assetManager;
 

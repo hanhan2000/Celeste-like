@@ -1,6 +1,8 @@
 #include "renderer.h"
 #include "engine/render/render_target.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <glad/gl.h>
@@ -88,12 +90,14 @@ void Renderer::begin(int screenWidth, int screenHeight) {
   glBindVertexArray(this->vao);
 }
 
-void Renderer::pushBatch(unsigned int texture) {
-  if (!this->batches.empty() && this->batches.back().texture == texture)
+void Renderer::pushBatch(unsigned int texture, int depth) {
+  if (!this->batches.empty() && this->batches.back().texture == texture &&
+      this->batches.back().depth == depth)
     return;
 
   Batch batch;
   batch.texture = texture;
+  batch.depth = depth;
   batch.indexOffset = static_cast<uint32_t>(this->indices.size());
   batch.indexCount = 0;
   this->batches.push_back(batch);
@@ -101,8 +105,9 @@ void Renderer::pushBatch(unsigned int texture) {
 
 void Renderer::pushQuad(unsigned int texture, float x, float y, float width,
                         float height, float uStart, float vStart, float uEnd,
-                        float vEnd, float r, float g, float b, float a) {
-  this->pushBatch(texture);
+                        float vEnd, float r, float g, float b, float a,
+                        int depth) {
+  this->pushBatch(texture, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
@@ -130,6 +135,10 @@ void Renderer::flush() {
     this->batches[i].indexCount = end - this->batches[i].indexOffset;
   }
 
+  std::stable_sort(
+      this->batches.begin(), this->batches.end(),
+      [](const Batch &a, const Batch &b) { return a.depth > b.depth; });
+
   glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
   glBufferData(GL_ARRAY_BUFFER, this->vertices.size() * sizeof(Vertex),
                this->vertices.data(), GL_STREAM_DRAW);
@@ -156,25 +165,59 @@ void Renderer::flush() {
 }
 
 void Renderer::draw(unsigned int texture, float x, float y, float width,
-                    float height, float r, float g, float b, float a) {
+                    float height, float r, float g, float b, float a,
+                    int depth) {
   this->pushQuad(texture, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f, r, g, b,
-                 a);
+                 a, depth);
 }
 
 void Renderer::drawRect(float x, float y, float width, float height, float r,
-                        float g, float b, float a) {
-  this->draw(0, x, y, width, height, r, g, b, a);
+                        float g, float b, float a, int depth) {
+  this->draw(0, x, y, width, height, r, g, b, a, depth);
 }
 
 void Renderer::drawFrame(const RenderTarget &target, float x, float y,
-                         float width, float height) {
+                         float width, float height, int depth) {
   this->pushQuad(target.getColorTexture(), x, y, width, height, 0.0f, 1.0f,
-                 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f);
+                 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, depth);
 }
 
 void Renderer::drawRegion(unsigned int texture, float x, float y, float width,
                           float height, float uStart, float vStart, float uEnd,
-                          float vEnd, float r, float g, float b, float a) {
+                          float vEnd, float r, float g, float b, float a,
+                          int depth) {
   this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd, r, g,
-                 b, a);
+                 b, a, depth);
+}
+
+void Renderer::drawLine(float x1, float y1, float x2, float y2, float width,
+                        float r, float g, float b, float a, int depth) {
+  const float dx = x2 - x1;
+  const float dy = y2 - y1;
+  const float length = std::sqrt(dx * dx + dy * dy);
+  if (length <= 0.0f || width <= 0.0f)
+    return;
+
+  const float normalX = -dy / length * width * 0.5f;
+  const float normalY = dx / length * width * 0.5f;
+
+  this->pushBatch(0, depth);
+
+  const uint32_t base = static_cast<uint32_t>(this->vertices.size());
+
+  this->vertices.push_back(
+      {x1 + normalX, y1 + normalY, 0.0f, 0.0f, r, g, b, a});
+  this->vertices.push_back(
+      {x2 + normalX, y2 + normalY, 0.0f, 0.0f, r, g, b, a});
+  this->vertices.push_back(
+      {x2 - normalX, y2 - normalY, 0.0f, 0.0f, r, g, b, a});
+  this->vertices.push_back(
+      {x1 - normalX, y1 - normalY, 0.0f, 0.0f, r, g, b, a});
+
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 1);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 3);
 }

@@ -1,5 +1,7 @@
 #include "game/scene/level_painter.h"
 
+#include "game/render/depth.h"
+
 #include <cmath>
 #include <cstddef>
 #include <random>
@@ -85,8 +87,7 @@ LevelPainter::buildScenery(const SceneryLayerData &layer,
 
       result.tiles[i] =
           Subtexture(atlasFrame.getTexture(), atlasFrame.getSourceWidth(),
-                     atlasFrame.getSourceHeight(), 8.0f, 8.0f,
-                     tileX, tileY);
+                     atlasFrame.getSourceHeight(), 8.0f, 8.0f, tileX, tileY);
     }
   }
 
@@ -141,7 +142,7 @@ LevelPainter::buildDecals(const std::vector<DecalData> &decals,
 
 void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
                              const std::vector<Subtexture> &tiles,
-                             float originX, float originY) const {
+                             float originX, float originY, int depth) const {
   if (cols <= 0 || rows <= 0 || tiles.size() < static_cast<size_t>(cols) * rows)
     return;
 
@@ -152,13 +153,14 @@ void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
         continue;
 
       paint.draw(tile, originX + static_cast<float>(col) * 8.0f,
-                 originY + static_cast<float>(row) * 8.0f);
+                 originY + static_cast<float>(row) * 8.0f, 1.0f, 1.0f, 1.0f,
+                 1.0f, depth);
     }
   }
 }
 
 void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
-                              float originX, float originY) const {
+                              float originX, float originY, int depth) const {
   for (const Decal &decal : decals) {
     if (decal.scaleX == 0.0f || decal.scaleY == 0.0f)
       continue;
@@ -168,7 +170,8 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
 
     if (!decal.sway) {
       paint.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
-                 -decal.frame.getSourceHeight() * 0.5f);
+                 -decal.frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f,
+                 depth);
       paint.pop();
       continue;
     }
@@ -196,7 +199,7 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
 
       // 风偏移保持世界方向，镜像草也保持向左摆
       paint.draw(decal.slices[row], left + dx / decal.scaleX,
-                 top + static_cast<float>(row));
+                 top + static_cast<float>(row), 1.0f, 1.0f, 1.0f, 1.0f, depth);
     }
 
     paint.pop();
@@ -215,11 +218,14 @@ void LevelPainter::drawBackground(Paint &paint) const {
   const float originY = static_cast<float>(this->level->getY());
 
   this->drawTiles(paint, this->backgroundTiles.cols, this->backgroundTiles.rows,
-                  this->backgroundTiles.tiles, originX, originY);
+                  this->backgroundTiles.tiles, originX, originY,
+                  static_cast<int>(GameDepth::MapBackgroundTerrain));
   this->drawTiles(paint, this->backgroundScenery.cols,
                   this->backgroundScenery.rows, this->backgroundScenery.tiles,
-                  originX, originY);
-  this->drawDecals(paint, this->backgroundDecals, originX, originY);
+                  originX, originY,
+                  static_cast<int>(GameDepth::MapBackgroundTerrain));
+  this->drawDecals(paint, this->backgroundDecals, originX, originY,
+                   static_cast<int>(GameDepth::MapBackgroundDecals));
 }
 
 void LevelPainter::drawForeground(Paint &paint) const {
@@ -230,9 +236,12 @@ void LevelPainter::drawForeground(Paint &paint) const {
   const float originY = static_cast<float>(this->level->getY());
 
   this->drawTiles(paint, this->foregroundTiles.cols, this->foregroundTiles.rows,
-                  this->foregroundTiles.tiles, originX, originY);
+                  this->foregroundTiles.tiles, originX, originY,
+                  static_cast<int>(GameDepth::MapForegroundTerrain));
   this->drawTiles(paint, this->foregroundScenery.cols,
                   this->foregroundScenery.rows, this->foregroundScenery.tiles,
-                  originX, originY);
-  this->drawDecals(paint, this->foregroundDecals, originX, originY);
+                  originX, originY,
+                  static_cast<int>(GameDepth::MapForegroundTerrain));
+  this->drawDecals(paint, this->foregroundDecals, originX, originY,
+                   static_cast<int>(GameDepth::MapForegroundDecals));
 }

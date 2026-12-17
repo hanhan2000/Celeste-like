@@ -6,6 +6,8 @@ protected:
   float jumpSpeed = 0.0f;
 
 public:
+  virtual ~Attribute() = default;
+
   virtual float getMoveSpeed() const = 0;
   virtual void setMoveSpeed(float moveSpeed) = 0;
 

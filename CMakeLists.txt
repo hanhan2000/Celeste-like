@@ -88,10 +88,15 @@ add_executable(Celeste-like
   src/game/entity/player.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
-  src/game/entity/obstacle.cpp
   src/game/entity/obstacle.h
+  src/game/entity/lamp.cpp
+  src/game/entity/lamp.h
+  src/game/entity/wire.cpp
+  src/game/entity/wire.h
   src/game/entity/snow_wall.cpp
   src/game/entity/snow_wall.h
+
+  src/game/render/depth.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_types.cpp

@@ -4,7 +4,9 @@
 #include "engine/physics/terrian.h"
 
 #include <string>
+#include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 struct SceneryLayerData {
@@ -27,6 +29,8 @@ struct EntityNodeData {
 };
 
 struct EntityData {
+  using AttributeValue = std::variant<bool, int, float, std::string>;
+
   std::string name;
 
   float x = 0.0f;
@@ -35,6 +39,14 @@ struct EntityData {
   float height = 0.0f;
 
   std::vector<EntityNodeData> nodes;
+
+  std::unordered_map<std::string, AttributeValue> attributes;
+
+  bool getBool(const std::string &key, bool fallback = false) const;
+  int getInt(const std::string &key, int fallback = 0) const;
+  float getFloat(const std::string &key, float fallback = 0.0f) const;
+  std::string getString(const std::string &key,
+                        const std::string &fallback = "") const;
 };
 
 struct StyleLayerData {
@@ -163,9 +175,7 @@ public:
     this->foregroundDecals = std::move(decals);
   }
 
-  const std::vector<EntityData> &getEntities() const {
-    return this->entities;
-  }
+  const std::vector<EntityData> &getEntities() const { return this->entities; }
   void setEntities(std::vector<EntityData> entities) {
     this->entities = std::move(entities);
   }

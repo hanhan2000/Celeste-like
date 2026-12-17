@@ -4,6 +4,7 @@
 #include "engine/input/controller.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_state.h"
+#include "game/render/depth.h"
 
 #include <algorithm>
 #include <cmath>
@@ -56,7 +57,7 @@ void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
 }
 
 void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
-                      bool facingRight) const {
+                      bool facingRight, int depth) const {
   if (!this->initialized)
     return;
 
@@ -99,7 +100,8 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
     }
 
     paint.draw(texture->getId(), node.getX() - width * .5f,
-               node.getY() - height * .5f, width, height, .675f, .196f, .196f);
+               node.getY() - height * .5f, width, height, .675f, .196f, .196f,
+               1.0f, depth);
 
     if (flip)
       paint.pop();
@@ -114,7 +116,6 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
   this->body->setSolid(true);
   this->body->setPosition({this->getX(), this->getY()});
 
-  this->attribute = std::make_unique<SimpleAttribute>();
   this->attribute->setMoveSpeed(90.0f);
   this->attribute->setJumpSpeed(105.0f);
 
@@ -143,11 +144,13 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
 
   // 起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
   this->animator.addTransition(
-      {"", "jumpFast",
+      {"",
+       "jumpFast",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
-      {"", "jumpSlow",
+      {"",
+       "jumpSlow",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
 
@@ -161,7 +164,9 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
   this->animator.addTransition(
       {"jumpSlow", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
-      {"fallSlow", "fallFast", {{"fastJump", AnimationConditionOp::BOOL_TRUE}}});
+      {"fallSlow",
+       "fallFast",
+       {{"fastJump", AnimationConditionOp::BOOL_TRUE}}});
 
   auto addLandingTransitions = [this](const std::string &from) {
     this->animator.addTransition(
@@ -287,7 +292,9 @@ void Player::draw(Paint &paint) {
                          frame->getHairOffsetX() * facing,
                      pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
 
-  this->hair->draw(paint, 1.0f, head, facing > 0.0f);
+  const int depth = static_cast<int>(GameDepth::Player);
+
+  this->hair->draw(paint, 1.0f, head, facing > 0.0f, depth);
 
   Subtexture subtexture = frame->getSubtexture();
 
@@ -303,7 +310,7 @@ void Player::draw(Paint &paint) {
     paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
   }
 
-  paint.draw(subtexture, canvasX, canvasY);
+  paint.draw(subtexture, canvasX, canvasY, 1.0f, 1.0f, 1.0f, 1.0f, depth);
 
   if (flipX)
     paint.pop();

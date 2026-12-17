@@ -30,7 +30,7 @@ private:
   static float wrap(float value, float period);
 
   void drawLayers(Paint &paint, const Camera2D &camera,
-                  const std::vector<Layer> &layers) const;
+                  const std::vector<Layer> &layers, int depth) const;
 
 public:
   bool load(const std::vector<StyleLayerData> &backgrounds,

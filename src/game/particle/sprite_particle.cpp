@@ -17,22 +17,22 @@ float randomRange(std::mt19937 &random, float min, float max) {
 
 SpriteParticle::SpriteParticle(const ParticleType &type,
                                const Subtexture &frame, const Vec2 &position,
-                               const Vec2 &velocity, float size,
-                               float lifetime)
+                               const Vec2 &velocity, float size, float lifetime)
     : type(&type), frame(frame), startSize(size) {
   this->position = position;
   this->velocity = velocity;
   this->lifetime = lifetime;
 }
 
-std::unique_ptr<SpriteParticle>
-SpriteParticle::create(const ParticleType &type, const Vec2 &position,
-                       float direction, std::mt19937 &random) {
+std::unique_ptr<SpriteParticle> SpriteParticle::create(const ParticleType &type,
+                                                       const Vec2 &position,
+                                                       float direction,
+                                                       std::mt19937 &random) {
   if (type.frames.empty())
     return nullptr;
 
-  std::uniform_int_distribution<std::size_t> frameIndex(
-      0, type.frames.size() - 1);
+  std::uniform_int_distribution<std::size_t> frameIndex(0,
+                                                        type.frames.size() - 1);
   const Subtexture &frame = type.frames[frameIndex(random)];
 
   const float angle = direction - type.directionRange * 0.5f +
@@ -63,7 +63,7 @@ void SpriteParticle::update(float dt) {
     this->velocity = this->velocity * std::pow(this->type->speedMultiplier, dt);
 }
 
-void SpriteParticle::draw(Paint &paint) {
+void SpriteParticle::draw(Paint &paint, int depth) {
   if (this->frame.isEmpty())
     return;
 
@@ -80,6 +80,7 @@ void SpriteParticle::draw(Paint &paint) {
 
   paint.push(this->position.getX(), this->position.getY(), size, size);
   paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
-             -this->frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, alpha);
+             -this->frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, alpha,
+             depth);
   paint.pop();
 }

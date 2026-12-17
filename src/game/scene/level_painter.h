@@ -48,10 +48,10 @@ private:
 
   void drawTiles(Paint &paint, int cols, int rows,
                  const std::vector<Subtexture> &tiles, float originX,
-                 float originY) const;
+                 float originY, int depth) const;
 
   void drawDecals(Paint &paint, const std::vector<Decal> &decals, float originX,
-                  float originY) const;
+                  float originY, int depth) const;
 
 public:
   bool load(AssetManager &assetManager, const Level &level,

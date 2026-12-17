@@ -1,5 +1,7 @@
 #include "game/scene/backdrop_painter.h"
 
+#include "game/render/depth.h"
+
 #include <cmath>
 
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
@@ -35,16 +37,19 @@ float BackdropPainter::wrap(float value, float period) {
 
 void BackdropPainter::drawBackgrounds(Paint &paint,
                                       const Camera2D &camera) const {
-  this->drawLayers(paint, camera, this->backgrounds);
+  this->drawLayers(paint, camera, this->backgrounds,
+                   static_cast<int>(GameDepth::BackdropBackground));
 }
 
 void BackdropPainter::drawForegrounds(Paint &paint,
                                       const Camera2D &camera) const {
-  this->drawLayers(paint, camera, this->foregrounds);
+  this->drawLayers(paint, camera, this->foregrounds,
+                   static_cast<int>(GameDepth::BackdropForeground));
 }
 
 void BackdropPainter::drawLayers(Paint &paint, const Camera2D &camera,
-                                 const std::vector<Layer> &layers) const {
+                                 const std::vector<Layer> &layers,
+                                 int depth) const {
   const Vec2 &cameraPosition = camera.getPosition();
   const Vec2 &viewSize = camera.getViewSize();
   const float viewWidth = viewSize.getX();
@@ -75,7 +80,8 @@ void BackdropPainter::drawLayers(Paint &paint, const Camera2D &camera,
 
     for (float drawY = y; drawY < viewHeight; drawY += frameHeight) {
       for (float drawX = x; drawX < viewWidth; drawX += frameWidth) {
-        paint.draw(layer.frame, drawX, drawY, 1.0f, 1.0f, 1.0f, layer.alpha);
+        paint.draw(layer.frame, drawX, drawY, 1.0f, 1.0f, 1.0f, layer.alpha,
+                   depth);
 
         if (!layer.loopX)
           break;

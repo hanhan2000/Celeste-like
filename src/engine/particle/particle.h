@@ -18,7 +18,7 @@ public:
   virtual ~Particle() = default;
 
   virtual void update(float dt) = 0;
-  virtual void draw(Paint &paint) = 0;
+  virtual void draw(Paint &paint, int depth) = 0;
 
   bool isAlive() const { return this->alive; }
   void kill() { this->alive = false; }

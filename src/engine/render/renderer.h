@@ -17,6 +17,7 @@ struct Batch {
   unsigned int texture = 0;
   uint32_t indexOffset = 0;
   uint32_t indexCount = 0;
+  int depth = 0;
 };
 
 class Renderer {
@@ -33,11 +34,11 @@ private:
 
   Shader shader;
 
-  void pushBatch(unsigned int texture);
+  void pushBatch(unsigned int texture, int depth);
 
   void pushQuad(unsigned int texture, float x, float y, float width,
                 float height, float uStart, float vStart, float uEnd,
-                float vEnd, float r, float g, float b, float a);
+                float vEnd, float r, float g, float b, float a, int depth);
 
 public:
   bool create(const std::string &vertexPath, const std::string &fragmentPath);
@@ -49,18 +50,23 @@ public:
   void flush();
 
   void draw(unsigned int texture, float x, float y, float width, float height,
-            float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f);
+            float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f,
+            int depth = 0);
 
   void drawRect(float x, float y, float width, float height, float r, float g,
-                float b, float a);
+                float b, float a, int depth = 0);
 
   // void drawSprite(const Texture &texture, float x, float y);
 
   void drawFrame(const RenderTarget &target, float x, float y, float width,
-                 float height);
+                 float height, int depth = 0);
 
   void drawRegion(unsigned int texture, float x, float y, float width,
                   float height, float uStart, float vStart, float uEnd,
                   float vEnd, float r = 1.0f, float g = 1.0f, float b = 1.0f,
-                  float a = 1.0);
+                  float a = 1.0, int depth = 0);
+
+  void drawLine(float x1, float y1, float x2, float y2, float width,
+                float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f,
+                int depth = 0);
 };

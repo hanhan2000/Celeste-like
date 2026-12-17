@@ -3,35 +3,42 @@
 #include <algorithm>
 #include <utility>
 
-void ParticleManager::add(ParticleLayer layer,
-                          std::unique_ptr<Particle> particle) {
+void ParticleManager::add(int depth, std::unique_ptr<Particle> particle) {
   if (particle == nullptr)
     return;
 
-  this->layers[static_cast<std::size_t>(layer)].push_back(std::move(particle));
+  this->groups[depth].push_back(std::move(particle));
 }
 
 void ParticleManager::update(float dt) {
-  for (auto &layer : this->layers) {
-    for (auto &particle : layer)
+  for (auto it = this->groups.begin(); it != this->groups.end();) {
+    auto &particles = it->second;
+
+    for (auto &particle : particles)
       particle->update(dt);
 
-    layer.erase(std::remove_if(layer.begin(), layer.end(),
-                               [](const std::unique_ptr<Particle> &particle) {
-                                 return !particle->isAlive();
-                               }),
-                layer.end());
+    particles.erase(
+        std::remove_if(particles.begin(), particles.end(),
+                       [](const std::unique_ptr<Particle> &particle) {
+                         return !particle->isAlive();
+                       }),
+        particles.end());
+
+    if (particles.empty())
+      it = this->groups.erase(it);
+    else
+      ++it;
   }
 }
 
-void ParticleManager::draw(Paint &paint, ParticleLayer layer) {
-  for (const auto &particle : this->layers[static_cast<std::size_t>(layer)]) {
-    if (particle->isAlive())
-      particle->draw(paint);
+void ParticleManager::draw(Paint &paint) {
+  for (auto it = this->groups.rbegin(); it != this->groups.rend(); ++it) {
+    const int depth = it->first;
+    for (const auto &particle : it->second) {
+      if (particle->isAlive())
+        particle->draw(paint, depth);
+    }
   }
 }
 
-void ParticleManager::clear() {
-  for (auto &layer : this->layers)
-    layer.clear();
-}
+void ParticleManager::clear() { this->groups.clear(); }

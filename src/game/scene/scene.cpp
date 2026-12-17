@@ -38,6 +38,7 @@ void GameScene::open() {
   physics.setTerrian(&this->map->getLevels().at(this->currentLevel));
   physics.addBody(this->player.getBody());
   this->createObstacles(level);
+  this->createDecorations(level);
 }
 
 void GameScene::createObstacles(const Level &level) {
@@ -65,6 +66,33 @@ void GameScene::createObstacles(const Level &level) {
   }
 }
 
+void GameScene::createDecorations(const Level &level) {
+  for (const EntityData &entity : level.getEntities()) {
+    if (entity.name == "lamp") {
+      const Vec2 position{static_cast<float>(level.getX()) + entity.x,
+                          static_cast<float>(level.getY()) + entity.y};
+
+      this->lamps.push_back(std::make_unique<Lamp>(
+          position, entity.getBool("broken"), this->textureAtlas));
+      continue;
+    }
+
+    if (entity.name != "wire")
+      continue;
+
+    if (entity.nodes.empty())
+      continue;
+
+    const Vec2 from{static_cast<float>(level.getX()) + entity.x,
+                    static_cast<float>(level.getY()) + entity.y};
+    const Vec2 to{static_cast<float>(level.getX()) + entity.nodes[0].x,
+                  static_cast<float>(level.getY()) + entity.nodes[0].y};
+
+    this->wires.push_back(
+        std::make_unique<Wire>(from, to, entity.getBool("above")));
+  }
+}
+
 void GameScene::update(double dt) {
   this->player.update(dt);
   this->physics.step(dt);
@@ -73,6 +101,9 @@ void GameScene::update(double dt) {
     obstacle->checkTrigger(this->player);
     obstacle->update(dt);
   }
+
+  for (auto &wire : this->wires)
+    wire->update(dt);
 
   this->player.lastUpdate(dt);
 
@@ -93,16 +124,22 @@ void GameScene::render(Paint &paint) {
 
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
 
+  // 最终层级由 Renderer 按 depth 排序决定
   this->levelPainter.drawBackground(paint);
-  this->particles.draw(paint, ParticleLayer::Background);
+  this->particles.draw(paint);
+
+  for (auto &wire : this->wires)
+    wire->draw(paint);
+
+  for (auto &lamp : this->lamps)
+    lamp->draw(paint);
+
   this->player.draw(paint);
-  this->particles.draw(paint, ParticleLayer::Front);
 
   for (auto &obstacle : this->obstacles)
     obstacle->draw(paint);
 
   this->levelPainter.drawForeground(paint);
-  this->particles.draw(paint, ParticleLayer::Foreground);
 
   paint.pop();
 

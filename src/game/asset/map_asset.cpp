@@ -461,6 +461,22 @@ static std::vector<DecalData> readDecals(const Element *node) {
   return decals;
 }
 
+static EntityData::AttributeValue convertEntityAttribute(
+    const std::variant<bool, uint8_t, int16_t, int32_t, float, std::string>
+        &value) {
+  return std::visit(
+      [](const auto &item) -> EntityData::AttributeValue {
+        using T = std::decay_t<decltype(item)>;
+
+        if constexpr (std::is_same_v<T, uint8_t> ||
+                      std::is_same_v<T, int16_t> || std::is_same_v<T, int32_t>)
+          return static_cast<int>(item);
+        else
+          return item;
+      },
+      value);
+}
+
 static std::vector<EntityData> readEntities(const Element *node) {
   std::vector<EntityData> entities;
   if (node == nullptr)
@@ -473,6 +489,9 @@ static std::vector<EntityData> readEntities(const Element *node) {
     entity.y = child.getFloat("y");
     entity.width = child.getFloat("width");
     entity.height = child.getFloat("height");
+
+    for (const auto &[key, value] : child.attributes)
+      entity.attributes.emplace(key, convertEntityAttribute(value));
 
     for (const auto &nodeChild : child.children) {
       if (nodeChild.name != "node")
@@ -488,6 +507,51 @@ static std::vector<EntityData> readEntities(const Element *node) {
   }
 
   return entities;
+}
+
+bool EntityData::getBool(const std::string &key, bool fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  const auto *value = std::get_if<bool>(&it->second);
+  return value != nullptr ? *value : fallback;
+}
+
+int EntityData::getInt(const std::string &key, int fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  if (const auto *value = std::get_if<int>(&it->second))
+    return *value;
+  if (const auto *value = std::get_if<float>(&it->second))
+    return static_cast<int>(*value);
+
+  return fallback;
+}
+
+float EntityData::getFloat(const std::string &key, float fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  if (const auto *value = std::get_if<float>(&it->second))
+    return *value;
+  if (const auto *value = std::get_if<int>(&it->second))
+    return static_cast<float>(*value);
+
+  return fallback;
+}
+
+std::string EntityData::getString(const std::string &key,
+                                  const std::string &fallback) const {
+  const auto it = this->attributes.find(key);
+  if (it == this->attributes.end())
+    return fallback;
+
+  const auto *value = std::get_if<std::string>(&it->second);
+  return value != nullptr ? *value : fallback;
 }
 
 static void readStyleLayers(const Element *section,

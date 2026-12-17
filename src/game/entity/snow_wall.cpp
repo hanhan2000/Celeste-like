@@ -4,6 +4,7 @@
 #include "game/entity/player.h"
 #include "game/particle/particle_types.h"
 #include "game/particle/sprite_particle.h"
+#include "game/render/depth.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -103,15 +104,15 @@ void SnowWall::emitFallParticles() {
     for (int i = 0; i < 2; i++) {
       const Vec2 dustPosition{base.getX() + offset(this->random),
                               base.getY() + offset(this->random)};
-      this->particles.add(
-          ParticleLayer::Front,
-          SpriteParticle::create(this->particleTypes.getDust(), dustPosition,
-                                 direction, this->random));
+      this->particles.add(static_cast<int>(GameDepth::FrontParticles),
+                          SpriteParticle::create(this->particleTypes.getDust(),
+                                                 dustPosition, direction,
+                                                 this->random));
 
       const Vec2 fallPosition{base.getX() + offset(this->random),
                               base.getY() + offset(this->random)};
       this->particles.add(
-          ParticleLayer::Front,
+          static_cast<int>(GameDepth::FrontParticles),
           SpriteParticle::create(this->particleTypes.getFallDustB(),
                                  fallPosition, direction, this->random));
     }
@@ -130,17 +131,17 @@ void SnowWall::emitLandParticles() {
 
     const Vec2 dustPosition{base.getX() + offset(this->random),
                             base.getY() + offset(this->random)};
-    this->particles.add(
-        ParticleLayer::Foreground,
-        SpriteParticle::create(this->particleTypes.getDust(), dustPosition,
-                               direction, this->random));
+    this->particles.add(static_cast<int>(GameDepth::ForegroundParticles),
+                        SpriteParticle::create(this->particleTypes.getDust(),
+                                               dustPosition, direction,
+                                               this->random));
 
     const float landDirection =
         x < size.getX() * 0.5f ? std::numbers::pi_v<float> : 0.0f;
     const Vec2 landPosition{base.getX() + offset(this->random),
                             base.getY() + offset(this->random)};
     this->particles.add(
-        ParticleLayer::Foreground,
+        static_cast<int>(GameDepth::ForegroundParticles),
         SpriteParticle::create(this->particleTypes.getLandDust(), landPosition,
                                landDirection, this->random));
   }
@@ -198,6 +199,7 @@ void SnowWall::update(float dt) {
 
 void SnowWall::draw(Paint &paint) {
   const Vec2 &position = this->body->getTransform()->getPosition();
+  const int depth = static_cast<int>(GameDepth::SnowWall);
 
   for (int row = 0; row < this->tiles.rows; row++) {
     for (int col = 0; col < this->tiles.cols; col++) {
@@ -210,7 +212,8 @@ void SnowWall::draw(Paint &paint) {
                  position.getX() + this->shakeOffset.getX() +
                      static_cast<float>(col) * 8.0f,
                  position.getY() + this->shakeOffset.getY() +
-                     static_cast<float>(row) * 8.0f);
+                     static_cast<float>(row) * 8.0f,
+                 1.0f, 1.0f, 1.0f, 1.0f, depth);
     }
   }
 }

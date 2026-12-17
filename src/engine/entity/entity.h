@@ -11,40 +11,35 @@ class Entity2D {
 protected:
   Transform2D transform;
 
-  std::unique_ptr<Attribute> attribute;
-
 public:
-  virtual ~Entity2D() = default;
+  virtual ~Entity2D();
 
-  virtual Attribute &getAttribute() = 0;
-  virtual const Attribute &getAttribute() const = 0;
+  virtual float getX() const;
+  virtual void setX(float x);
 
-  virtual float getX() const = 0;
-  virtual void setX(float x) = 0;
+  virtual float getY() const;
+  virtual void setY(float y);
 
-  virtual float getY() const = 0;
-  virtual void setY(float y) = 0;
-
-  virtual Body2D *getBody() = 0;
-
-  virtual void update(float dt) = 0;
+  virtual void update(float dt);
 
   virtual void draw(Paint &paint) = 0;
 
-  Transform2D &getTransform() { return this->transform; }
+  Transform2D &getTransform();
 
-  const Transform2D &getTransform() const { return this->transform; }
+  const Transform2D &getTransform() const;
 };
 
-class SimpleEntity2D : public Entity2D {
+class PhysicsEntity2D : public Entity2D {
 protected:
-  Body2D *body = new Body2D();
+  std::unique_ptr<Body2D> body;
+
+  std::unique_ptr<Attribute> attribute;
 
 public:
-  SimpleEntity2D() { this->body->attachTransform(&this->transform); }
+  PhysicsEntity2D();
 
-  Attribute &getAttribute() override;
-  const Attribute &getAttribute() const override;
+  Attribute &getAttribute();
+  const Attribute &getAttribute() const;
 
   float getX() const override;
   void setX(float x) override;
@@ -52,7 +47,7 @@ public:
   float getY() const override;
   void setY(float y) override;
 
-  Body2D *getBody() override;
+  Body2D *getBody();
 };
 
 class Entiity3D {};

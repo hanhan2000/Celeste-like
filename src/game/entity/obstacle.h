@@ -4,10 +4,8 @@
 
 class Player;
 
-class Obstacle : public SimpleEntity2D {
+class Obstacle : public PhysicsEntity2D {
 public:
-  Obstacle();
-
   virtual void checkTrigger(Player &player) = 0;
 
   virtual void trigger() = 0;
