@@ -2,9 +2,12 @@
 
 #include "engine/physics/physics.h"
 #include "game/asset/map_asset.h"
+#include "game/entity/snow_wall.h"
 
 #include <cmath>
 #include <cstdio>
+#include <memory>
+#include <utility>
 
 void GameScene::open() {
   const Level &level = this->map->getLevels().at(this->currentLevel);
@@ -29,11 +32,42 @@ void GameScene::open() {
 
   physics.setTerrian(&this->map->getLevels().at(this->currentLevel));
   physics.addBody(this->player.getBody());
+  this->createObstacles(level);
+}
+
+void GameScene::createObstacles(const Level &level) {
+  for (const EntityData &entity : level.getEntities()) {
+    if (entity.name != "introCrusher")
+      continue;
+
+    if (entity.nodes.empty())
+      continue;
+
+    if (entity.width <= 0.0f || entity.height <= 0.0f)
+      continue;
+
+    const Vec2 start{static_cast<float>(level.getX()) + entity.x,
+                     static_cast<float>(level.getY()) + entity.y};
+    const Vec2 end{static_cast<float>(level.getX()) + entity.nodes[0].x,
+                   static_cast<float>(level.getY()) + entity.nodes[0].y};
+
+    auto obstacle = std::make_unique<SnowWall>(this->assetMananger, start, end,
+                                               entity.width, entity.height);
+
+    this->physics.addBody(obstacle->getBody());
+    this->obstacles.push_back(std::move(obstacle));
+  }
 }
 
 void GameScene::update(double dt) {
   this->player.update(dt);
   this->physics.step(dt);
+
+  for (auto &obstacle : this->obstacles) {
+    obstacle->checkTrigger(this->player);
+    obstacle->update(dt);
+  }
+
   this->player.lastUpdate(dt);
 
   this->levelPainter.update(dt);
@@ -53,6 +87,10 @@ void GameScene::render(Paint &paint) {
 
   this->levelPainter.drawBackground(paint);
   this->player.draw(paint);
+
+  for (auto &obstacle : this->obstacles)
+    obstacle->draw(paint);
+
   this->levelPainter.drawForeground(paint);
 
   paint.pop();

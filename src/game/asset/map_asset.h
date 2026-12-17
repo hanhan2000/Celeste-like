@@ -21,6 +21,22 @@ struct DecalData {
   std::string texture;
 };
 
+struct EntityNodeData {
+  float x = 0.0f;
+  float y = 0.0f;
+};
+
+struct EntityData {
+  std::string name;
+
+  float x = 0.0f;
+  float y = 0.0f;
+  float width = 0.0f;
+  float height = 0.0f;
+
+  std::vector<EntityNodeData> nodes;
+};
+
 struct StyleLayerData {
   std::string texture;
 
@@ -54,6 +70,8 @@ private:
 
   std::vector<DecalData> backgroundDecals;
   std::vector<DecalData> foregroundDecals;
+
+  std::vector<EntityData> entities;
 
 public:
   std::string getName() const { return this->name; }
@@ -143,6 +161,13 @@ public:
   }
   void setForegroundDecals(std::vector<DecalData> decals) {
     this->foregroundDecals = std::move(decals);
+  }
+
+  const std::vector<EntityData> &getEntities() const {
+    return this->entities;
+  }
+  void setEntities(std::vector<EntityData> entities) {
+    this->entities = std::move(entities);
   }
 
   bool isSolid(int col, int row) const;

@@ -11,6 +11,13 @@
 #include <vector>
 
 class Autotiler {
+public:
+  struct TileMap {
+    int cols = 0;
+    int rows = 0;
+    std::vector<Subtexture> tiles;
+  };
+
 private:
   struct Masked {
     std::array<uint8_t, 9> mask{};
@@ -28,22 +35,21 @@ private:
 
   std::unordered_map<char, TerrianType> lookup;
 
-  bool checkTile(const TerrianType &terrian, const Level &level,
-                 const std::vector<char> &cells, int x, int y) const;
+  bool checkTile(const TerrianType &terrian, const std::vector<char> &cells,
+                 int cols, int rows, int x, int y, bool clamp) const;
 
   const std::vector<Subtexture> *
-  pickTiles(const TerrianType &terrian, const Level &level,
-            const std::vector<char> &cells, int x, int y) const;
+  pickTiles(const TerrianType &terrian, const std::vector<char> &cells,
+            int cols, int rows, int x, int y, bool clamp) const;
+
+  TileMap generateGrid(const std::vector<char> &cells, int cols, int rows,
+                       bool clamp) const;
 
 public:
-  struct TileMap {
-    int cols = 0;
-    int rows = 0;
-    std::vector<Subtexture> tiles;
-  };
-
   bool load(AssetManager &assetManager, const std::string &path,
             const std::string &kind = "foreground");
 
   TileMap generate(const Level &level, const std::vector<char> &cells) const;
+
+  TileMap generateBox(char id, int cols, int rows) const;
 };

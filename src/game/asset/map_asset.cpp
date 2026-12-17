@@ -461,6 +461,35 @@ static std::vector<DecalData> readDecals(const Element *node) {
   return decals;
 }
 
+static std::vector<EntityData> readEntities(const Element *node) {
+  std::vector<EntityData> entities;
+  if (node == nullptr)
+    return entities;
+
+  for (const auto &child : node->children) {
+    EntityData entity;
+    entity.name = child.name;
+    entity.x = child.getFloat("x");
+    entity.y = child.getFloat("y");
+    entity.width = child.getFloat("width");
+    entity.height = child.getFloat("height");
+
+    for (const auto &nodeChild : child.children) {
+      if (nodeChild.name != "node")
+        continue;
+
+      EntityNodeData entityNode;
+      entityNode.x = nodeChild.getFloat("x");
+      entityNode.y = nodeChild.getFloat("y");
+      entity.nodes.push_back(entityNode);
+    }
+
+    entities.push_back(std::move(entity));
+  }
+
+  return entities;
+}
+
 static void readStyleLayers(const Element *section,
                             std::vector<StyleLayerData> &layers) {
   if (section == nullptr)
@@ -536,6 +565,7 @@ bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
         node.find("fgtiles"), level.getCols(), level.getRows()));
     level.setBackgroundDecals(readDecals(node.find("bgdecals")));
     level.setForegroundDecals(readDecals(node.find("fgdecals")));
+    level.setEntities(readEntities(node.find("entities")));
 
     this->levels.push_back(std::move(level));
   }

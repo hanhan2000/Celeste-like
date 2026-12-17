@@ -111,6 +111,7 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
 
   this->body->setSize({8.0f, 11.0f});
   this->body->setMode(BodyMode::DYNAMIC);
+  this->body->setSolid(true);
   this->body->setPosition({this->getX(), this->getY()});
 
   this->attribute = std::make_unique<SimpleAttribute>();

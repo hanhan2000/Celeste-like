@@ -22,6 +22,8 @@ private:
 
   bool collidesTerrian = true;
 
+  bool solid = false;
+
   Transform2D *transform = nullptr;
 
 public:
@@ -46,8 +48,11 @@ public:
   bool getGrounded() { return this->grounded; }
   void setGrounded(bool isGrounded) { this->grounded = isGrounded; }
 
-  bool getCollidesTerrian() { return this->collidesTerrian; }
+  bool getCollidesTerrian() const { return this->collidesTerrian; }
   void setCollidesTerrian(bool collides) { this->collidesTerrian = collides; }
+
+  bool getSolid() const { return this->solid; }
+  void setSolid(bool solid) { this->solid = solid; }
 
   BodyMode getMode() { return this->mode; }
   void setMode(BodyMode mode) { this->mode = mode; }

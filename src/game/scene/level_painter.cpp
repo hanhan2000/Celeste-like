@@ -48,8 +48,9 @@ LevelPainter::buildScenery(const SceneryLayerData &layer,
   if (layer.cols <= 0 || layer.rows <= 0)
     return Scenery{};
 
-  const int columns = static_cast<int>(atlasFrame.getWidth() / 8.0f);
-  const int rows = static_cast<int>(atlasFrame.getHeight() / 8.0f);
+  // 图集帧的 w/h 可能裁掉了透明边，tile 网格按逻辑帧尺寸计算
+  const int columns = static_cast<int>(atlasFrame.getSourceWidth() / 8.0f);
+  const int rows = static_cast<int>(atlasFrame.getSourceHeight() / 8.0f);
   if (columns <= 0 || rows <= 0)
     return Scenery{};
 
@@ -70,14 +71,22 @@ LevelPainter::buildScenery(const SceneryLayerData &layer,
 
       const int tileCol = index % columns;
       const int tileRow = index / columns;
-      if (tileRow >= rows)
+      if (tileCol >= columns || tileRow >= rows)
+        continue;
+
+      const float tileX =
+          atlasFrame.getX() + static_cast<float>(tileCol) * 8.0f;
+      const float tileY =
+          atlasFrame.getY() + static_cast<float>(tileRow) * 8.0f;
+
+      if (tileX + 8.0f > atlasFrame.getX() + atlasFrame.getWidth() ||
+          tileY + 8.0f > atlasFrame.getY() + atlasFrame.getHeight())
         continue;
 
       result.tiles[i] =
           Subtexture(atlasFrame.getTexture(), atlasFrame.getSourceWidth(),
                      atlasFrame.getSourceHeight(), 8.0f, 8.0f,
-                     atlasFrame.getX() + static_cast<float>(tileCol) * 8.0f,
-                     atlasFrame.getY() + static_cast<float>(tileRow) * 8.0f);
+                     tileX, tileY);
     }
   }
 

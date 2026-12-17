@@ -12,7 +12,7 @@ void Physics2D::step(float dt) {
 
   this->clearFlag(dt);
   this->integrate(dt);
-  this->moveTerrian(dt);
+  this->moveBodies(dt);
   this->detectePairs();
 }
 
@@ -34,23 +34,18 @@ void Physics2D::integrate(float dt) {
   }
 }
 
-void Physics2D::moveTerrian(float dt) {
-  if (this->terrian == nullptr)
-    return;
-
+void Physics2D::moveBodies(float dt) {
   for (auto *body : this->bodies) {
-    if (body->getMode() == BodyMode::STATIC || !body->getCollidesTerrian())
+    if (body->getMode() == BodyMode::STATIC)
       continue;
 
     Vec2 &pos = body->getPosition();
     Vec2 &vel = body->getVelocity();
-    const Vec2 size = body->getSize();
 
     const float oldX = pos.getX();
     pos.setX(oldX + vel.getX() * dt);
 
-    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
-                                   size.getY())) {
+    if (this->collidesAt(*body, pos)) {
       pos.setX(oldX);
       vel.setX(0.0f);
     }
@@ -58,8 +53,7 @@ void Physics2D::moveTerrian(float dt) {
     const float oldY = pos.getY();
     pos.setY(oldY + vel.getY() * dt);
 
-    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
-                                   size.getY())) {
+    if (this->collidesAt(*body, pos)) {
       pos.setY(oldY);
 
       if (vel.getY() > 0.0f)
@@ -68,6 +62,34 @@ void Physics2D::moveTerrian(float dt) {
       vel.setY(0);
     }
   }
+}
+
+bool Physics2D::collidesAt(const Body2D &body, const Vec2 &position) const {
+  const Vec2 size = body.getSize();
+
+  if (body.getCollidesTerrian() && this->terrian != nullptr &&
+      this->terrian->isSolidRect(position.getX(), position.getY(), size.getX(),
+                                 size.getY()))
+    return true;
+
+  if (!body.getSolid())
+    return false;
+
+  for (const Body2D *other : this->bodies) {
+    if (other == &body || !other->getSolid())
+      continue;
+
+    const Vec2 &otherPosition = other->getPosition();
+    const Vec2 otherSize = other->getSize();
+
+    if (position.getX() < otherPosition.getX() + otherSize.getX() &&
+        position.getX() + size.getX() > otherPosition.getX() &&
+        position.getY() < otherPosition.getY() + otherSize.getY() &&
+        position.getY() + size.getY() > otherPosition.getY())
+      return true;
+  }
+
+  return false;
 }
 
 void Physics2D::detectePairs() {

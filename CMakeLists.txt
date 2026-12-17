@@ -82,6 +82,10 @@ add_executable(Celeste-like
   src/game/entity/player.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
+  src/game/entity/obstacle.cpp
+  src/game/entity/obstacle.h
+  src/game/entity/snow_wall.cpp
+  src/game/entity/snow_wall.h
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h

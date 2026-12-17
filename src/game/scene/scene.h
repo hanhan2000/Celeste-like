@@ -8,9 +8,13 @@
 
 #include "game/asset/map_asset.h"
 #include "game/asset/sprite_atlas.h"
+#include "game/entity/obstacle.h"
 #include "game/entity/player.h"
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_painter.h"
+
+#include <memory>
+#include <vector>
 
 class GameScene : public Scene {
 private:
@@ -22,12 +26,16 @@ private:
 
   Player player;
 
+  std::vector<std::unique_ptr<Obstacle>> obstacles;
+
   MapAsset *map;
   int currentLevel = 1;
 
   SpriteAtlas spriteAtlas;
   LevelPainter levelPainter;
   BackdropPainter backdropPainter;
+
+  void createObstacles(const Level &level);
 
 public:
   GameScene(AssetManager &assetMananger, MapAsset *map)
