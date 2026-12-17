@@ -2,6 +2,7 @@
 
 #include "engine/asset/asset.h"
 #include "engine/core/camera.h"
+#include "engine/particle/particle_manager.h"
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "engine/scenes/scene.h"
@@ -10,6 +11,7 @@
 #include "game/asset/sprite_atlas.h"
 #include "game/entity/obstacle.h"
 #include "game/entity/player.h"
+#include "game/particle/particle_types.h"
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_painter.h"
 
@@ -23,6 +25,10 @@ private:
   Physics2D physics;
 
   Camera2D camera;
+
+  ParticleTypes particleTypes;
+
+  ParticleManager particles;
 
   Player player;
 

@@ -42,6 +42,10 @@ add_executable(Celeste-like
   src/engine/physics/terrian.h
   src/engine/physics/vec.h
 
+  src/engine/particle/particle.h
+  src/engine/particle/particle_manager.cpp
+  src/engine/particle/particle_manager.h
+
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
   src/engine/asset/texture.cpp
@@ -86,6 +90,12 @@ add_executable(Celeste-like
   src/game/entity/obstacle.h
   src/game/entity/snow_wall.cpp
   src/game/entity/snow_wall.h
+
+  src/game/particle/particle_type.h
+  src/game/particle/particle_types.cpp
+  src/game/particle/particle_types.h
+  src/game/particle/sprite_particle.cpp
+  src/game/particle/sprite_particle.h
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h

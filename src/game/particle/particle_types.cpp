@@ -1,0 +1,48 @@
+#include "game/particle/particle_types.h"
+
+#include "game/asset/sprite_atlas.h"
+
+bool ParticleTypes::load(const SpriteAtlas &atlas) {
+  const Subtexture *smoke0 = atlas.get("particles/smoke0");
+  const Subtexture *smoke1 = atlas.get("particles/smoke1");
+  const Subtexture *smoke2 = atlas.get("particles/smoke2");
+  const Subtexture *smoke3 = atlas.get("particles/smoke3");
+  const Subtexture *particle = atlas.get("util/particle");
+
+  if (smoke0 == nullptr || smoke1 == nullptr || smoke2 == nullptr ||
+      smoke3 == nullptr || particle == nullptr)
+    return false;
+
+  this->dust = ParticleType{};
+  this->dust.frames = {*smoke0, *smoke1, *smoke2, *smoke3};
+  this->dust.acceleration = Vec2{0.0f, 4.0f};
+  this->dust.directionRange = 0.5f;
+  this->dust.speedMin = 5.0f;
+  this->dust.speedMax = 15.0f;
+  this->dust.lifeMin = 0.3f;
+  this->dust.lifeMax = 0.5f;
+  this->dust.size = 0.7f;
+  this->dust.sizeRange = 0.2f;
+  this->dust.scaleOut = true;
+  this->dust.fadeMode = ParticleType::FadeMode::None;
+
+  this->fallDustB = ParticleType{};
+  this->fallDustB.frames = {*particle};
+  this->fallDustB.acceleration = Vec2{0.0f, 20.0f};
+  this->fallDustB.speedMin = 5.0f;
+  this->fallDustB.speedMax = 25.0f;
+  this->fallDustB.lifeMin = 0.8f;
+  this->fallDustB.lifeMax = 1.0f;
+  this->fallDustB.fadeMode = ParticleType::FadeMode::Late;
+
+  this->landDust = this->dust;
+  this->landDust.directionRange = 0.17453292f;
+  this->landDust.speedMin = 40.0f;
+  this->landDust.speedMax = 50.0f;
+  this->landDust.speedMultiplier = 0.6f;
+  this->landDust.lifeMin = 0.6f;
+  this->landDust.lifeMax = 0.8f;
+  this->landDust.acceleration = Vec2{0.0f, -30.0f};
+
+  return true;
+}

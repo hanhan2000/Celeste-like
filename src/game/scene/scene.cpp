@@ -12,6 +12,8 @@
 void GameScene::open() {
   const Level &level = this->map->getLevels().at(this->currentLevel);
 
+  this->particles.clear();
+
   this->camera.setViewSize(320.0f, 180.0f);
   this->camera.setBounds(static_cast<float>(level.getX()),
                          static_cast<float>(level.getY()),
@@ -21,6 +23,9 @@ void GameScene::open() {
   if (!this->spriteAtlas.load(this->assetMananger,
                               "atlases/Gameplay0/index.json"))
     std::fprintf(stderr, "SpriteAtlas 加载失败\n");
+
+  if (!this->particleTypes.load(this->spriteAtlas))
+    std::fprintf(stderr, "ParticleTypes 加载失败\n");
 
   if (!this->levelPainter.load(this->assetMananger, level, this->spriteAtlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
@@ -51,8 +56,9 @@ void GameScene::createObstacles(const Level &level) {
     const Vec2 end{static_cast<float>(level.getX()) + entity.nodes[0].x,
                    static_cast<float>(level.getY()) + entity.nodes[0].y};
 
-    auto obstacle = std::make_unique<SnowWall>(this->assetMananger, start, end,
-                                               entity.width, entity.height);
+    auto obstacle = std::make_unique<SnowWall>(
+        this->assetMananger, this->particles, this->particleTypes, start, end,
+        entity.width, entity.height);
 
     this->physics.addBody(obstacle->getBody());
     this->obstacles.push_back(std::move(obstacle));
@@ -71,6 +77,8 @@ void GameScene::update(double dt) {
   this->player.lastUpdate(dt);
 
   this->levelPainter.update(dt);
+
+  this->particles.update(dt);
 }
 
 void GameScene::present(float alpha) {
@@ -86,12 +94,15 @@ void GameScene::render(Paint &paint) {
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
 
   this->levelPainter.drawBackground(paint);
+  this->particles.draw(paint, ParticleLayer::Background);
   this->player.draw(paint);
+  this->particles.draw(paint, ParticleLayer::Front);
 
   for (auto &obstacle : this->obstacles)
     obstacle->draw(paint);
 
   this->levelPainter.drawForeground(paint);
+  this->particles.draw(paint, ParticleLayer::Foreground);
 
   paint.pop();
 

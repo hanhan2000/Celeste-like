@@ -1,0 +1,85 @@
+#include "game/particle/sprite_particle.h"
+
+#include "engine/render/paint.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+
+namespace {
+
+float randomRange(std::mt19937 &random, float min, float max) {
+  std::uniform_real_distribution<float> distribution(min, max);
+  return distribution(random);
+}
+
+} // namespace
+
+SpriteParticle::SpriteParticle(const ParticleType &type,
+                               const Subtexture &frame, const Vec2 &position,
+                               const Vec2 &velocity, float size,
+                               float lifetime)
+    : type(&type), frame(frame), startSize(size) {
+  this->position = position;
+  this->velocity = velocity;
+  this->lifetime = lifetime;
+}
+
+std::unique_ptr<SpriteParticle>
+SpriteParticle::create(const ParticleType &type, const Vec2 &position,
+                       float direction, std::mt19937 &random) {
+  if (type.frames.empty())
+    return nullptr;
+
+  std::uniform_int_distribution<std::size_t> frameIndex(
+      0, type.frames.size() - 1);
+  const Subtexture &frame = type.frames[frameIndex(random)];
+
+  const float angle = direction - type.directionRange * 0.5f +
+                      randomRange(random, 0.0f, type.directionRange);
+  const float speed = randomRange(random, type.speedMin, type.speedMax);
+  const float lifetime = randomRange(random, type.lifeMin, type.lifeMax);
+  const float size = type.size - type.sizeRange * 0.5f +
+                     randomRange(random, 0.0f, type.sizeRange);
+
+  const Vec2 velocity{std::cos(angle) * speed, std::sin(angle) * speed};
+
+  return std::make_unique<SpriteParticle>(type, frame, position, velocity, size,
+                                          lifetime);
+}
+
+void SpriteParticle::update(float dt) {
+  this->age += dt;
+
+  if (this->age >= this->lifetime) {
+    this->kill();
+    return;
+  }
+
+  this->position = this->position + this->velocity * dt;
+  this->velocity = this->velocity + this->type->acceleration * dt;
+
+  if (this->type->speedMultiplier != 1.0f)
+    this->velocity = this->velocity * std::pow(this->type->speedMultiplier, dt);
+}
+
+void SpriteParticle::draw(Paint &paint) {
+  if (this->frame.isEmpty())
+    return;
+
+  const float remaining = 1.0f - this->age / this->lifetime;
+  float alpha = 1.0f;
+  if (this->type->fadeMode == ParticleType::FadeMode::Late)
+    alpha = std::min(1.0f, remaining / 0.25f);
+
+  float size = this->startSize;
+  if (this->type->scaleOut) {
+    const float inverse = 1.0f - remaining;
+    size *= 1.0f - inverse * inverse * inverse;
+  }
+
+  paint.push(this->position.getX(), this->position.getY(), size, size);
+  paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
+             -this->frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, alpha);
+  paint.pop();
+}

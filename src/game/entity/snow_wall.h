@@ -7,12 +7,18 @@
 
 #include <random>
 
+class ParticleManager;
+class ParticleTypes;
+
 class SnowWall : public Obstacle {
 private:
   enum class State { Idle, Shaking, Falling, Fallen };
 
   static constexpr float SHAKE_DURATION = 1.2f;
   static constexpr float FALL_DURATION = 0.5f;
+
+  ParticleManager &particles;
+  const ParticleTypes &particleTypes;
 
   State state = State::Idle;
 
@@ -34,10 +40,13 @@ private:
 
   bool playerInTrigger(const Body2D &body) const;
   void startFalling();
+  void emitFallParticles();
+  void emitLandParticles();
 
 public:
-  SnowWall(AssetManager &assetManager, const Vec2 &start, const Vec2 &end,
-           float width, float height);
+  SnowWall(AssetManager &assetManager, ParticleManager &particles,
+           const ParticleTypes &particleTypes, const Vec2 &start,
+           const Vec2 &end, float width, float height);
 
   void checkTrigger(Player &player) override;
   void trigger() override;
