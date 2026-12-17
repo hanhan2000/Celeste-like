@@ -3,7 +3,7 @@
 #include "engine/core/camera.h"
 #include "engine/render/paint.h"
 #include "game/asset/map_asset.h"
-#include "game/asset/sprite_atlas.h"
+#include "game/asset/texture_atlas.h"
 
 #include <vector>
 
@@ -35,7 +35,7 @@ private:
 public:
   bool load(const std::vector<StyleLayerData> &backgrounds,
             const std::vector<StyleLayerData> &foregrounds,
-            const SpriteAtlas &atlas);
+            const TextureAtlas &atlas);
 
   void drawBackgrounds(Paint &paint, const Camera2D &camera) const;
 

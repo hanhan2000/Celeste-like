@@ -7,7 +7,7 @@
 #include <utility>
 
 bool LevelPainter::load(AssetManager &assetManager, const Level &level,
-                        const SpriteAtlas &atlas) {
+                        const TextureAtlas &atlas) {
   this->level = &level;
   this->elapsed = 0.0f;
 
@@ -95,7 +95,7 @@ LevelPainter::buildScenery(const SceneryLayerData &layer,
 
 std::vector<LevelPainter::Decal>
 LevelPainter::buildDecals(const std::vector<DecalData> &decals,
-                          const SpriteAtlas &atlas) const {
+                          const TextureAtlas &atlas) const {
   std::vector<Decal> result;
   result.reserve(decals.size());
 
@@ -104,7 +104,7 @@ LevelPainter::buildDecals(const std::vector<DecalData> &decals,
 
   for (const DecalData &data : decals) {
     const std::string name =
-        SpriteAtlas::normalize(std::string("decals/") + data.texture);
+        TextureAtlas::normalize(std::string("decals/") + data.texture);
     const Subtexture *frame = atlas.get(name);
     if (frame == nullptr)
       continue;

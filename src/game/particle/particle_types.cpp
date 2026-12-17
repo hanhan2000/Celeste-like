@@ -1,8 +1,8 @@
 #include "game/particle/particle_types.h"
 
-#include "game/asset/sprite_atlas.h"
+#include "game/asset/texture_atlas.h"
 
-bool ParticleTypes::load(const SpriteAtlas &atlas) {
+bool ParticleTypes::load(const TextureAtlas &atlas) {
   const Subtexture *smoke0 = atlas.get("particles/smoke0");
   const Subtexture *smoke1 = atlas.get("particles/smoke1");
   const Subtexture *smoke2 = atlas.get("particles/smoke2");

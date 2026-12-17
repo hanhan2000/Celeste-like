@@ -20,19 +20,19 @@ void GameScene::open() {
                          static_cast<float>(level.getWidth()),
                          static_cast<float>(level.getHeight()));
 
-  if (!this->spriteAtlas.load(this->assetMananger,
-                              "atlases/Gameplay0/index.json"))
-    std::fprintf(stderr, "SpriteAtlas 加载失败\n");
+  if (!this->textureAtlas.load(this->assetMananger,
+                               "atlases/Gameplay0/index.json"))
+    std::fprintf(stderr, "TextureAtlas 加载失败\n");
 
-  if (!this->particleTypes.load(this->spriteAtlas))
+  if (!this->particleTypes.load(this->textureAtlas))
     std::fprintf(stderr, "ParticleTypes 加载失败\n");
 
-  if (!this->levelPainter.load(this->assetMananger, level, this->spriteAtlas))
+  if (!this->levelPainter.load(this->assetMananger, level, this->textureAtlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
   if (!this->backdropPainter.load(this->map->getStyleBackgrounds(),
                                   this->map->getStyleForegrounds(),
-                                  this->spriteAtlas))
+                                  this->textureAtlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
   physics.setTerrian(&this->map->getLevels().at(this->currentLevel));

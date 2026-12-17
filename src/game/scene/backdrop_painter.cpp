@@ -4,7 +4,7 @@
 
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
                            const std::vector<StyleLayerData> &foregroundData,
-                           const SpriteAtlas &atlas) {
+                           const TextureAtlas &atlas) {
   auto loadLayers = [&atlas](const std::vector<StyleLayerData> &data,
                              std::vector<Layer> &layers) {
     layers.clear();

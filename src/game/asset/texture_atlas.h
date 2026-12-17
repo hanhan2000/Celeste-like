@@ -7,7 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 
-class SpriteAtlas {
+class TextureAtlas {
 private:
   std::unordered_map<std::string, Subtexture> frames;
 

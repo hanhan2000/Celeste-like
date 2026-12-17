@@ -103,8 +103,8 @@ add_executable(Celeste-like
   src/game/asset/map_asset.h
   src/game/asset/player_animation.cpp
   src/game/asset/player_animation.h
-  src/game/asset/sprite_atlas.cpp
-  src/game/asset/sprite_atlas.h
+  src/game/asset/texture_atlas.cpp
+  src/game/asset/texture_atlas.h
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h

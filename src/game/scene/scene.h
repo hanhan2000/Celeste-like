@@ -8,7 +8,7 @@
 #include "engine/scenes/scene.h"
 
 #include "game/asset/map_asset.h"
-#include "game/asset/sprite_atlas.h"
+#include "game/asset/texture_atlas.h"
 #include "game/entity/obstacle.h"
 #include "game/entity/player.h"
 #include "game/particle/particle_types.h"
@@ -37,7 +37,7 @@ private:
   MapAsset *map;
   int currentLevel = 1;
 
-  SpriteAtlas spriteAtlas;
+  TextureAtlas textureAtlas;
   LevelPainter levelPainter;
   BackdropPainter backdropPainter;
 

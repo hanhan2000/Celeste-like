@@ -2,7 +2,7 @@
 
 #include "game/particle/particle_type.h"
 
-class SpriteAtlas;
+class TextureAtlas;
 
 class ParticleTypes {
 private:
@@ -11,7 +11,7 @@ private:
   ParticleType landDust;
 
 public:
-  bool load(const SpriteAtlas &atlas);
+  bool load(const TextureAtlas &atlas);
 
   const ParticleType &getDust() const { return this->dust; }
   const ParticleType &getFallDustB() const { return this->fallDustB; }

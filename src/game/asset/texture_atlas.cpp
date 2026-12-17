@@ -1,4 +1,4 @@
-#include "game/asset/sprite_atlas.h"
+#include "game/asset/texture_atlas.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -7,7 +7,7 @@
 #include <nlohmann/json.hpp>
 #include <utility>
 
-std::string SpriteAtlas::normalize(std::string_view name) {
+std::string TextureAtlas::normalize(std::string_view name) {
   std::string result(name);
   std::replace(result.begin(), result.end(), '\\', '/');
 
@@ -17,8 +17,8 @@ std::string SpriteAtlas::normalize(std::string_view name) {
   return result;
 }
 
-bool SpriteAtlas::load(AssetManager &assetManager,
-                       const std::string &indexPath) {
+bool TextureAtlas::load(AssetManager &assetManager,
+                        const std::string &indexPath) {
   this->frames.clear();
 
   std::ifstream file(assetManager.getPath(indexPath));
@@ -48,7 +48,7 @@ bool SpriteAtlas::load(AssetManager &assetManager,
 
     for (const auto &sub : subs) {
       const std::string name =
-          SpriteAtlas::normalize(sub.at("name").get<std::string>());
+          TextureAtlas::normalize(sub.at("name").get<std::string>());
 
       const float x = sub.at("x").get<float>();
       const float y = sub.at("y").get<float>();
@@ -79,8 +79,8 @@ bool SpriteAtlas::load(AssetManager &assetManager,
   return !this->frames.empty();
 }
 
-const Subtexture *SpriteAtlas::get(std::string_view name) const {
-  const std::string key = SpriteAtlas::normalize(name);
+const Subtexture *TextureAtlas::get(std::string_view name) const {
+  const std::string key = TextureAtlas::normalize(name);
   const auto it = this->frames.find(key);
 
   if (it == this->frames.end())

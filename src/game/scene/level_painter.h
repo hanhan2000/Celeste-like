@@ -4,7 +4,7 @@
 #include "engine/render/paint.h"
 #include "game/asset/autotiler.h"
 #include "game/asset/map_asset.h"
-#include "game/asset/sprite_atlas.h"
+#include "game/asset/texture_atlas.h"
 
 #include <vector>
 
@@ -44,7 +44,7 @@ private:
                        const Subtexture &atlasFrame) const;
 
   std::vector<Decal> buildDecals(const std::vector<DecalData> &decals,
-                                 const SpriteAtlas &atlas) const;
+                                 const TextureAtlas &atlas) const;
 
   void drawTiles(Paint &paint, int cols, int rows,
                  const std::vector<Subtexture> &tiles, float originX,
@@ -55,7 +55,7 @@ private:
 
 public:
   bool load(AssetManager &assetManager, const Level &level,
-            const SpriteAtlas &atlas);
+            const TextureAtlas &atlas);
 
   void update(double dt);
 
