@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/transform.h"
+#include "engine/physics/collider.h"
 #include "engine/physics/vec.h"
 
 // 考虑是否采用其他方式描述
@@ -12,7 +13,8 @@ private:
 
   Vec2 position;
   Vec2 velocity;
-  Vec2 size;
+
+  Collider2D collider;
 
   Vec2 previousPosition;
 
@@ -42,8 +44,8 @@ public:
     this->gravityScale = gravityScale;
   }
 
-  Vec2 getSize() const { return this->size; }
-  void setSize(const Vec2 &size) { this->size = size; }
+  Collider2D &getCollider() { return this->collider; }
+  const Collider2D &getCollider() const { return this->collider; }
 
   bool getGrounded() { return this->grounded; }
   void setGrounded(bool isGrounded) { this->grounded = isGrounded; }
@@ -65,9 +67,9 @@ public:
   void beginStep() { this->previousPosition = this->position; }
 };
 
-class Body3D {};
-
 struct Contact2D {
   Body2D *a = nullptr;
   Body2D *b = nullptr;
 };
+
+class Body3D {};

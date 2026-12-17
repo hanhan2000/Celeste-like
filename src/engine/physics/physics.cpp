@@ -65,10 +65,12 @@ void Physics2D::moveBodies(float dt) {
 }
 
 bool Physics2D::collidesAt(const Body2D &body, const Vec2 &position) const {
-  const Vec2 size = body.getSize();
+  const Collider2D &collider = body.getCollider();
+  const Vec2 topLeft = position + collider.getOffset();
+  const Vec2 &size = collider.getSize();
 
   if (body.getCollidesTerrian() && this->terrian != nullptr &&
-      this->terrian->isSolidRect(position.getX(), position.getY(), size.getX(),
+      this->terrian->isSolidRect(topLeft.getX(), topLeft.getY(), size.getX(),
                                  size.getY()))
     return true;
 
@@ -79,13 +81,8 @@ bool Physics2D::collidesAt(const Body2D &body, const Vec2 &position) const {
     if (other == &body || !other->getSolid())
       continue;
 
-    const Vec2 &otherPosition = other->getPosition();
-    const Vec2 otherSize = other->getSize();
-
-    if (position.getX() < otherPosition.getX() + otherSize.getX() &&
-        position.getX() + size.getX() > otherPosition.getX() &&
-        position.getY() < otherPosition.getY() + otherSize.getY() &&
-        position.getY() + size.getY() > otherPosition.getY())
+    if (Collider2D::overlaps(collider, position, other->getCollider(),
+                             other->getPosition()))
       return true;
   }
 
@@ -127,10 +124,8 @@ void Physics2D::removeBody(Body2D *body) {
 }
 
 bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
-  return a.getPosition().getX() < b.getPosition().getX() + b.getSize().getX() &&
-         a.getPosition().getX() + a.getSize().getX() > b.getPosition().getX() &&
-         a.getPosition().getY() < b.getPosition().getY() + b.getSize().getY() &&
-         a.getPosition().getY() + a.getSize().getY() > b.getPosition().getY();
+  return Collider2D::overlaps(a.getCollider(), a.getPosition(),
+                              b.getCollider(), b.getPosition());
 }
 
 void Physics2D::setTerrian(const Terrian2D *terrian) {

@@ -15,7 +15,7 @@ SnowWall::SnowWall(AssetManager &assetManager, ParticleManager &particles,
                    const Vec2 &end, float width, float height)
     : particles(particles), particleTypes(particleTypes), start(start),
       end(end) {
-  this->body->setSize({width, height});
+  this->body->getCollider().setSize({width, height});
   this->body->setMode(BodyMode::KINEMATIC);
   this->body->setCollidesTerrian(false);
   this->body->setSolid(true);
@@ -38,8 +38,9 @@ SnowWall::SnowWall(AssetManager &assetManager, ParticleManager &particles,
 }
 
 bool SnowWall::playerInTrigger(const Body2D &body) const {
-  const Vec2 &position = body.getPosition();
-  const Vec2 size = body.getSize();
+  const Collider2D &collider = body.getCollider();
+  const Vec2 position = body.getPosition() + collider.getOffset();
+  const Vec2 &size = collider.getSize();
 
   return position.getX() < this->triggerRight &&
          position.getX() + size.getX() > this->triggerLeft &&
@@ -92,7 +93,7 @@ void SnowWall::startFalling() {
 
 void SnowWall::emitFallParticles() {
   const Vec2 position = this->body->getPosition();
-  const Vec2 size = this->body->getSize();
+  const Vec2 &size = this->body->getCollider().getSize();
   const float direction = std::numbers::pi_v<float> * 0.5f;
   std::uniform_real_distribution<float> offset(-4.0f, 4.0f);
 
@@ -119,7 +120,7 @@ void SnowWall::emitFallParticles() {
 
 void SnowWall::emitLandParticles() {
   const Vec2 position = this->body->getPosition();
-  const Vec2 size = this->body->getSize();
+  const Vec2 &size = this->body->getCollider().getSize();
   const float bottom = position.getY() + size.getY();
   const float direction = -std::numbers::pi_v<float> * 0.5f;
   std::uniform_real_distribution<float> offset(-4.0f, 4.0f);

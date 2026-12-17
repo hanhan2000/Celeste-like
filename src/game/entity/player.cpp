@@ -109,7 +109,7 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
 Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
   this->hair = std::make_unique<PlayerHair>(assetManager);
 
-  this->body->setSize({8.0f, 11.0f});
+  this->body->getCollider().setSize({8.0f, 11.0f});
   this->body->setMode(BodyMode::DYNAMIC);
   this->body->setSolid(true);
   this->body->setPosition({this->getX(), this->getY()});
@@ -262,7 +262,7 @@ void Player::lastUpdate(float dt) {
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
   const Vec2 &pos = this->body->getPosition();
-  const Vec2 &size = this->body->getSize();
+  const Vec2 &size = this->body->getCollider().getSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
 
   const Vec2 head{pos.getX() + size.getX() * .5f +
@@ -280,7 +280,7 @@ void Player::draw(Paint &paint) {
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
   const Vec2 &pos = this->getBody()->getTransform()->getPosition();
-  const Vec2 &size = this->getBody()->getSize();
+  const Vec2 &size = this->getBody()->getCollider().getSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
 
   const Vec2 head = {pos.getX() + size.getX() * .5f +
@@ -329,7 +329,7 @@ PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
   const Vec2 &pos = this->body->getTransform()->getPosition();
-  const Vec2 size = this->body->getSize();
+  const Vec2 size = this->body->getCollider().getSize();
 
   return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
 }
