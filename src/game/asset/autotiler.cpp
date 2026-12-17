@@ -251,7 +251,7 @@ Autotiler::TileMap Autotiler::generateGrid(const std::vector<char> &cells,
   return result;
 }
 
-Autotiler::TileMap Autotiler::generate(const Level &level,
+Autotiler::TileMap Autotiler::generate(const LevelAsset &level,
                                        const std::vector<char> &cells) const {
   return this->generateGrid(cells, level.getCols(), level.getRows(), true);
 }

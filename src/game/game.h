@@ -9,7 +9,6 @@
 class Game {
 private:
   Window window;
-  WindowFrame windowFrame;
 
   AssetManager assetMananger;
 

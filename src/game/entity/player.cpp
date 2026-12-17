@@ -284,7 +284,7 @@ void Player::draw(Paint &paint) {
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &pos = this->getBody()->getTransform()->getPosition();
+  const Vec2 &pos = this->getBody()->getPosition();
   const Vec2 &size = this->getBody()->getCollider().getSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
 
@@ -335,10 +335,16 @@ void Player::setDirection(Direction direction) { this->direction = direction; }
 PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
-  const Vec2 &pos = this->body->getTransform()->getPosition();
+  const Vec2 &pos = this->body->getPosition();
   const Vec2 size = this->body->getCollider().getSize();
 
   return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
 }
 
-Vec2 Player::getFoot() const { return {0, 0}; }
+Vec2 Player::getFoot() const {
+  const Vec2 &position = this->body->getPosition();
+  const Vec2 &size = this->body->getCollider().getSize();
+
+  return {position.getX() + size.getX() * 0.5f,
+          position.getY() + size.getY()};
+}

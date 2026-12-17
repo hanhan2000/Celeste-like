@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-bool LevelPainter::load(AssetManager &assetManager, const Level &level,
+bool LevelPainter::load(AssetManager &assetManager, const LevelAsset &level,
                         const TextureAtlas &atlas) {
   this->level = &level;
   this->elapsed = 0.0f;
@@ -210,7 +210,7 @@ void LevelPainter::update(double dt) {
   this->elapsed += static_cast<float>(dt);
 }
 
-void LevelPainter::drawBackground(Paint &paint) const {
+void LevelPainter::draw(Paint &paint) const {
   if (this->level == nullptr)
     return;
 
@@ -226,14 +226,6 @@ void LevelPainter::drawBackground(Paint &paint) const {
                   static_cast<int>(GameDepth::MapBackgroundTerrain));
   this->drawDecals(paint, this->backgroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapBackgroundDecals));
-}
-
-void LevelPainter::drawForeground(Paint &paint) const {
-  if (this->level == nullptr)
-    return;
-
-  const float originX = static_cast<float>(this->level->getX());
-  const float originY = static_cast<float>(this->level->getY());
 
   this->drawTiles(paint, this->foregroundTiles.cols, this->foregroundTiles.rows,
                   this->foregroundTiles.tiles, originX, originY,

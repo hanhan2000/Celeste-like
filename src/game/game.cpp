@@ -5,7 +5,7 @@
 #include "engine/render/paint.h"
 #include "engine/render/renderer.h"
 #include "game/asset/map_asset.h"
-#include "game/entity/player.h"
+#include "game/map/map.h"
 #include "game/scene/scene.h"
 
 #include <GLFW/glfw3.h>
@@ -15,7 +15,6 @@
 
 Game::Game() : assetMananger(CELESTE_ASSET_DIR) {
   this->window.createWindow(800, 600, "Celeste-like");
-  this->windowFrame.create(320, 180);
 
   this->inputController =
       new InputController(this->window.getHandle(), new InputMapping());
@@ -34,9 +33,9 @@ void Game::run() {
   MapAsset *map = this->assetMananger.get<MapAsset>("map/0-Intro.bin");
   GameScene scene(this->assetMananger, map);
 
-  scene.getPlayer()->bind(*this->inputController);
-  scene.getPlayer()->setY(100);
   scene.open();
+  scene.getMap().getPlayer().bind(*this->inputController);
+  scene.getMap().getPlayer().setY(100);
 
   this->time.tick(glfwGetTime());
 
@@ -73,8 +72,7 @@ void Game::run() {
 
     Paint paint(renderer, *this->gameViewport);
 
-    scene.present(this->time.getAlpha());
-    scene.render(paint);
+    scene.render(paint, this->time.getDelta());
     paint.pop();
 
     renderer.flush();

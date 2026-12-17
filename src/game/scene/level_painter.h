@@ -3,7 +3,7 @@
 #include "engine/asset/texture.h"
 #include "engine/render/paint.h"
 #include "game/asset/autotiler.h"
-#include "game/asset/map_asset.h"
+#include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 
 #include <vector>
@@ -28,7 +28,7 @@ private:
     std::vector<Subtexture> slices;
   };
 
-  const Level *level = nullptr;
+  const LevelAsset *level = nullptr;
   float elapsed = 0.0f;
 
   Autotiler::TileMap backgroundTiles;
@@ -54,12 +54,10 @@ private:
                   float originY, int depth) const;
 
 public:
-  bool load(AssetManager &assetManager, const Level &level,
+  bool load(AssetManager &assetManager, const LevelAsset &level,
             const TextureAtlas &atlas);
 
   void update(double dt);
 
-  void drawBackground(Paint &paint) const;
-
-  void drawForeground(Paint &paint) const;
+  void draw(Paint &paint) const;
 };

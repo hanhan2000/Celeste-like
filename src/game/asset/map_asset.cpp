@@ -2,7 +2,6 @@
 #include "engine/asset/asset.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -13,6 +12,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -509,51 +509,6 @@ static std::vector<EntityData> readEntities(const Element *node) {
   return entities;
 }
 
-bool EntityData::getBool(const std::string &key, bool fallback) const {
-  const auto it = this->attributes.find(key);
-  if (it == this->attributes.end())
-    return fallback;
-
-  const auto *value = std::get_if<bool>(&it->second);
-  return value != nullptr ? *value : fallback;
-}
-
-int EntityData::getInt(const std::string &key, int fallback) const {
-  const auto it = this->attributes.find(key);
-  if (it == this->attributes.end())
-    return fallback;
-
-  if (const auto *value = std::get_if<int>(&it->second))
-    return *value;
-  if (const auto *value = std::get_if<float>(&it->second))
-    return static_cast<int>(*value);
-
-  return fallback;
-}
-
-float EntityData::getFloat(const std::string &key, float fallback) const {
-  const auto it = this->attributes.find(key);
-  if (it == this->attributes.end())
-    return fallback;
-
-  if (const auto *value = std::get_if<float>(&it->second))
-    return *value;
-  if (const auto *value = std::get_if<int>(&it->second))
-    return static_cast<float>(*value);
-
-  return fallback;
-}
-
-std::string EntityData::getString(const std::string &key,
-                                  const std::string &fallback) const {
-  const auto it = this->attributes.find(key);
-  if (it == this->attributes.end())
-    return fallback;
-
-  const auto *value = std::get_if<std::string>(&it->second);
-  return value != nullptr ? *value : fallback;
-}
-
 static void readStyleLayers(const Element *section,
                             std::vector<StyleLayerData> &layers) {
   if (section == nullptr)
@@ -596,7 +551,7 @@ bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
     return false;
 
   for (const auto &node : levelsNode->children) {
-    Level level;
+    LevelAsset level;
     level.setName(node.getString("name"));
     level.setX(node.getInt("x"));
     level.setY(node.getInt("y"));
@@ -641,37 +596,4 @@ bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
   }
 
   return !this->levels.empty();
-}
-
-bool Level::isSolid(int col, int row) const {
-  if (col < 0 || row < 0 || col >= this->cols || row >= this->rows)
-    return true;
-
-  return this->cells[static_cast<size_t>(row) * this->cols + col] != '0';
-}
-
-bool Level::isSolidAt(int worldX, int worldY) const {
-  return this->isSolid(static_cast<int>(std::floor((worldX - this->x) / 8.0f)),
-                       static_cast<int>(std::floor((worldY - this->y) / 8.0f)));
-}
-
-bool Level::isSolidRect(float x, float y, float width, float height) const {
-  const int left = static_cast<int>(std::floor((x - this->x) / 8.0f));
-  const int right =
-      static_cast<int>(std::floor((x + width - 1.0f - this->x) / 8.0f));
-
-  const int top = static_cast<int>(std::floor((y - this->y) / 8.0f));
-  const int bottom =
-      static_cast<int>(std::floor((y + height - 1.0f - this->y) / 8.0f));
-
-  for (int row = top; row <= bottom; row++) {
-    for (int col = left; col <= right; col++) {
-      if (!this->isSolid(col, row))
-        continue;
-
-      return true;
-    }
-  }
-
-  return false;
 }

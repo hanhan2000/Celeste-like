@@ -2,7 +2,7 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/texture.h"
-#include "game/asset/map_asset.h"
+#include "game/asset/level_asset.h"
 
 #include <array>
 #include <cstdint>
@@ -49,7 +49,8 @@ public:
   bool load(AssetManager &assetManager, const std::string &path,
             const std::string &kind = "foreground");
 
-  TileMap generate(const Level &level, const std::vector<char> &cells) const;
+  TileMap generate(const LevelAsset &level,
+                   const std::vector<char> &cells) const;
 
   TileMap generateBox(char id, int cols, int rows) const;
 };

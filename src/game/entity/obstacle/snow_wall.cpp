@@ -198,7 +198,7 @@ void SnowWall::update(float dt) {
 }
 
 void SnowWall::draw(Paint &paint) {
-  const Vec2 &position = this->body->getTransform()->getPosition();
+  const Vec2 &position = this->body->getPosition();
   const int depth = static_cast<int>(GameDepth::SnowWall);
 
   for (int row = 0; row < this->tiles.rows; row++) {

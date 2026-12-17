@@ -37,7 +37,5 @@ public:
             const std::vector<StyleLayerData> &foregrounds,
             const TextureAtlas &atlas);
 
-  void drawBackgrounds(Paint &paint, const Camera2D &camera) const;
-
-  void drawForegrounds(Paint &paint, const Camera2D &camera) const;
+  void draw(Paint &paint, const Camera2D &camera) const;
 };

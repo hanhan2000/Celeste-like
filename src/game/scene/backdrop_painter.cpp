@@ -35,14 +35,9 @@ float BackdropPainter::wrap(float value, float period) {
   return value;
 }
 
-void BackdropPainter::drawBackgrounds(Paint &paint,
-                                      const Camera2D &camera) const {
+void BackdropPainter::draw(Paint &paint, const Camera2D &camera) const {
   this->drawLayers(paint, camera, this->backgrounds,
                    static_cast<int>(GameDepth::BackdropBackground));
-}
-
-void BackdropPainter::drawForegrounds(Paint &paint,
-                                      const Camera2D &camera) const {
   this->drawLayers(paint, camera, this->foregrounds,
                    static_cast<int>(GameDepth::BackdropForeground));
 }

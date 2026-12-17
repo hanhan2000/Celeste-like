@@ -9,7 +9,7 @@ public:
 
   virtual void update(double dt) = 0;
 
-  virtual void render(Paint &paint) = 0;
+  virtual void render(Paint &paint, float frameDelta) = 0;
 };
 
 class TitleScene : public Scene {
