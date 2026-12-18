@@ -68,6 +68,18 @@ int LevelAsset::getHeight() const { return this->height; }
 
 void LevelAsset::setHeight(int height) { this->height = height; }
 
+float LevelAsset::getCameraOffsetX() const { return this->cameraOffsetX; }
+
+void LevelAsset::setCameraOffsetX(float cameraOffsetX) {
+  this->cameraOffsetX = cameraOffsetX;
+}
+
+float LevelAsset::getCameraOffsetY() const { return this->cameraOffsetY; }
+
+void LevelAsset::setCameraOffsetY(float cameraOffsetY) {
+  this->cameraOffsetY = cameraOffsetY;
+}
+
 int LevelAsset::getCols() const { return this->cols; }
 
 void LevelAsset::setCols(int cols) { this->cols = cols; }

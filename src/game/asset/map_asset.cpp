@@ -557,6 +557,8 @@ bool MapAsset::load(AssetManager &assetManager, const std::string &path) {
     level.setY(node.getInt("y"));
     level.setWidth(node.getInt("width"));
     level.setHeight(node.getInt("height"));
+    level.setCameraOffsetX(node.getFloat("cameraOffsetX"));
+    level.setCameraOffsetY(node.getFloat("cameraOffsetY"));
 
     level.setCols(level.getWidth() / 8);
     level.setRows(level.getHeight() / 8);

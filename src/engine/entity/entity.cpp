@@ -21,7 +21,6 @@ const Transform2D &Entity2D::getTransform() const { return this->transform; }
 
 PhysicsEntity2D::PhysicsEntity2D() {
   this->body = std::make_unique<Body2D>();
-  this->body->attachTransform(&this->transform);
 
   this->attribute = std::make_unique<SimpleAttribute>();
 }

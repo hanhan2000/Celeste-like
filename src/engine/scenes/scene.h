@@ -2,6 +2,7 @@
 
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
+#include "engine/render/render_frame.h"
 
 class Scene {
 public:
@@ -9,7 +10,9 @@ public:
 
   virtual void update(double dt) = 0;
 
-  virtual void render(Paint &paint, float frameDelta) = 0;
+  virtual void present(const RenderFrame &frame) = 0;
+
+  virtual void render(Paint &paint) = 0;
 };
 
 class TitleScene : public Scene {

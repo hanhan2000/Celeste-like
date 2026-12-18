@@ -25,34 +25,36 @@ void GameScene::open() {
                                     this->textureAtlas, this->particles,
                                     this->particleTypes);
 
-  const LevelAsset &level = this->map->getCurrentLevel().getAsset();
+  const Level &level = this->map->getCurrentLevel();
+  const LevelAsset &asset = level.getAsset();
 
   this->camera.setViewSize(320.0f, 180.0f);
-  this->camera.setBounds(static_cast<float>(level.getX()),
-                         static_cast<float>(level.getY()),
-                         static_cast<float>(level.getWidth()),
-                         static_cast<float>(level.getHeight()));
+  this->camera.setBounds(static_cast<float>(asset.getX()),
+                         static_cast<float>(asset.getY()),
+                         static_cast<float>(asset.getWidth()),
+                         level.getCameraBoundsHeight());
+  this->camera.snapTo(this->map->getPlayer().getFoot(),
+                      level.getCameraOffset());
+
+  this->levelTransition =
+      std::make_unique<LevelTransition>(*this->map, this->camera);
 }
 
 void GameScene::update(double dt) {
-  if (this->map->isTransitioning() && !this->camera.isTransitioning())
-    this->map->finishTransition();
-
-  Level *previous = &this->map->getCurrentLevel();
-
   this->map->update(dt);
-
-  Level *current = &this->map->getCurrentLevel();
-
-  if (current != previous)
-    this->beginCameraTransition();
 
   this->particles.update(dt);
 }
 
-void GameScene::render(Paint &paint, float frameDelta) {
-  this->camera.update(frameDelta, this->map->getPlayer().getCenter());
+void GameScene::present(const RenderFrame &frame) {
+  const Level &level = this->map->getCurrentLevel();
 
+  this->levelTransition->update();
+  this->camera.update(frame.frameDelta, this->map->getPlayer().getFoot(),
+                      level.getCameraOffset());
+}
+
+void GameScene::render(Paint &paint) {
   const Vec2 &cam = this->camera.getPosition();
 
   this->backdropPainter.draw(paint, this->camera);
@@ -64,17 +66,6 @@ void GameScene::render(Paint &paint, float frameDelta) {
   this->map->render(paint, cam, this->camera.getViewSize());
 
   paint.pop();
-}
-
-void GameScene::beginCameraTransition() {
-  const LevelAsset &level = this->map->getCurrentLevel().getAsset();
-
-  this->camera.setBounds(static_cast<float>(level.getX()),
-                         static_cast<float>(level.getY()),
-                         static_cast<float>(level.getWidth()),
-                         static_cast<float>(level.getHeight()));
-  this->camera.transition(this->map->getPlayer().getCenter(),
-                          GameScene::CAMERA_TRANSITION_DURATION);
 }
 
 Map &GameScene::getMap() { return *this->map; }

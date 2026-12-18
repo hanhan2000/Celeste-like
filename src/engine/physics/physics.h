@@ -42,8 +42,6 @@ public:
   void setTerrian(const Terrian2D *terrian);
 
   const std::vector<Contact2D> &getContacts() const;
-
-  void present(float alpha);
 };
 
 class Physics3D : public Physics {

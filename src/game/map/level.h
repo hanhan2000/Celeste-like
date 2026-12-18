@@ -21,13 +21,6 @@ class Level : public Terrian2D {
 private:
   const LevelAsset &asset;
 
-  AssetManager &assetManager;
-
-  TextureAtlas &textureAtlas;
-
-  ParticleManager &particles;
-  const ParticleTypes &particleTypes;
-
   LevelPainter levelPainter;
 
   std::vector<const LevelAsset *> terrainNeighbors;
@@ -36,11 +29,6 @@ private:
   std::vector<std::unique_ptr<Decorator>> decorators;
 
   bool active = false;
-
-  void createObstacles();
-  void createDecorators();
-
-  bool isWorldCellSolid(int worldCol, int worldRow) const;
 
 public:
   Level(const LevelAsset &asset, AssetManager &assetManager,
@@ -56,6 +44,10 @@ public:
   void render(Paint &paint);
 
   const LevelAsset &getAsset() const;
+
+  Vec2 getCameraOffset() const;
+
+  float getCameraBoundsHeight() const;
 
   bool isSolid(int col, int row) const;
 

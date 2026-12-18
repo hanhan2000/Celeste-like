@@ -25,6 +25,8 @@ add_executable(Celeste-like
   src/engine/core/viewport.h
   src/engine/core/camera.cpp
   src/engine/core/camera.h
+  src/engine/core/camera_transition.cpp
+  src/engine/core/camera_transition.h
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
@@ -32,6 +34,7 @@ add_executable(Celeste-like
   src/engine/render/renderer.h
   src/engine/render/paint.cpp
   src/engine/render/paint.h
+  src/engine/render/render_frame.h
   src/engine/render/render_target.cpp
   src/engine/render/render_target.h
 
@@ -62,6 +65,9 @@ add_executable(Celeste-like
   src/engine/animation/animation_player.cpp
   src/engine/animation/animation_player.h
   src/engine/animation/animation_state.h
+  src/engine/animation/easing.cpp
+  src/engine/animation/easing.h
+  src/engine/animation/tween.h
 
   src/engine/component/component.cpp
   src/engine/component/component.h
@@ -107,6 +113,8 @@ add_executable(Celeste-like
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h
+  src/game/asset/level_asset.cpp
+  src/game/asset/level_asset.h
   src/game/asset/map_asset.cpp
   src/game/asset/map_asset.h
   src/game/asset/player_animation.cpp
@@ -114,10 +122,17 @@ add_executable(Celeste-like
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
 
+  src/game/map/level.cpp
+  src/game/map/level.h
+  src/game/map/map.cpp
+  src/game/map/map.h
+
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
   src/game/scene/level_painter.cpp
   src/game/scene/level_painter.h
+  src/game/scene/level_transition.cpp
+  src/game/scene/level_transition.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
 )

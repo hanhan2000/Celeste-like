@@ -54,6 +54,9 @@ private:
   int width = 0;
   int height = 0;
 
+  float cameraOffsetX = 0.0f;
+  float cameraOffsetY = 0.0f;
+
   int cols = 0;
   int rows = 0;
 
@@ -83,6 +86,12 @@ public:
 
   int getHeight() const;
   void setHeight(int height);
+
+  float getCameraOffsetX() const;
+  void setCameraOffsetX(float cameraOffsetX);
+
+  float getCameraOffsetY() const;
+  void setCameraOffsetY(float cameraOffsetY);
 
   int getCols() const;
   void setCols(int cols);

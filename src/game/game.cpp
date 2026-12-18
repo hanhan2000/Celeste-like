@@ -3,6 +3,7 @@
 #include "engine/core/viewport.h"
 #include "engine/input/mapping.h"
 #include "engine/render/paint.h"
+#include "engine/render/render_frame.h"
 #include "engine/render/renderer.h"
 #include "game/asset/map_asset.h"
 #include "game/map/map.h"
@@ -35,7 +36,6 @@ void Game::run() {
 
   scene.open();
   scene.getMap().getPlayer().bind(*this->inputController);
-  scene.getMap().getPlayer().setY(100);
 
   this->time.tick(glfwGetTime());
 
@@ -72,7 +72,10 @@ void Game::run() {
 
     Paint paint(renderer, *this->gameViewport);
 
-    scene.render(paint, this->time.getDelta());
+    RenderFrame frame{this->time.getDelta(), this->time.getAlpha()};
+
+    scene.present(frame);
+    scene.render(paint);
     paint.pop();
 
     renderer.flush();

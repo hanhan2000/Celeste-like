@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/core/transform.h"
 #include "engine/physics/collider.h"
 #include "engine/physics/vec.h"
 
@@ -25,8 +24,6 @@ private:
   bool collidesTerrian = true;
 
   bool solid = false;
-
-  Transform2D *transform = nullptr;
 
 public:
   Vec2 &getPosition() { return this->position; }
@@ -58,10 +55,6 @@ public:
 
   BodyMode getMode() { return this->mode; }
   void setMode(BodyMode mode) { this->mode = mode; }
-
-  void attachTransform(Transform2D *transform) { this->transform = transform; }
-  Transform2D *getTransform() { return this->transform; }
-  const Transform2D *getTransform() const { return this->transform; }
 
   const Vec2 &getPreviousPosition() const { return this->previousPosition; }
   void beginStep() { this->previousPosition = this->position; }

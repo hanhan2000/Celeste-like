@@ -11,13 +11,12 @@
 #include "game/map/map.h"
 #include "game/particle/particle_types.h"
 #include "game/scene/backdrop_painter.h"
+#include "game/scene/level_transition.h"
 
 #include <memory>
 
 class GameScene : public Scene {
 private:
-  static constexpr float CAMERA_TRANSITION_DURATION = 0.65f;
-
   AssetManager &assetMananger;
 
   TextureAtlas textureAtlas;
@@ -32,7 +31,7 @@ private:
   MapAsset *mapAsset;
   std::unique_ptr<Map> map;
 
-  void beginCameraTransition();
+  std::unique_ptr<LevelTransition> levelTransition;
 
 public:
   GameScene(AssetManager &assetMananger, MapAsset *map)
@@ -42,7 +41,9 @@ public:
 
   void update(double dt) override;
 
-  void render(Paint &paint, float frameDelta) override;
+  void present(const RenderFrame &frame) override;
+
+  void render(Paint &paint) override;
 
   Map &getMap();
 };
