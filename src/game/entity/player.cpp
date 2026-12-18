@@ -1,28 +1,17 @@
 #include "game/entity/player.h"
 
 #include "engine/asset/asset.h"
+#include "engine/event/entity_land.h"
+#include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
-#include "engine/particle/particle_manager.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_state.h"
-#include "game/particle/particle_presets.h"
-#include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
-#include <random>
-
-namespace {
-
-constexpr float LAND_DUST_MIN_SPEED = 80.0f;
-constexpr int LAND_DUST_COUNT = 8;
-constexpr float LAND_DUST_SPREAD = 4.0f;
-
-} // namespace
 
 PlayerHair::PlayerHair(AssetManager &assetManager) {
   this->hairTexture = assetManager.get<Texture>("entity/player/hair/hair0.png");
@@ -150,8 +139,7 @@ void Player::onAttach() {
   if (assets == nullptr)
     return;
 
-  this->particles = scene->getService<ParticleManager>();
-  this->presets = scene->getService<ParticlePresets>();
+  this->events = scene->getService<EventManager>();
 
   this->hair = std::make_unique<PlayerHair>(*assets);
 
@@ -309,25 +297,11 @@ void Player::lastUpdate(float dt) {
     this->hair->update(dt, head, facing > 0.0f);
   }
 
-  if (this->body->getLandingSpeed() < LAND_DUST_MIN_SPEED)
+  const float landingSpeed = this->body->getLandingSpeed();
+  if (landingSpeed <= 0.0f || this->events == nullptr)
     return;
 
-  if (this->particles == nullptr || this->presets == nullptr)
-    return;
-
-  const Vec2 foot = this->getFoot();
-  const float direction = -std::numbers::pi_v<float> * 0.5f;
-  std::uniform_real_distribution<float> spread(-LAND_DUST_SPREAD,
-                                               LAND_DUST_SPREAD);
-
-  for (int i = 0; i < LAND_DUST_COUNT; i++) {
-    const Vec2 position{foot.getX() + spread(this->random), foot.getY()};
-
-    this->particles->add(static_cast<int>(GameDepth::FrontParticles),
-                         SpriteParticle::create(this->presets->getDust(),
-                                                position, direction,
-                                                this->random));
-  }
+  this->events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
 }
 
 void Player::present(float alpha) {

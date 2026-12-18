@@ -8,13 +8,11 @@
 #include "engine/render/paint.h"
 
 #include <memory>
-#include <random>
 #include <string>
 
 class AssetManager;
+class EventManager;
 class InputController;
-class ParticleManager;
-class ParticlePresets;
 
 class PlayerHair {
 private:
@@ -87,8 +85,7 @@ public:
 
 class Player : public PhysicsEntity2D {
 private:
-  ParticleManager *particles = nullptr;
-  ParticlePresets *presets = nullptr;
+  EventManager *events = nullptr;
 
   Direction direction = Direction::NONE;
 
@@ -101,8 +98,6 @@ private:
   std::unique_ptr<PlayerHair> hair;
 
   Vec2 renderPosition;
-
-  std::mt19937 random{0};
 
 public:
   ~Player() override {}

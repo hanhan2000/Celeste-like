@@ -8,7 +8,9 @@
 #include "game/scene/level_transition.h"
 
 #include <memory>
+#include <random>
 
+class EntityLandEvent;
 class Map;
 
 class GameScene : public Scene {
@@ -18,6 +20,10 @@ private:
 
   std::unique_ptr<Map> map;
   std::unique_ptr<LevelTransition> levelTransition;
+
+  std::mt19937 random{0};
+
+  void onEntityLand(const EntityLandEvent &event);
 
 public:
   GameScene();

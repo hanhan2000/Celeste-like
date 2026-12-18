@@ -30,6 +30,7 @@ add_library(engine STATIC
   src/engine/core/camera_transition.h
 
   src/engine/event/event.h
+  src/engine/event/entity_land.h
   src/engine/event/event_manager.h
 
   src/engine/service/service.h
