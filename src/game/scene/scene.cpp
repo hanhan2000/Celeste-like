@@ -6,6 +6,12 @@
 #include <cstdio>
 #include <memory>
 
+GameScene::~GameScene() {
+  this->levelTransition.reset();
+  this->map.reset();
+  this->clearEntities();
+}
+
 void GameScene::open() {
   this->particles.clear();
 
@@ -21,9 +27,9 @@ void GameScene::open() {
                                   this->textureAtlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
-  this->map = std::make_unique<Map>(*this->mapAsset, this->assetMananger,
-                                    this->textureAtlas, this->particles,
-                                    this->particleTypes);
+  this->map = std::make_unique<Map>(*this->mapAsset, *this,
+                                    this->assetMananger, this->textureAtlas,
+                                    this->particles, this->particleTypes);
 
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
@@ -38,6 +44,8 @@ void GameScene::open() {
 
   this->levelTransition =
       std::make_unique<LevelTransition>(*this->map, this->camera);
+
+  this->map->getPlayer().bind(this->inputController);
 }
 
 void GameScene::update(double dt) {
@@ -47,10 +55,15 @@ void GameScene::update(double dt) {
 }
 
 void GameScene::present(const RenderFrame &frame) {
-  const Level &level = this->map->getCurrentLevel();
+  this->map->present(frame.alpha);
+  this->particles.present(frame.alpha);
 
   this->levelTransition->update();
-  this->camera.update(frame.frameDelta, this->map->getPlayer().getFoot(),
+
+  const Level &level = this->map->getCurrentLevel();
+
+  this->camera.update(frame.frameDelta,
+                      this->map->getPlayer().getRenderFoot(),
                       level.getCameraOffset());
 }
 

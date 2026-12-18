@@ -1,24 +1,23 @@
+#pragma once
+
 #include "engine/input/mapping.h"
 
-#include <GLFW/glfw3.h>
+class Window;
 
 class InputController {
 private:
-  GLFWwindow *device;
+  Window *window = nullptr;
 
-  InputMapping *mapping;
+  InputMapping mapping;
 
 public:
-  InputController() = default;
-  ~InputController() { delete this->mapping; }
-
-  InputController(GLFWwindow *device, InputMapping *mapping)
-      : device(device), mapping(mapping) {}
+  explicit InputController(Window &window);
+  ~InputController() = default;
 
   InputController(const InputController &) = delete;
   InputController &operator=(const InputController &) = delete;
 
-  InputMapping *getMapping() { return this->mapping; }
+  InputMapping &getMapping() { return this->mapping; }
 
   void update();
 };

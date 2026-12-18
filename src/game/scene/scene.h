@@ -15,9 +15,13 @@
 
 #include <memory>
 
+class InputController;
+
 class GameScene : public Scene {
 private:
   AssetManager &assetMananger;
+
+  InputController &inputController;
 
   TextureAtlas textureAtlas;
 
@@ -34,8 +38,12 @@ private:
   std::unique_ptr<LevelTransition> levelTransition;
 
 public:
-  GameScene(AssetManager &assetMananger, MapAsset *map)
-      : assetMananger(assetMananger), mapAsset(map) {}
+  GameScene(AssetManager &assetMananger, InputController &inputController,
+            MapAsset *map)
+      : assetMananger(assetMananger), inputController(inputController),
+        mapAsset(map) {}
+
+  ~GameScene() override;
 
   void open() override;
 

@@ -12,8 +12,9 @@ find_package(glad REQUIRED)
 find_package(stb REQUIRED)
 find_package(nlohmann_json REQUIRED)
 
-add_executable(Celeste-like
-  src/main.cpp
+add_library(engine STATIC
+  src/engine/engine.cpp
+  src/engine/engine.h
 
   src/engine/window/window.cpp
   src/engine/window/window.h
@@ -27,6 +28,13 @@ add_executable(Celeste-like
   src/engine/core/camera.h
   src/engine/core/camera_transition.cpp
   src/engine/core/camera_transition.h
+
+  src/engine/event/event.h
+  src/engine/event/event_manager.h
+
+  src/engine/service/service.h
+  src/engine/service/service_host.cpp
+  src/engine/service/service_host.h
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
@@ -80,12 +88,33 @@ add_executable(Celeste-like
   src/engine/entity/state.h
 
   src/engine/input/action.h
+  src/engine/input/key_code.h
   src/engine/input/controller.cpp
   src/engine/input/controller.h
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
   src/engine/scenes/scene.h
+)
+
+target_include_directories(engine PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_definitions(engine PRIVATE
+  GLFW_INCLUDE_NONE
+)
+
+target_link_libraries(engine PRIVATE
+  OpenGL::OpenGL
+  glfw
+  glad::glad
+  stb::stb
+  nlohmann_json::nlohmann_json
+)
+
+add_executable(Celeste-like
+  src/main.cpp
 
   src/game/game.cpp
   src/game/game.h
@@ -137,21 +166,11 @@ add_executable(Celeste-like
   src/game/scene/scene.h
 )
 
-target_include_directories(Celeste-like PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-
-# target_compile_options(Celeste-like PRIVATE -Wall -Wextra)
-
 target_compile_definitions(Celeste-like PRIVATE
   CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
-  GLFW_INCLUDE_NONE
 )
 
 target_link_libraries(Celeste-like PRIVATE
-  OpenGL::OpenGL
-  glfw
-  glad::glad
-  stb::stb
+  engine
   nlohmann_json::nlohmann_json
 )
