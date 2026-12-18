@@ -1,21 +1,24 @@
 #pragma once
 
 #include "engine/input/mapping.h"
+#include "engine/service/service.h"
 
 class Window;
 
-class InputController {
+class InputController : public Service {
 private:
   Window *window = nullptr;
 
   InputMapping mapping;
 
 public:
-  explicit InputController(Window &window);
-  ~InputController() = default;
+  InputController() = default;
+  ~InputController() override = default;
 
   InputController(const InputController &) = delete;
   InputController &operator=(const InputController &) = delete;
+
+  bool initialize(ServiceHost &host) override;
 
   InputMapping &getMapping() { return this->mapping; }
 

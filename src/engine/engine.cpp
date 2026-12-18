@@ -1,7 +1,12 @@
 #include "engine/engine.h"
 
+#include "engine/asset/asset.h"
+#include "engine/core/time.h"
+#include "engine/input/controller.h"
 #include "engine/render/paint.h"
 #include "engine/render/render_frame.h"
+#include "engine/render/render_service.h"
+#include "engine/window/window.h"
 
 #include <chrono>
 #include <cstdio>
@@ -16,34 +21,32 @@ double nowSeconds() {
 
 } // namespace
 
-Engine::Engine(EngineConfig config)
-    : config(std::move(config)), assetManager(this->config.assetRoot),
-      inputController(this->window),
-      gameViewport(std::make_unique<SimpleTargetViewport>()) {}
-
-Engine::~Engine() {
-  this->scene.reset();
-  this->renderer.destroy();
+Engine::Engine(EngineConfig config) : config(std::move(config)) {
+  this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
+                           this->config.title);
+  this->addService<RenderService>(this->config.assetRoot,
+                                  this->config.viewport);
+  this->addService<AssetManager>(this->config.assetRoot);
+  this->addService<InputController>();
+  this->addService<Time>();
 }
 
+Engine::~Engine() { this->scene.reset(); }
+
 int Engine::run() {
-  if (!this->window.createWindow(this->config.windowWidth,
-                                 this->config.windowHeight, this->config.title))
-    return 1;
-
-  if (!this->renderer.create(this->config.assetRoot + "/shaders/component.vert",
-                             this->config.assetRoot +
-                                 "/shaders/component.frag")) {
-    std::fprintf(stderr, "渲染器初始化失败\n");
-    return 1;
-  }
-
-  if (!this->gameViewport->init(this->config.viewport, this->window,
-                                this->renderer))
-    return 1;
-
   if (!this->services.initialize())
     return 1;
+
+  Window *window = this->getService<Window>();
+  RenderService *render = this->getService<RenderService>();
+  InputController *input = this->getService<InputController>();
+  Time *time = this->getService<Time>();
+
+  if (window == nullptr || render == nullptr || input == nullptr ||
+      time == nullptr) {
+    this->services.shutdown();
+    return 1;
+  }
 
   this->onStartup();
 
@@ -61,35 +64,34 @@ int Engine::run() {
 
   this->scene->open();
 
-  this->time.tick(nowSeconds());
+  time->tick(nowSeconds());
 
-  while (!this->window.shouldClose()) {
-    this->window.pollEvents();
-    this->inputController.update();
+  while (!window->shouldClose()) {
+    window->pollEvents();
+    input->update();
 
-    this->time.tick(nowSeconds());
-    while (this->time.consumeFixedStep())
-      this->scene->update(this->time.getFixedDelta());
+    time->tick(nowSeconds());
 
-    this->gameViewport->bind();
+    while (time->consumeFixedStep())
+      this->scene->update(time->getFixedDelta());
 
-    Paint paint(this->renderer, *this->gameViewport);
-    RenderFrame frame{this->time.getDelta(), this->time.getAlpha()};
+    render->beginFrame();
+
+    Paint paint(render->getRenderer(), render->getViewport());
+    RenderFrame frame{time->getDelta(), time->getAlpha()};
 
     this->scene->present(frame);
     this->scene->render(paint);
     paint.pop();
 
-    this->renderer.flush();
-    this->gameViewport->unbind();
+    render->endFrame();
 
-    this->window.swapBuffers();
+    window->swapBuffers();
   }
 
   this->scene.reset();
   this->onShutdown();
   this->services.shutdown();
-  this->renderer.destroy();
 
   return 0;
 }
@@ -102,7 +104,3 @@ void Engine::setScene(std::unique_ptr<Scene> scene) {
   if (this->scene != nullptr)
     this->scene->engine = this;
 }
-
-AssetManager &Engine::getAssetManager() { return this->assetManager; }
-
-InputController &Engine::getInputController() { return this->inputController; }

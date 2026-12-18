@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/event/event.h"
+#include "engine/service/service.h"
 
 #include <functional>
 #include <type_traits>
@@ -9,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-class EventManager {
+class EventManager : public Service {
 private:
   using Handler = std::function<void(const Event &)>;
 

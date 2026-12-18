@@ -40,6 +40,8 @@ add_library(engine STATIC
   src/engine/render/shader.h
   src/engine/render/renderer.cpp
   src/engine/render/renderer.h
+  src/engine/render/render_service.cpp
+  src/engine/render/render_service.h
   src/engine/render/paint.cpp
   src/engine/render/paint.h
   src/engine/render/render_frame.h

@@ -1,30 +1,37 @@
 #pragma once
 
 #include "engine/input/key_code.h"
+#include "engine/service/service.h"
 
 #include <memory>
 #include <string>
 
-class Window {
+class Window : public Service {
 private:
   struct Impl;
 
   std::unique_ptr<Impl> impl;
 
+  int width = 0;
+  int height = 0;
+  std::string title;
+
+  bool createWindow(int width, int height, const std::string &title);
+  void destroy();
+
 public:
-  Window();
-  ~Window();
+  Window(int width, int height, std::string title);
+  ~Window() override;
 
   Window(const Window &) = delete;
   Window &operator=(const Window &) = delete;
 
-  bool createWindow(int width, int height, const std::string &title);
+  bool initialize(ServiceHost &host) override;
+  void shutdown() override;
 
   bool shouldClose() const;
 
   void pollEvents();
-
-  void destroy();
 
   void swapBuffers();
 

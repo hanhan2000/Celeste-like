@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/particle/particle.h"
+#include "engine/service/service.h"
 
 #include <map>
 #include <memory>
@@ -8,7 +9,7 @@
 
 class Paint;
 
-class ParticleManager {
+class ParticleManager : public Service {
 private:
   std::map<int, std::vector<std::unique_ptr<Particle>>> groups;
 

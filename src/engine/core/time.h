@@ -1,6 +1,8 @@
 #pragma once
 
-class Time {
+#include "engine/service/service.h"
+
+class Time : public Service {
 private:
   bool started = false;
 

@@ -21,6 +21,7 @@ private:
   std::vector<std::unique_ptr<Entity2D>> entities;
 
 public:
+  Scene() = default;
   virtual ~Scene() = default;
 
   Scene(const Scene &) = delete;

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <glad/gl.h>
 #include <iterator>
+#include <utility>
 
 namespace {
 
@@ -146,9 +147,17 @@ struct Window::Impl {
   bool glfwInitialized = false;
 };
 
-Window::Window() : impl(std::make_unique<Impl>()) {}
+Window::Window(int width, int height, std::string title)
+    : impl(std::make_unique<Impl>()), width(width), height(height),
+      title(std::move(title)) {}
 
 Window::~Window() { this->destroy(); }
+
+bool Window::initialize(ServiceHost &) {
+  return this->createWindow(this->width, this->height, this->title);
+}
+
+void Window::shutdown() { this->destroy(); }
 
 bool Window::createWindow(int width, int height, const std::string &title) {
   if (!glfwInit()) {

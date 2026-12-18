@@ -1,6 +1,5 @@
 #include "game.h"
 
-#include "game/asset/map_asset.h"
 #include "game/scene/scene.h"
 
 #include <memory>
@@ -24,9 +23,4 @@ EngineConfig makeConfig() {
 
 Game::Game() : Engine(makeConfig()) {}
 
-void Game::onStartup() {
-  MapAsset *map = this->getAssetManager().get<MapAsset>("map/0-Intro.bin");
-
-  this->setScene(std::make_unique<GameScene>(this->getAssetManager(),
-                                             this->getInputController(), map));
-}
+void Game::onStartup() { this->setScene(std::make_unique<GameScene>()); }

@@ -1,10 +1,22 @@
 #include "game/scene/scene.h"
 
+#include "engine/asset/asset.h"
+#include "engine/engine.h"
+#include "engine/event/event_manager.h"
+#include "engine/input/controller.h"
+#include "engine/particle/particle_manager.h"
+#include "game/asset/map_asset.h"
 #include "game/map/level.h"
+#include "game/map/map.h"
 
 #include <cmath>
 #include <cstdio>
 #include <memory>
+
+GameScene::GameScene() {
+  this->addService<EventManager>();
+  this->addService<ParticleManager>();
+}
 
 GameScene::~GameScene() {
   this->levelTransition.reset();
@@ -13,49 +25,59 @@ GameScene::~GameScene() {
 }
 
 void GameScene::open() {
-  this->particles.clear();
+  AssetManager *assets = this->getEngine().getService<AssetManager>();
+  InputController *input = this->getEngine().getService<InputController>();
+  ParticleManager *particles = this->getService<ParticleManager>();
 
-  if (!this->textureAtlas.load(this->assetMananger,
-                               "atlases/Gameplay0/index.json"))
+  if (assets == nullptr || input == nullptr || particles == nullptr)
+    return;
+
+  particles->clear();
+
+  MapAsset *mapAsset = assets->get<MapAsset>("map/0-Intro.bin");
+  if (mapAsset == nullptr)
+    return;
+
+  if (!this->textureAtlas.load(*assets, "atlases/Gameplay0/index.json"))
     std::fprintf(stderr, "TextureAtlas 加载失败\n");
 
   if (!this->particleTypes.load(this->textureAtlas))
     std::fprintf(stderr, "ParticleTypes 加载失败\n");
 
-  if (!this->backdropPainter.load(this->mapAsset->getStyleBackgrounds(),
-                                  this->mapAsset->getStyleForegrounds(),
+  if (!this->backdropPainter.load(mapAsset->getStyleBackgrounds(),
+                                  mapAsset->getStyleForegrounds(),
                                   this->textureAtlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
-  this->map = std::make_unique<Map>(*this->mapAsset, *this, this->assetMananger,
-                                    this->textureAtlas, this->particles,
+  this->map = std::make_unique<Map>(*mapAsset, *this, *assets,
+                                    this->textureAtlas, *particles,
                                     this->particleTypes);
 
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
 
   this->camera.setViewSize(320.0f, 180.0f);
-  this->camera.setBounds(
-      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
-      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
+  this->camera.setBounds(static_cast<float>(asset.getX()),
+                         static_cast<float>(asset.getY()),
+                         static_cast<float>(asset.getWidth()),
+                         level.getCameraBoundsHeight());
   this->camera.snapTo(this->map->getPlayer().getFoot(),
                       level.getCameraOffset());
 
   this->levelTransition =
       std::make_unique<LevelTransition>(*this->map, this->camera);
 
-  this->map->getPlayer().bind(this->inputController);
+  this->map->getPlayer().bind(*input);
 }
 
 void GameScene::update(double dt) {
   this->map->update(dt);
-
-  this->particles.update(dt);
+  this->getService<ParticleManager>()->update(dt);
 }
 
 void GameScene::present(const RenderFrame &frame) {
   this->map->present(frame.alpha);
-  this->particles.present(frame.alpha);
+  this->getService<ParticleManager>()->present(frame.alpha);
 
   this->levelTransition->update();
 
@@ -72,7 +94,7 @@ void GameScene::render(Paint &paint) {
 
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
 
-  this->particles.draw(paint);
+  this->getService<ParticleManager>()->draw(paint);
 
   this->map->render(paint, cam, this->camera.getViewSize());
 
