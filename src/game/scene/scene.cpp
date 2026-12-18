@@ -27,18 +27,17 @@ void GameScene::open() {
                                   this->textureAtlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
-  this->map = std::make_unique<Map>(*this->mapAsset, *this,
-                                    this->assetMananger, this->textureAtlas,
-                                    this->particles, this->particleTypes);
+  this->map = std::make_unique<Map>(*this->mapAsset, *this, this->assetMananger,
+                                    this->textureAtlas, this->particles,
+                                    this->particleTypes);
 
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
 
   this->camera.setViewSize(320.0f, 180.0f);
-  this->camera.setBounds(static_cast<float>(asset.getX()),
-                         static_cast<float>(asset.getY()),
-                         static_cast<float>(asset.getWidth()),
-                         level.getCameraBoundsHeight());
+  this->camera.setBounds(
+      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
+      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
   this->camera.snapTo(this->map->getPlayer().getFoot(),
                       level.getCameraOffset());
 
@@ -62,8 +61,7 @@ void GameScene::present(const RenderFrame &frame) {
 
   const Level &level = this->map->getCurrentLevel();
 
-  this->camera.update(frame.frameDelta,
-                      this->map->getPlayer().getRenderFoot(),
+  this->camera.update(frame.frameDelta, this->map->getPlayer().getRenderFoot(),
                       level.getCameraOffset());
 }
 

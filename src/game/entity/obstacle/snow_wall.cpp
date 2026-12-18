@@ -21,6 +21,7 @@ SnowWall::SnowWall(AssetManager &assetManager, ParticleManager &particles,
   this->body->setCollidesTerrian(false);
   this->body->setSolid(true);
   this->body->setPosition(this->start);
+  this->renderPosition = this->start;
 
   // 触发区域：雪墙横向占位，纵向从墙底到落点底部的地面
   this->triggerLeft = this->start.getX();
@@ -198,7 +199,7 @@ void SnowWall::update(float dt) {
 }
 
 void SnowWall::draw(Paint &paint) {
-  const Vec2 &position = this->body->getPosition();
+  const Vec2 &position = this->renderPosition;
   const int depth = static_cast<int>(GameDepth::SnowWall);
 
   for (int row = 0; row < this->tiles.rows; row++) {
@@ -216,4 +217,11 @@ void SnowWall::draw(Paint &paint) {
                  1.0f, 1.0f, 1.0f, 1.0f, depth);
     }
   }
+}
+
+void SnowWall::present(float alpha) {
+  const Vec2 &previous = this->body->getPreviousPosition();
+  const Vec2 &position = this->body->getPosition();
+
+  this->renderPosition = previous + (position - previous) * alpha;
 }

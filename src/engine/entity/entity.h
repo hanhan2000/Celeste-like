@@ -7,9 +7,16 @@
 
 #include <memory>
 
+class Scene;
+
 class Entity2D {
+private:
+  Scene *scene = nullptr;
+
 protected:
   Transform2D transform;
+
+  virtual void onAttach() {}
 
 public:
   virtual ~Entity2D();
@@ -27,6 +34,11 @@ public:
   Transform2D &getTransform();
 
   const Transform2D &getTransform() const;
+
+  Scene *getScene() const { return this->scene; }
+
+private:
+  friend class Scene;
 };
 
 class PhysicsEntity2D : public Entity2D {
@@ -50,4 +62,4 @@ public:
   Body2D *getBody();
 };
 
-class Entiity3D {};
+class Entity3D {};

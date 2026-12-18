@@ -3,6 +3,7 @@
 #include "engine/asset/asset.h"
 #include "engine/particle/particle_manager.h"
 #include "engine/physics/physics.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
@@ -12,7 +13,6 @@
 
 #include <cmath>
 #include <cstdio>
-#include <utility>
 
 namespace {
 
@@ -21,10 +21,10 @@ constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
 
-void createObstacles(const LevelAsset &asset, AssetManager &assetManager,
-                     ParticleManager &particles,
+void createObstacles(const LevelAsset &asset, Scene &scene,
+                     AssetManager &assetManager, ParticleManager &particles,
                      const ParticleTypes &particleTypes,
-                     std::vector<std::unique_ptr<Obstacle>> &obstacles) {
+                     std::vector<Obstacle *> &obstacles) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name != "introCrusher")
       continue;
@@ -40,23 +40,25 @@ void createObstacles(const LevelAsset &asset, AssetManager &assetManager,
     const Vec2 end{static_cast<float>(asset.getX()) + entity.nodes[0].x,
                    static_cast<float>(asset.getY()) + entity.nodes[0].y};
 
-    auto obstacle =
-        std::make_unique<SnowWall>(assetManager, particles, particleTypes,
-                                   start, end, entity.width, entity.height);
+    auto &obstacle =
+        scene.createEntity<SnowWall>(assetManager, particles, particleTypes,
+                                     start, end, entity.width, entity.height);
 
-    obstacles.push_back(std::move(obstacle));
+    obstacles.push_back(&obstacle);
   }
 }
 
-void createDecorators(const LevelAsset &asset, const TextureAtlas &textureAtlas,
-                      std::vector<std::unique_ptr<Decorator>> &decorators) {
+void createDecorators(const LevelAsset &asset, Scene &scene,
+                      const TextureAtlas &textureAtlas,
+                      std::vector<Decorator *> &decorators) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name == "lamp") {
       const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
                           static_cast<float>(asset.getY()) + entity.y};
 
-      decorators.push_back(std::make_unique<Lamp>(
-          position, entity.getBool("broken"), textureAtlas));
+      auto &lamp = scene.createEntity<Lamp>(position, entity.getBool("broken"),
+                                            textureAtlas);
+      decorators.push_back(&lamp);
       continue;
     }
 
@@ -71,8 +73,8 @@ void createDecorators(const LevelAsset &asset, const TextureAtlas &textureAtlas,
     const Vec2 to{static_cast<float>(asset.getX()) + entity.nodes[0].x,
                   static_cast<float>(asset.getY()) + entity.nodes[0].y};
 
-    decorators.push_back(
-        std::make_unique<Wire>(from, to, entity.getBool("above")));
+    auto &wire = scene.createEntity<Wire>(from, to, entity.getBool("above"));
+    decorators.push_back(&wire);
   }
 }
 
@@ -111,13 +113,13 @@ bool isWorldCellSolid(const LevelAsset &asset,
 
 } // namespace
 
-Level::Level(const LevelAsset &asset, AssetManager &assetManager,
+Level::Level(const LevelAsset &asset, Scene &scene, AssetManager &assetManager,
              TextureAtlas &textureAtlas, ParticleManager &particles,
              const ParticleTypes &particleTypes)
     : asset(asset) {
-  createObstacles(this->asset, assetManager, particles, particleTypes,
+  createObstacles(this->asset, scene, assetManager, particles, particleTypes,
                   this->obstacles);
-  createDecorators(this->asset, textureAtlas, this->decorators);
+  createDecorators(this->asset, scene, textureAtlas, this->decorators);
 
   if (!this->levelPainter.load(assetManager, this->asset, textureAtlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
@@ -204,6 +206,14 @@ void Level::render(Paint &paint) {
 
   for (auto &obstacle : this->obstacles)
     obstacle->draw(paint);
+}
+
+void Level::present(float alpha) {
+  for (auto &obstacle : this->obstacles)
+    obstacle->present(alpha);
+
+  for (auto &decorator : this->decorators)
+    decorator->present(alpha);
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

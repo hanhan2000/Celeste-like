@@ -9,9 +9,12 @@
 #include "engine/render/paint.h"
 
 #include <memory>
+#include <random>
 #include <string>
 
 class InputController;
+class ParticleManager;
+class ParticleTypes;
 
 class PlayerHair {
 private:
@@ -22,6 +25,7 @@ private:
 
   Vec2 nodes[NODE_COUNT];
   Vec2 previousNode[NODE_COUNT];
+  Vec2 displayNodes[NODE_COUNT];
 
   bool facingRight = false;
   bool initialized = false;
@@ -31,8 +35,9 @@ public:
 
   void update(float dt, const Vec2 &head, bool facingRight);
 
-  void draw(Paint &paint, float alpha, const Vec2 &head, bool facingRight,
-            int depth) const;
+  void present(float alpha, const Vec2 &head, bool facingRight);
+
+  void draw(Paint &paint, int depth) const;
 };
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
@@ -84,6 +89,9 @@ class Player : public PhysicsEntity2D {
 private:
   AssetManager &assetManager;
 
+  ParticleManager &particles;
+  const ParticleTypes &particleTypes;
+
   Direction direction = Direction::NONE;
 
   PlayerInput input;
@@ -94,15 +102,22 @@ private:
 
   std::unique_ptr<PlayerHair> hair;
 
+  Vec2 renderPosition;
+
+  std::mt19937 random{0};
+
 public:
   ~Player() override {}
 
-  Player(AssetManager &assetManager);
+  Player(AssetManager &assetManager, ParticleManager &particles,
+         const ParticleTypes &particleTypes);
 
   void bind(InputController &inputController);
 
   void update(float dt) override;
   void lastUpdate(float dt);
+
+  void present(float alpha);
 
   void draw(Paint &paint) override;
 
@@ -118,4 +133,6 @@ public:
   Vec2 getCenter() const;
 
   Vec2 getFoot() const;
+
+  Vec2 getRenderFoot() const;
 };

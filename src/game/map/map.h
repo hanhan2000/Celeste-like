@@ -11,13 +11,16 @@ class Level;
 class MapAsset;
 class ParticleManager;
 class ParticleTypes;
+class Scene;
 class TextureAtlas;
 
 class Map {
 private:
   Physics2D physics;
 
-  Player player;
+  Scene &scene;
+
+  Player &player;
 
   std::vector<std::unique_ptr<Level>> levels;
 
@@ -30,13 +33,15 @@ private:
   bool savedPlayerGrounded = false;
 
 public:
-  Map(const MapAsset &mapAsset, AssetManager &assetManager,
+  Map(const MapAsset &mapAsset, Scene &scene, AssetManager &assetManager,
       TextureAtlas &textureAtlas, ParticleManager &particles,
       const ParticleTypes &particleTypes);
 
   ~Map();
 
   void update(float dt);
+
+  void present(float alpha);
 
   void render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize);
 

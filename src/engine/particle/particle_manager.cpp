@@ -31,6 +31,12 @@ void ParticleManager::update(float dt) {
   }
 }
 
+void ParticleManager::present(float alpha) {
+  for (auto &group : this->groups)
+    for (auto &particle : group.second)
+      particle->present(alpha);
+}
+
 void ParticleManager::draw(Paint &paint) {
   for (auto it = this->groups.rbegin(); it != this->groups.rend(); ++it) {
     const int depth = it->first;

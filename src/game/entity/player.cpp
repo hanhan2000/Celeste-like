@@ -2,12 +2,25 @@
 
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
+#include "engine/particle/particle_manager.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_state.h"
+#include "game/particle/particle_types.h"
+#include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <random>
+
+namespace {
+
+constexpr float LAND_DUST_MIN_SPEED = 80.0f;
+constexpr int LAND_DUST_COUNT = 8;
+constexpr float LAND_DUST_SPREAD = 4.0f;
+
+} // namespace
 
 PlayerHair::PlayerHair(AssetManager &assetManager) {
   this->hairTexture = assetManager.get<Texture>("entity/player/hair/hair0.png");
@@ -56,28 +69,33 @@ void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
   }
 }
 
-void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
-                      bool facingRight, int depth) const {
+void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   if (!this->initialized)
     return;
 
-  Vec2 displayNodes[this->NODE_COUNT];
-  displayNodes[0] = head;
+  this->facingRight = facingRight;
+  this->displayNodes[0] = head;
 
   for (int i = 1; i < this->NODE_COUNT; i++) {
     const Vec2 &from = this->previousNode[i];
     const Vec2 &to = this->nodes[i];
 
-    displayNodes[i] = from + (to - from) * alpha;
+    this->displayNodes[i] = from + (to - from) * alpha;
 
-    const Vec2 delta = displayNodes[i] - displayNodes[i - 1];
+    const Vec2 delta = this->displayNodes[i] - this->displayNodes[i - 1];
     const float distance = delta.length();
 
     if (distance <= 3.0f)
       continue;
 
-    displayNodes[i] = displayNodes[i - 1] + delta * (3.0f / distance);
+    this->displayNodes[i] =
+        this->displayNodes[i - 1] + delta * (3.0f / distance);
   }
+}
+
+void PlayerHair::draw(Paint &paint, int depth) const {
+  if (!this->initialized)
+    return;
 
   for (int i = this->NODE_COUNT - 1; i >= 0; i--) {
     Texture *texture = i == 0 ? this->bangsTexture : this->hairTexture;
@@ -91,7 +109,7 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
 
     const float width = texture->getWidth() * scale;
     const float height = texture->getHeight() * scale;
-    const Vec2 &node = displayNodes[i];
+    const Vec2 &node = this->displayNodes[i];
     const bool flip = i == 0 && !this->facingRight;
 
     if (flip) {
@@ -108,13 +126,17 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
   }
 }
 
-Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
+Player::Player(AssetManager &assetManager, ParticleManager &particles,
+               const ParticleTypes &particleTypes)
+    : assetManager(assetManager), particles(particles),
+      particleTypes(particleTypes) {
   this->hair = std::make_unique<PlayerHair>(assetManager);
 
   this->body->getCollider().setSize({8.0f, 11.0f});
   this->body->setMode(BodyMode::DYNAMIC);
   this->body->setSolid(true);
   this->body->setPosition({this->getX(), this->getY()});
+  this->renderPosition = this->body->getPosition();
 
   this->attribute->setMoveSpeed(90.0f);
   this->attribute->setJumpSpeed(105.0f);
@@ -247,10 +269,10 @@ void Player::bind(InputController &inputController) {
            })
       .set(ActionType::RELEASE, [this]() { this->input.setJump(false); });
 
-  inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
-  inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
-  inputController.getMapping()->bind(KeyCode::KEY_UP, up);
-  inputController.getMapping()->bind(KeyCode::KEY_C, jump);
+  inputController.getMapping().bind(KeyCode::KEY_RIGHT, right);
+  inputController.getMapping().bind(KeyCode::KEY_LEFT, left);
+  inputController.getMapping().bind(KeyCode::KEY_UP, up);
+  inputController.getMapping().bind(KeyCode::KEY_C, jump);
 }
 
 void Player::update(float dt) {
@@ -261,20 +283,59 @@ void Player::update(float dt) {
 void Player::lastUpdate(float dt) {
   const Frame *base = this->animator.getCurrentFrame();
 
+  if (base != nullptr) {
+    const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
+
+    const Vec2 &pos = this->body->getPosition();
+    const Vec2 &size = this->body->getCollider().getSize();
+    const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+
+    const Vec2 head{pos.getX() + size.getX() * .5f +
+                        frame->getHairOffsetX() * facing,
+                    pos.getY() + size.getY() - 9.0f +
+                        frame->getHairOffsetY()};
+
+    this->hair->update(dt, head, facing > 0.0f);
+  }
+
+  if (this->body->getLandingSpeed() < LAND_DUST_MIN_SPEED)
+    return;
+
+  const Vec2 foot = this->getFoot();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spread(-LAND_DUST_SPREAD,
+                                                LAND_DUST_SPREAD);
+
+  for (int i = 0; i < LAND_DUST_COUNT; i++) {
+    const Vec2 position{foot.getX() + spread(this->random), foot.getY()};
+
+    this->particles.add(
+        static_cast<int>(GameDepth::FrontParticles),
+        SpriteParticle::create(this->particleTypes.getDust(), position,
+                               direction, this->random));
+  }
+}
+
+void Player::present(float alpha) {
+  const Vec2 &previous = this->body->getPreviousPosition();
+  const Vec2 &position = this->body->getPosition();
+
+  this->renderPosition = previous + (position - previous) * alpha;
+
+  const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
     return;
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &pos = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
-
-  const Vec2 head{pos.getX() + size.getX() * .5f +
+  const Vec2 head{this->renderPosition.getX() + size.getX() * .5f +
                       frame->getHairOffsetX() * facing,
-                  pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
+                  this->renderPosition.getY() + size.getY() - 9.0f +
+                      frame->getHairOffsetY()};
 
-  this->hair->update(dt, head, facing > 0.0f);
+  this->hair->present(alpha, head, facing > 0.0f);
 }
 
 void Player::draw(Paint &paint) {
@@ -284,17 +345,12 @@ void Player::draw(Paint &paint) {
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &pos = this->getBody()->getPosition();
+  const Vec2 &pos = this->renderPosition;
   const Vec2 &size = this->getBody()->getCollider().getSize();
-  const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
-
-  const Vec2 head = {pos.getX() + size.getX() * .5f +
-                         frame->getHairOffsetX() * facing,
-                     pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
 
   const int depth = static_cast<int>(GameDepth::Player);
 
-  this->hair->draw(paint, 1.0f, head, facing > 0.0f, depth);
+  this->hair->draw(paint, depth);
 
   Subtexture subtexture = frame->getSubtexture();
 
@@ -347,4 +403,11 @@ Vec2 Player::getFoot() const {
 
   return {position.getX() + size.getX() * 0.5f,
           position.getY() + size.getY()};
+}
+
+Vec2 Player::getRenderFoot() const {
+  const Vec2 &size = this->body->getCollider().getSize();
+
+  return {this->renderPosition.getX() + size.getX() * 0.5f,
+          this->renderPosition.getY() + size.getY()};
 }

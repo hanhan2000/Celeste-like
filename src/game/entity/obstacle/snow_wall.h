@@ -34,6 +34,7 @@ private:
   float fallTime = 0.0f;
   Vec2 lastFallPosition;
   Vec2 shakeOffset;
+  Vec2 renderPosition;
 
   std::mt19937 random{0};
   Autotiler::TileMap tiles;
@@ -52,5 +53,6 @@ public:
   void trigger() override;
 
   void update(float dt) override;
+  void present(float alpha) override;
   void draw(Paint &paint) override;
 };

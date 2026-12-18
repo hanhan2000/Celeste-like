@@ -20,6 +20,9 @@ private:
   float gravityScale = 1.0f;
 
   bool grounded = false;
+  bool wasGrounded = false;
+
+  float landingSpeed = 0.0f;
 
   bool collidesTerrian = true;
 
@@ -47,6 +50,11 @@ public:
   bool getGrounded() { return this->grounded; }
   void setGrounded(bool isGrounded) { this->grounded = isGrounded; }
 
+  bool getWasGrounded() const { return this->wasGrounded; }
+
+  float getLandingSpeed() const { return this->landingSpeed; }
+  void setLandingSpeed(float speed) { this->landingSpeed = speed; }
+
   bool getCollidesTerrian() const { return this->collidesTerrian; }
   void setCollidesTerrian(bool collides) { this->collidesTerrian = collides; }
 
@@ -57,7 +65,10 @@ public:
   void setMode(BodyMode mode) { this->mode = mode; }
 
   const Vec2 &getPreviousPosition() const { return this->previousPosition; }
-  void beginStep() { this->previousPosition = this->position; }
+  void beginStep() {
+    this->previousPosition = this->position;
+    this->wasGrounded = this->grounded;
+  }
 };
 
 struct Contact2D {

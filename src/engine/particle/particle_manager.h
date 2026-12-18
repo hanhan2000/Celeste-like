@@ -17,6 +17,8 @@ public:
 
   void update(float dt);
 
+  void present(float alpha);
+
   void draw(Paint &paint);
 
   void clear();

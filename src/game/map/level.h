@@ -7,7 +7,6 @@
 #include "game/entity/obstacle/obstacle.h"
 #include "game/scene/level_painter.h"
 
-#include <memory>
 #include <vector>
 
 class AssetManager;
@@ -15,6 +14,7 @@ class ParticleManager;
 class ParticleTypes;
 class Physics2D;
 class Player;
+class Scene;
 class TextureAtlas;
 
 class Level : public Terrian2D {
@@ -25,13 +25,13 @@ private:
 
   std::vector<const LevelAsset *> terrainNeighbors;
 
-  std::vector<std::unique_ptr<Obstacle>> obstacles;
-  std::vector<std::unique_ptr<Decorator>> decorators;
+  std::vector<Obstacle *> obstacles;
+  std::vector<Decorator *> decorators;
 
   bool active = false;
 
 public:
-  Level(const LevelAsset &asset, AssetManager &assetManager,
+  Level(const LevelAsset &asset, Scene &scene, AssetManager &assetManager,
         TextureAtlas &textureAtlas, ParticleManager &particles,
         const ParticleTypes &particleTypes);
 
@@ -41,6 +41,7 @@ public:
   void addTerrainNeighbor(const LevelAsset &neighbor);
 
   void update(float dt, Player &player);
+  void present(float alpha);
   void render(Paint &paint);
 
   const LevelAsset &getAsset() const;

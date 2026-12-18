@@ -16,8 +16,10 @@ void Physics2D::step(float dt) {
 }
 
 void Physics2D::clearFlag(float dt) {
-  for (auto *body : this->bodies)
+  for (auto *body : this->bodies) {
     body->setGrounded(false);
+    body->setLandingSpeed(0.0f);
+  }
 }
 
 void Physics2D::integrate(float dt) {
@@ -55,8 +57,12 @@ void Physics2D::moveBodies(float dt) {
     if (this->collidesAt(*body, pos)) {
       pos.setY(oldY);
 
-      if (vel.getY() > 0.0f)
+      if (vel.getY() > 0.0f) {
         body->setGrounded(true);
+
+        if (!body->getWasGrounded())
+          body->setLandingSpeed(vel.getY());
+      }
 
       vel.setY(0);
     }

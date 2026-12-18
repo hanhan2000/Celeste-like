@@ -1,6 +1,7 @@
 #include "game/map/map.h"
 
 #include "engine/particle/particle_manager.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/map/level.h"
@@ -171,17 +172,20 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
 
 } // namespace
 
-Map::Map(const MapAsset &mapAsset, AssetManager &assetManager,
+Map::Map(const MapAsset &mapAsset, Scene &scene, AssetManager &assetManager,
          TextureAtlas &textureAtlas, ParticleManager &particles,
          const ParticleTypes &particleTypes)
-    : player(assetManager) {
+    : scene(scene),
+      player(scene.createEntity<Player>(assetManager, particles,
+                                        particleTypes)) {
   this->physics.addBody(this->player.getBody());
 
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
     this->levels[i] =
-        std::make_unique<Level>(mapAsset.getLevels().at(i), assetManager,
-                                textureAtlas, particles, particleTypes);
+        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene,
+                                assetManager, textureAtlas, particles,
+                                particleTypes);
 
   connectAdjacentLevels(this->levels);
   setActiveLevel(this->physics, this->activeLevel, *this->levels[1]);
@@ -238,9 +242,12 @@ void Map::update(float dt) {
   }
 
   this->activeLevel->update(dt, this->player);
+  this->player.lastUpdate(dt);
+}
 
-  if (!this->levelSwitching)
-    this->player.lastUpdate(dt);
+void Map::present(float alpha) {
+  this->player.present(alpha);
+  this->activeLevel->present(alpha);
 }
 
 void Map::render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize) {

@@ -28,8 +28,7 @@ Engine::~Engine() {
 
 int Engine::run() {
   if (!this->window.createWindow(this->config.windowWidth,
-                                 this->config.windowHeight,
-                                 this->config.title))
+                                 this->config.windowHeight, this->config.title))
     return 1;
 
   if (!this->renderer.create(this->config.assetRoot + "/shaders/component.vert",
@@ -99,10 +98,11 @@ Scene *Engine::getScene() { return this->scene.get(); }
 
 void Engine::setScene(std::unique_ptr<Scene> scene) {
   this->scene = std::move(scene);
+
+  if (this->scene != nullptr)
+    this->scene->engine = this;
 }
 
 AssetManager &Engine::getAssetManager() { return this->assetManager; }
 
-InputController &Engine::getInputController() {
-  return this->inputController;
-}
+InputController &Engine::getInputController() { return this->inputController; }

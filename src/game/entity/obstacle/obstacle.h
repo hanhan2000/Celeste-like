@@ -9,4 +9,6 @@ public:
   virtual void checkTrigger(Player &player) = 0;
 
   virtual void trigger() = 0;
+
+  virtual void present(float alpha) = 0;
 };
