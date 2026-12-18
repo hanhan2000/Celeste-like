@@ -125,6 +125,15 @@ SweepHit2D Physics2D::sweepBody(const Body2D &body,
   return result;
 }
 
+bool Physics2D::isBlocked(const Body2D &body, const Vec2 &direction) const {
+  const float length = direction.length();
+  if (length <= 0.0f)
+    return false;
+
+  constexpr float PROBE_DISTANCE = 0.01f;
+  return this->sweepBody(body, direction * (PROBE_DISTANCE / length)).hit;
+}
+
 void Physics2D::detectePairs() {
   for (size_t i = 0; i < this->bodies.size(); i++) {
     for (size_t j = i + 1; j < this->bodies.size(); j++) {

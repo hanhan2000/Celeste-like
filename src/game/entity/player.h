@@ -13,6 +13,7 @@
 class AssetManager;
 class EventManager;
 class InputController;
+class Physics2D;
 
 class PlayerHair {
 private:
@@ -87,6 +88,8 @@ class Player : public PhysicsEntity2D {
 private:
   EventManager *events = nullptr;
 
+  Physics2D *physics = nullptr;
+
   Direction direction = Direction::NONE;
 
   PlayerInput input;
@@ -118,6 +121,8 @@ public:
   void setAnimationBool(const std::string &name, bool value);
   void setAnimationFloat(const std::string &name, float value);
   void setAnimationTrigger(const std::string &name);
+
+  bool isBlocked(const Vec2 &direction) const;
 
   Direction getDirection() const;
   void setDirection(Direction direction);

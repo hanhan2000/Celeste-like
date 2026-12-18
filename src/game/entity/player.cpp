@@ -5,6 +5,7 @@
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
+#include "engine/physics/physics.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_state.h"
@@ -140,6 +141,7 @@ void Player::onAttach() {
     return;
 
   this->events = scene->getService<EventManager>();
+  this->physics = scene->getService<Physics2D>();
 
   this->hair = std::make_unique<PlayerHair>(*assets);
 
@@ -149,6 +151,8 @@ void Player::onAttach() {
       assets->get<PlayerAnimation>("animation/player/lookup.json");
   PlayerAnimation *run =
       assets->get<PlayerAnimation>("animation/player/runFast.json");
+  PlayerAnimation *push =
+      assets->get<PlayerAnimation>("animation/player/push.json");
   PlayerAnimation *jumpSlow =
       assets->get<PlayerAnimation>("animation/player/jumpSlow.json");
   PlayerAnimation *jumpFast =
@@ -161,6 +165,7 @@ void Player::onAttach() {
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
   this->animator.addState({"run", run});
+  this->animator.addState({"push", push});
   this->animator.addState({"jumpSlow", jumpSlow});
   this->animator.addState({"jumpFast", jumpFast});
   this->animator.addState({"fallSlow", fallSlow});
@@ -194,6 +199,8 @@ void Player::onAttach() {
 
   auto addLandingTransitions = [this](const std::string &from) {
     this->animator.addTransition(
+        {from, "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
+    this->animator.addTransition(
         {from,
          "run",
          {{"grounded", AnimationConditionOp::BOOL_TRUE},
@@ -220,14 +227,16 @@ void Player::onAttach() {
   this->animator.addTransition(
       {"idle", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
-      {"run", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
-  this->animator.addTransition(
-      {"lookup", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
-
+      {"idle", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"idle", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"idle", "lookup", {{"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+
+  this->animator.addTransition(
+      {"run", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"run", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition({"run",
                                 "lookup",
                                 {{"moving", AnimationConditionOp::BOOL_FALSE},
@@ -237,12 +246,38 @@ void Player::onAttach() {
        "idle",
        {{"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+
+  this->animator.addTransition(
+      {"lookup", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"lookup", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"lookup", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"lookup",
        "idle",
        {{"moving", AnimationConditionOp::BOOL_FALSE},
+        {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+
+  this->animator.addTransition(
+      {"push", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"push",
+       "run",
+       {{"grounded", AnimationConditionOp::BOOL_TRUE},
+        {"moving", AnimationConditionOp::BOOL_TRUE},
+        {"pushing", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"push",
+       "lookup",
+       {{"grounded", AnimationConditionOp::BOOL_TRUE},
+        {"moving", AnimationConditionOp::BOOL_FALSE},
+        {"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"push",
+       "idle",
+       {{"grounded", AnimationConditionOp::BOOL_TRUE},
+        {"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
   this->animator.setInitialState("idle");
 }
@@ -370,6 +405,13 @@ void Player::setAnimationFloat(const std::string &name, float value) {
 
 void Player::setAnimationTrigger(const std::string &name) {
   this->animator.setTrigger(name);
+}
+
+bool Player::isBlocked(const Vec2 &direction) const {
+  if (this->physics == nullptr)
+    return false;
+
+  return this->physics->isBlocked(*this->body, direction);
 }
 
 Direction Player::getDirection() const { return this->direction; }

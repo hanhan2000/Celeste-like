@@ -22,10 +22,14 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   if (inputX != 0.0f)
     player.setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
+  Body2D *body = player.getBody();
+  const bool pushing =
+      grounded && inputX != 0.0f && player.isBlocked({inputX, 0.0f});
+
   if (input.consumeJumpPressed())
     this->jumpBufferTimer = .1f;
 
-  Vec2 &vel = player.getBody()->getVelocity();
+  Vec2 &vel = body->getVelocity();
   const float mult = grounded ? 1.0f : .65f;
   const float max = player.getAttribute().getMoveSpeed();
   const float accel =
@@ -82,7 +86,8 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   const bool falling = !grounded && vel.getY() >= 0.0f;
 
   player.setAnimationBool("moving", inputX != 0.0f);
-  player.setAnimationBool("lookUp", grounded && input.getUp());
+  player.setAnimationBool("pushing", pushing);
+  player.setAnimationBool("lookUp", grounded && input.getUp() && !pushing);
   player.setAnimationBool("grounded", grounded);
   player.setAnimationBool("falling", falling);
   player.setAnimationBool("fastJump", this->fastJump);

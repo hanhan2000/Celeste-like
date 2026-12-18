@@ -62,6 +62,8 @@ public:
 
   bool overlaps(const Body2D &a, const Body2D &b);
 
+  bool isBlocked(const Body2D &body, const Vec2 &direction) const;
+
   const std::vector<Contact2D> &getContacts() const;
 };
 
