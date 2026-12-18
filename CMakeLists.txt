@@ -51,11 +51,12 @@ add_library(engine STATIC
 
   src/engine/physics/physics.cpp
   src/engine/physics/physics.h
+  src/engine/physics/sweep.cpp
+  src/engine/physics/sweep.h
   src/engine/physics/body.h
   src/engine/physics/collider.cpp
   src/engine/physics/collider.h
   src/engine/physics/shape.h
-  src/engine/physics/terrian.h
   src/engine/physics/vec.h
 
   src/engine/particle/particle.h

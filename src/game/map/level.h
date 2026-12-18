@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/physics/terrian.h"
+#include "engine/physics/physics.h"
 #include "engine/render/paint.h"
 #include "game/asset/level_asset.h"
 #include "game/entity/decorator/decorator.h"
@@ -12,7 +12,7 @@
 class Player;
 class Scene;
 
-class Level : public Terrian2D {
+class Level {
 private:
   const LevelAsset &asset;
 
@@ -24,6 +24,8 @@ private:
 
   std::vector<Obstacle *> obstacles;
   std::vector<Decorator *> decorators;
+
+  Physics2D::StaticBodyHandle staticBody = 0;
 
   bool active = false;
 
@@ -51,6 +53,4 @@ public:
   bool isSolid(int col, int row) const;
 
   bool isSolidAt(int worldX, int worldY) const;
-
-  bool isSolidRect(float x, float y, float width, float height) const override;
 };

@@ -78,7 +78,7 @@ void connectAdjacentLevels(std::vector<std::unique_ptr<Level>> &levels) {
   }
 }
 
-void setActiveLevel(Physics2D &physics, Level *&activeLevel, Level &level) {
+void setActiveLevel(Level *&activeLevel, Level &level) {
   if (activeLevel == &level)
     return;
 
@@ -86,7 +86,6 @@ void setActiveLevel(Physics2D &physics, Level *&activeLevel, Level &level) {
     activeLevel->deactivate();
 
   activeLevel = &level;
-  physics.setTerrian(activeLevel);
   activeLevel->activate();
 }
 
@@ -180,7 +179,7 @@ Map::Map(const MapAsset &mapAsset, Scene &scene)
         std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene);
 
   connectAdjacentLevels(this->levels);
-  setActiveLevel(this->physics, this->activeLevel, *this->levels[1]);
+  setActiveLevel(this->activeLevel, *this->levels[1]);
 
   const std::optional<Vec2> spawn =
       findDefaultSpawnPoint(this->activeLevel->getAsset());
@@ -197,7 +196,6 @@ Map::~Map() {
     this->activeLevel->deactivate();
 
   this->physics.removeBody(this->player.getBody());
-  this->physics.setTerrian(nullptr);
 }
 
 void Map::update(float dt) {
@@ -228,7 +226,7 @@ void Map::update(float dt) {
       this->savedPlayerGrounded = body->getGrounded();
       body->setMode(BodyMode::STATIC);
 
-      setActiveLevel(this->physics, this->activeLevel, *target);
+      setActiveLevel(this->activeLevel, *target);
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
     }
