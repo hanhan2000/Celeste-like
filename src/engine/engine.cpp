@@ -101,6 +101,8 @@ Scene *Engine::getScene() { return this->scene.get(); }
 void Engine::setScene(std::unique_ptr<Scene> scene) {
   this->scene = std::move(scene);
 
-  if (this->scene != nullptr)
+  if (this->scene != nullptr) {
     this->scene->engine = this;
+    this->scene->services.setParent(&this->services);
+  }
 }

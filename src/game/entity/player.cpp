@@ -1,11 +1,13 @@
 #include "game/entity/player.h"
 
+#include "engine/asset/asset.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
 #include "engine/particle/particle_manager.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_state.h"
-#include "game/particle/particle_types.h"
+#include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
 
@@ -126,12 +128,7 @@ void PlayerHair::draw(Paint &paint, int depth) const {
   }
 }
 
-Player::Player(AssetManager &assetManager, ParticleManager &particles,
-               const ParticleTypes &particleTypes)
-    : assetManager(assetManager), particles(particles),
-      particleTypes(particleTypes) {
-  this->hair = std::make_unique<PlayerHair>(assetManager);
-
+Player::Player() {
   this->body->getCollider().setSize({8.0f, 11.0f});
   this->body->setMode(BodyMode::DYNAMIC);
   this->body->setSolid(true);
@@ -141,20 +138,37 @@ Player::Player(AssetManager &assetManager, ParticleManager &particles,
   this->attribute->setMoveSpeed(90.0f);
   this->attribute->setJumpSpeed(105.0f);
 
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+}
+
+void Player::onAttach() {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  AssetManager *assets = scene->getService<AssetManager>();
+  if (assets == nullptr)
+    return;
+
+  this->particles = scene->getService<ParticleManager>();
+  this->presets = scene->getService<ParticlePresets>();
+
+  this->hair = std::make_unique<PlayerHair>(*assets);
+
   PlayerAnimation *idle =
-      this->assetManager.get<PlayerAnimation>("animation/player/idle.json");
+      assets->get<PlayerAnimation>("animation/player/idle.json");
   PlayerAnimation *lookup =
-      this->assetManager.get<PlayerAnimation>("animation/player/lookup.json");
+      assets->get<PlayerAnimation>("animation/player/lookup.json");
   PlayerAnimation *run =
-      this->assetManager.get<PlayerAnimation>("animation/player/runFast.json");
+      assets->get<PlayerAnimation>("animation/player/runFast.json");
   PlayerAnimation *jumpSlow =
-      this->assetManager.get<PlayerAnimation>("animation/player/jumpSlow.json");
+      assets->get<PlayerAnimation>("animation/player/jumpSlow.json");
   PlayerAnimation *jumpFast =
-      this->assetManager.get<PlayerAnimation>("animation/player/jumpFast.json");
+      assets->get<PlayerAnimation>("animation/player/jumpFast.json");
   PlayerAnimation *fallSlow =
-      this->assetManager.get<PlayerAnimation>("animation/player/fallSlow.json");
+      assets->get<PlayerAnimation>("animation/player/fallSlow.json");
   PlayerAnimation *fallFast =
-      this->assetManager.get<PlayerAnimation>("animation/player/fallFast.json");
+      assets->get<PlayerAnimation>("animation/player/fallFast.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -243,8 +257,6 @@ Player::Player(AssetManager &assetManager, ParticleManager &particles,
        {{"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
   this->animator.setInitialState("idle");
-
-  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
 
 void Player::bind(InputController &inputController) {
@@ -292,8 +304,7 @@ void Player::lastUpdate(float dt) {
 
     const Vec2 head{pos.getX() + size.getX() * .5f +
                         frame->getHairOffsetX() * facing,
-                    pos.getY() + size.getY() - 9.0f +
-                        frame->getHairOffsetY()};
+                    pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
 
     this->hair->update(dt, head, facing > 0.0f);
   }
@@ -301,18 +312,21 @@ void Player::lastUpdate(float dt) {
   if (this->body->getLandingSpeed() < LAND_DUST_MIN_SPEED)
     return;
 
+  if (this->particles == nullptr || this->presets == nullptr)
+    return;
+
   const Vec2 foot = this->getFoot();
   const float direction = -std::numbers::pi_v<float> * 0.5f;
   std::uniform_real_distribution<float> spread(-LAND_DUST_SPREAD,
-                                                LAND_DUST_SPREAD);
+                                               LAND_DUST_SPREAD);
 
   for (int i = 0; i < LAND_DUST_COUNT; i++) {
     const Vec2 position{foot.getX() + spread(this->random), foot.getY()};
 
-    this->particles.add(
-        static_cast<int>(GameDepth::FrontParticles),
-        SpriteParticle::create(this->particleTypes.getDust(), position,
-                               direction, this->random));
+    this->particles->add(static_cast<int>(GameDepth::FrontParticles),
+                         SpriteParticle::create(this->presets->getDust(),
+                                                position, direction,
+                                                this->random));
   }
 }
 
@@ -401,8 +415,7 @@ Vec2 Player::getFoot() const {
   const Vec2 &position = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
 
-  return {position.getX() + size.getX() * 0.5f,
-          position.getY() + size.getY()};
+  return {position.getX() + size.getX() * 0.5f, position.getY() + size.getY()};
 }
 
 Vec2 Player::getRenderFoot() const {

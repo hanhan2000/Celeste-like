@@ -15,6 +15,12 @@ void Physics2D::step(float dt) {
   this->detectePairs();
 }
 
+void Physics2D::shutdown() {
+  this->bodies.clear();
+  this->contacts.clear();
+  this->terrian = nullptr;
+}
+
 void Physics2D::clearFlag(float dt) {
   for (auto *body : this->bodies) {
     body->setGrounded(false);
@@ -129,8 +135,8 @@ void Physics2D::removeBody(Body2D *body) {
 }
 
 bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
-  return Collider2D::overlaps(a.getCollider(), a.getPosition(),
-                              b.getCollider(), b.getPosition());
+  return Collider2D::overlaps(a.getCollider(), a.getPosition(), b.getCollider(),
+                              b.getPosition());
 }
 
 void Physics2D::setTerrian(const Terrian2D *terrian) {

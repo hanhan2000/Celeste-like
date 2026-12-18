@@ -1,7 +1,6 @@
 #include "game/map/level.h"
 
 #include "engine/asset/asset.h"
-#include "engine/particle/particle_manager.h"
 #include "engine/physics/physics.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/texture_atlas.h"
@@ -9,7 +8,6 @@
 #include "game/entity/decorator/wire.h"
 #include "game/entity/obstacle/snow_wall.h"
 #include "game/entity/player.h"
-#include "game/particle/particle_types.h"
 
 #include <cmath>
 #include <cstdio>
@@ -22,8 +20,6 @@ constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
 
 void createObstacles(const LevelAsset &asset, Scene &scene,
-                     AssetManager &assetManager, ParticleManager &particles,
-                     const ParticleTypes &particleTypes,
                      std::vector<Obstacle *> &obstacles) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name != "introCrusher")
@@ -41,8 +37,7 @@ void createObstacles(const LevelAsset &asset, Scene &scene,
                    static_cast<float>(asset.getY()) + entity.nodes[0].y};
 
     auto &obstacle =
-        scene.createEntity<SnowWall>(assetManager, particles, particleTypes,
-                                     start, end, entity.width, entity.height);
+        scene.createEntity<SnowWall>(start, end, entity.width, entity.height);
 
     obstacles.push_back(&obstacle);
   }
@@ -113,34 +108,44 @@ bool isWorldCellSolid(const LevelAsset &asset,
 
 } // namespace
 
-Level::Level(const LevelAsset &asset, Scene &scene, AssetManager &assetManager,
-             TextureAtlas &textureAtlas, ParticleManager &particles,
-             const ParticleTypes &particleTypes)
-    : asset(asset) {
-  createObstacles(this->asset, scene, assetManager, particles, particleTypes,
-                  this->obstacles);
-  createDecorators(this->asset, scene, textureAtlas, this->decorators);
+Level::Level(const LevelAsset &asset, Scene &scene)
+    : asset(asset), scene(scene) {
+  AssetManager *assets = scene.getService<AssetManager>();
+  TextureAtlas *atlas = scene.getService<TextureAtlas>();
+  if (assets == nullptr || atlas == nullptr)
+    return;
 
-  if (!this->levelPainter.load(assetManager, this->asset, textureAtlas))
+  createObstacles(this->asset, scene, this->obstacles);
+  createDecorators(this->asset, scene, *atlas, this->decorators);
+
+  if (!this->levelPainter.load(*assets, this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 }
 
-void Level::activate(Physics2D &physics) {
+void Level::activate() {
   if (this->active)
     return;
 
+  Physics2D *physics = this->scene.getService<Physics2D>();
+  if (physics == nullptr)
+    return;
+
   for (auto &obstacle : this->obstacles)
-    physics.addBody(obstacle->getBody());
+    physics->addBody(obstacle->getBody());
 
   this->active = true;
 }
 
-void Level::deactivate(Physics2D &physics) {
+void Level::deactivate() {
   if (!this->active)
     return;
 
+  Physics2D *physics = this->scene.getService<Physics2D>();
+  if (physics == nullptr)
+    return;
+
   for (auto &obstacle : this->obstacles)
-    physics.removeBody(obstacle->getBody());
+    physics->removeBody(obstacle->getBody());
 
   this->active = false;
 }

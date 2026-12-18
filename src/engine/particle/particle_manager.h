@@ -14,6 +14,8 @@ private:
   std::map<int, std::vector<std::unique_ptr<Particle>>> groups;
 
 public:
+  void shutdown() override;
+
   void add(int depth, std::unique_ptr<Particle> particle);
 
   void update(float dt);

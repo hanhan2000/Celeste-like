@@ -28,6 +28,8 @@ private:
   std::vector<Entry> entries;
   std::vector<std::size_t> initializationOrder;
 
+  ServiceHost *parent = nullptr;
+
   bool initialized = false;
   bool initializing = false;
   bool dependencyFailed = false;
@@ -37,12 +39,14 @@ private:
 
 public:
   ServiceHost() = default;
-  ServiceHost(const ServiceHost &) = delete;
-  ServiceHost &operator=(const ServiceHost &) = delete;
   ~ServiceHost();
 
-  template <typename T, typename... Args>
-  T &add(Args &&...args) {
+  ServiceHost(const ServiceHost &) = delete;
+  ServiceHost &operator=(const ServiceHost &) = delete;
+
+  void setParent(ServiceHost *parent) { this->parent = parent; }
+
+  template <typename T, typename... Args> T &add(Args &&...args) {
     static_assert(std::is_base_of_v<Service, T>);
     assert(!this->initialized && !this->initializing);
 
@@ -59,41 +63,47 @@ public:
     return *raw;
   }
 
-  template <typename T>
-  T *get() {
+  template <typename T> T *get() {
     const auto index = this->find(std::type_index(typeid(T)));
     if (index >= this->entries.size())
-      return nullptr;
+      return this->parent != nullptr ? this->parent->get<T>() : nullptr;
 
     return static_cast<T *>(this->entries[index].service.get());
   }
 
-  template <typename T>
-  const T *get() const {
+  template <typename T> const T *get() const {
     const auto index = this->find(std::type_index(typeid(T)));
     if (index >= this->entries.size())
-      return nullptr;
+      return this->parent != nullptr ? this->parent->get<T>() : nullptr;
 
     return static_cast<const T *>(this->entries[index].service.get());
   }
 
-  template <typename T>
-  T *require() {
+  template <typename T> T *require() {
     const auto index = this->find(std::type_index(typeid(T)));
 
-    if (index >= this->entries.size()) {
+    if (index < this->entries.size()) {
+      if (!this->initializeEntry(index)) {
+        this->dependencyFailed = true;
+        return nullptr;
+      }
+
+      return static_cast<T *>(this->entries[index].service.get());
+    }
+
+    if (this->parent == nullptr) {
       this->dependencyFailed = true;
       return nullptr;
     }
 
-    if (!this->initializeEntry(index)) {
+    T *service = this->parent->require<T>();
+    if (service == nullptr)
       this->dependencyFailed = true;
-      return nullptr;
-    }
 
-    return static_cast<T *>(this->entries[index].service.get());
+    return service;
   }
 
   bool initialize();
+
   void shutdown();
 };

@@ -1,17 +1,20 @@
 #pragma once
 
+#include "engine/service/service.h"
 #include "game/particle/particle_type.h"
 
 class TextureAtlas;
 
-class ParticleTypes {
+class ParticlePresets : public Service {
 private:
   ParticleType dust;
   ParticleType fallDustB;
   ParticleType landDust;
 
-public:
   bool load(const TextureAtlas &atlas);
+
+public:
+  bool initialize(ServiceHost &host) override;
 
   const ParticleType &getDust() const { return this->dust; }
   const ParticleType &getFallDustB() const { return this->fallDustB; }

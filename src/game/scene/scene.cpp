@@ -5,16 +5,22 @@
 #include "engine/event/event_manager.h"
 #include "engine/input/controller.h"
 #include "engine/particle/particle_manager.h"
+#include "engine/physics/physics.h"
 #include "game/asset/map_asset.h"
+#include "game/asset/texture_atlas.h"
 #include "game/map/level.h"
 #include "game/map/map.h"
+#include "game/particle/particle_presets.h"
 
 #include <cmath>
 #include <cstdio>
 #include <memory>
 
 GameScene::GameScene() {
+  this->addService<TextureAtlas>("atlases/Gameplay0/index.json");
+  this->addService<ParticlePresets>();
   this->addService<EventManager>();
+  this->addService<Physics2D>();
   this->addService<ParticleManager>();
 }
 
@@ -25,11 +31,14 @@ GameScene::~GameScene() {
 }
 
 void GameScene::open() {
-  AssetManager *assets = this->getEngine().getService<AssetManager>();
-  InputController *input = this->getEngine().getService<InputController>();
+  AssetManager *assets = this->getService<AssetManager>();
+  InputController *input = this->getService<InputController>();
   ParticleManager *particles = this->getService<ParticleManager>();
+  TextureAtlas *atlas = this->getService<TextureAtlas>();
 
-  if (assets == nullptr || input == nullptr || particles == nullptr)
+  if (assets == nullptr || input == nullptr || particles == nullptr ||
+      atlas == nullptr || this->getService<Physics2D>() == nullptr ||
+      this->getService<ParticlePresets>() == nullptr)
     return;
 
   particles->clear();
@@ -38,29 +47,19 @@ void GameScene::open() {
   if (mapAsset == nullptr)
     return;
 
-  if (!this->textureAtlas.load(*assets, "atlases/Gameplay0/index.json"))
-    std::fprintf(stderr, "TextureAtlas 加载失败\n");
-
-  if (!this->particleTypes.load(this->textureAtlas))
-    std::fprintf(stderr, "ParticleTypes 加载失败\n");
-
   if (!this->backdropPainter.load(mapAsset->getStyleBackgrounds(),
-                                  mapAsset->getStyleForegrounds(),
-                                  this->textureAtlas))
+                                  mapAsset->getStyleForegrounds(), *atlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
-  this->map = std::make_unique<Map>(*mapAsset, *this, *assets,
-                                    this->textureAtlas, *particles,
-                                    this->particleTypes);
+  this->map = std::make_unique<Map>(*mapAsset, *this);
 
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
 
   this->camera.setViewSize(320.0f, 180.0f);
-  this->camera.setBounds(static_cast<float>(asset.getX()),
-                         static_cast<float>(asset.getY()),
-                         static_cast<float>(asset.getWidth()),
-                         level.getCameraBoundsHeight());
+  this->camera.setBounds(
+      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
+      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
   this->camera.snapTo(this->map->getPlayer().getFoot(),
                       level.getCameraOffset());
 
@@ -71,13 +70,27 @@ void GameScene::open() {
 }
 
 void GameScene::update(double dt) {
+  if (this->map == nullptr)
+    return;
+
+  ParticleManager *particles = this->getService<ParticleManager>();
+  if (particles == nullptr)
+    return;
+
   this->map->update(dt);
-  this->getService<ParticleManager>()->update(dt);
+  particles->update(dt);
 }
 
 void GameScene::present(const RenderFrame &frame) {
+  if (this->map == nullptr || this->levelTransition == nullptr)
+    return;
+
+  ParticleManager *particles = this->getService<ParticleManager>();
+  if (particles == nullptr)
+    return;
+
   this->map->present(frame.alpha);
-  this->getService<ParticleManager>()->present(frame.alpha);
+  particles->present(frame.alpha);
 
   this->levelTransition->update();
 
@@ -88,13 +101,20 @@ void GameScene::present(const RenderFrame &frame) {
 }
 
 void GameScene::render(Paint &paint) {
+  if (this->map == nullptr)
+    return;
+
+  ParticleManager *particles = this->getService<ParticleManager>();
+  if (particles == nullptr)
+    return;
+
   const Vec2 &cam = this->camera.getPosition();
 
   this->backdropPainter.draw(paint, this->camera);
 
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
 
-  this->getService<ParticleManager>()->draw(paint);
+  particles->draw(paint);
 
   this->map->render(paint, cam, this->camera.getViewSize());
 

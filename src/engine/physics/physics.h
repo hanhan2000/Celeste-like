@@ -2,6 +2,7 @@
 
 #include "engine/physics/body.h"
 #include "engine/physics/terrian.h"
+#include "engine/service/service.h"
 #include <vector>
 
 class Physics {
@@ -11,7 +12,7 @@ public:
   virtual void step(float dt) = 0;
 };
 
-class Physics2D : public Physics {
+class Physics2D : public Physics, public Service {
 private:
   std::vector<Body2D *> bodies;
 
@@ -32,6 +33,8 @@ private:
   bool collidesAt(const Body2D &body, const Vec2 &position) const;
 
 public:
+  void shutdown() override;
+
   void addBody(Body2D *body);
   void removeBody(Body2D *body);
 

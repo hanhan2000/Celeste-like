@@ -1,8 +1,17 @@
-#include "game/particle/particle_types.h"
+#include "game/particle/particle_presets.h"
 
+#include "engine/service/service_host.h"
 #include "game/asset/texture_atlas.h"
 
-bool ParticleTypes::load(const TextureAtlas &atlas) {
+bool ParticlePresets::initialize(ServiceHost &host) {
+  TextureAtlas *atlas = host.require<TextureAtlas>();
+  if (atlas == nullptr)
+    return false;
+
+  return this->load(*atlas);
+}
+
+bool ParticlePresets::load(const TextureAtlas &atlas) {
   const Subtexture *smoke0 = atlas.get("particles/smoke0");
   const Subtexture *smoke1 = atlas.get("particles/smoke1");
   const Subtexture *smoke2 = atlas.get("particles/smoke2");

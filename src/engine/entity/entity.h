@@ -16,10 +16,10 @@ private:
 protected:
   Transform2D transform;
 
-  virtual void onAttach() {}
-
 public:
   virtual ~Entity2D();
+
+  virtual void onAttach() {}
 
   virtual float getX() const;
   virtual void setX(float x);

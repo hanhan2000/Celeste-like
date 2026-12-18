@@ -6,19 +6,15 @@
 #include <memory>
 #include <vector>
 
-class AssetManager;
 class Level;
 class MapAsset;
-class ParticleManager;
-class ParticleTypes;
 class Scene;
-class TextureAtlas;
 
 class Map {
 private:
-  Physics2D physics;
-
   Scene &scene;
+
+  Physics2D &physics;
 
   Player &player;
 
@@ -33,9 +29,7 @@ private:
   bool savedPlayerGrounded = false;
 
 public:
-  Map(const MapAsset &mapAsset, Scene &scene, AssetManager &assetManager,
-      TextureAtlas &textureAtlas, ParticleManager &particles,
-      const ParticleTypes &particleTypes);
+  Map(const MapAsset &mapAsset, Scene &scene);
 
   ~Map();
 

@@ -9,17 +9,14 @@
 
 #include <vector>
 
-class AssetManager;
-class ParticleManager;
-class ParticleTypes;
-class Physics2D;
 class Player;
 class Scene;
-class TextureAtlas;
 
 class Level : public Terrian2D {
 private:
   const LevelAsset &asset;
+
+  Scene &scene;
 
   LevelPainter levelPainter;
 
@@ -31,17 +28,18 @@ private:
   bool active = false;
 
 public:
-  Level(const LevelAsset &asset, Scene &scene, AssetManager &assetManager,
-        TextureAtlas &textureAtlas, ParticleManager &particles,
-        const ParticleTypes &particleTypes);
+  Level(const LevelAsset &asset, Scene &scene);
 
-  void activate(Physics2D &physics);
-  void deactivate(Physics2D &physics);
+  void activate();
+
+  void deactivate();
 
   void addTerrainNeighbor(const LevelAsset &neighbor);
 
   void update(float dt, Player &player);
+
   void present(float alpha);
+
   void render(Paint &paint);
 
   const LevelAsset &getAsset() const;

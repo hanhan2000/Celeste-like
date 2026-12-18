@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/animation/animation_machine.h"
-#include "engine/asset/asset.h"
 #include "engine/asset/texture.h"
 #include "engine/entity/entity.h"
 #include "engine/entity/state.h"
@@ -12,9 +11,10 @@
 #include <random>
 #include <string>
 
+class AssetManager;
 class InputController;
 class ParticleManager;
-class ParticleTypes;
+class ParticlePresets;
 
 class PlayerHair {
 private:
@@ -87,10 +87,8 @@ public:
 
 class Player : public PhysicsEntity2D {
 private:
-  AssetManager &assetManager;
-
-  ParticleManager &particles;
-  const ParticleTypes &particleTypes;
+  ParticleManager *particles = nullptr;
+  ParticlePresets *presets = nullptr;
 
   Direction direction = Direction::NONE;
 
@@ -109,8 +107,9 @@ private:
 public:
   ~Player() override {}
 
-  Player(AssetManager &assetManager, ParticleManager &particles,
-         const ParticleTypes &particleTypes);
+  Player();
+
+  void onAttach() override;
 
   void bind(InputController &inputController);
 

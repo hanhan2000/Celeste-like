@@ -1,11 +1,26 @@
 #include "game/asset/texture_atlas.h"
 
+#include "engine/service/service_host.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <utility>
+
+TextureAtlas::TextureAtlas(std::string indexPath)
+    : indexPath(std::move(indexPath)) {}
+
+bool TextureAtlas::initialize(ServiceHost &host) {
+  AssetManager *assets = host.require<AssetManager>();
+  if (assets == nullptr)
+    return false;
+
+  return this->load(*assets, this->indexPath);
+}
+
+void TextureAtlas::shutdown() { this->frames.clear(); }
 
 std::string TextureAtlas::normalize(std::string_view name) {
   std::string result(name);

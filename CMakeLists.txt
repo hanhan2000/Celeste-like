@@ -137,8 +137,8 @@ add_executable(Celeste-like
   src/game/render/depth.h
 
   src/game/particle/particle_type.h
-  src/game/particle/particle_types.cpp
-  src/game/particle/particle_types.h
+  src/game/particle/particle_presets.cpp
+  src/game/particle/particle_presets.h
   src/game/particle/sprite_particle.cpp
   src/game/particle/sprite_particle.h
 

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+void ParticleManager::shutdown() { this->clear(); }
+
 void ParticleManager::add(int depth, std::unique_ptr<Particle> particle) {
   if (particle == nullptr)
     return;
