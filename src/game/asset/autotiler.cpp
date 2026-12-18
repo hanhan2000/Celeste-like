@@ -143,16 +143,17 @@ bool Autotiler::load(AssetManager &assetManager, const std::string &path,
   return !this->lookup.empty();
 }
 
-const std::vector<Subtexture> *Autotiler::pickTiles(const TerrianType &terrian,
-                                                    const Level &level, int x,
-                                                    int y) const {
+const std::vector<Subtexture> *
+Autotiler::pickTiles(const TerrianType &terrian, const std::vector<char> &cells,
+                     int cols, int rows, int x, int y, bool clamp) const {
   uint8_t adjacent[9];
   bool allSolid = true;
   int i = 0;
 
   for (int dy = -1; dy <= 1; dy++) {
     for (int dx = -1; dx <= 1; dx++) {
-      const bool solid = this->checkTile(terrian, level, x + dx, y + dy);
+      const bool solid =
+          this->checkTile(terrian, cells, cols, rows, x + dx, y + dy, clamp);
 
       adjacent[i++] = solid ? 1 : 0;
 
@@ -164,10 +165,11 @@ const std::vector<Subtexture> *Autotiler::pickTiles(const TerrianType &terrian,
   }
 
   if (allSolid) {
-    const bool padded = !this->checkTile(terrian, level, x - 2, y) ||
-                        !this->checkTile(terrian, level, x + 2, y) ||
-                        !this->checkTile(terrian, level, x, y - 2) ||
-                        !this->checkTile(terrian, level, x, y + 2);
+    const bool padded =
+        !this->checkTile(terrian, cells, cols, rows, x - 2, y, clamp) ||
+        !this->checkTile(terrian, cells, cols, rows, x + 2, y, clamp) ||
+        !this->checkTile(terrian, cells, cols, rows, x, y - 2, clamp) ||
+        !this->checkTile(terrian, cells, cols, rows, x, y + 2, clamp);
 
     return padded ? &terrian.padded : &terrian.center;
   }
@@ -186,12 +188,19 @@ const std::vector<Subtexture> *Autotiler::pickTiles(const TerrianType &terrian,
   return nullptr;
 }
 
-bool Autotiler::checkTile(const TerrianType &terrian, const Level &level, int x,
-                          int y) const {
-  x = std::clamp(x, 0, level.getCols() - 1);
-  y = std::clamp(y, 0, level.getRows() - 1);
+bool Autotiler::checkTile(const TerrianType &terrian,
+                          const std::vector<char> &cells, int cols, int rows,
+                          int x, int y, bool clamp) const {
+  if (cols <= 0 || rows <= 0)
+    return false;
 
-  const char c = level.getCell(x, y);
+  if (clamp) {
+    x = std::clamp(x, 0, cols - 1);
+    y = std::clamp(y, 0, rows - 1);
+  } else if (x < 0 || y < 0 || x >= cols || y >= rows)
+    return false;
+
+  const char c = cells[static_cast<size_t>(y) * cols + x];
   if (c == '0' || c == '\0')
     return false;
 
@@ -202,16 +211,23 @@ bool Autotiler::checkTile(const TerrianType &terrian, const Level &level, int x,
   return !ignore;
 }
 
-Autotiler::TileMap Autotiler::generate(const Level &level) const {
+Autotiler::TileMap Autotiler::generateGrid(const std::vector<char> &cells,
+                                           int cols, int rows,
+                                           bool clamp) const {
   TileMap result;
+  if (cols <= 0 || rows <= 0)
+    return result;
 
-  result.cols = level.getCols();
-  result.rows = level.getRows();
-  result.tiles.resize(static_cast<size_t>(result.cols) * result.rows);
+  result.cols = cols;
+  result.rows = rows;
+  result.tiles.resize(static_cast<size_t>(cols) * rows);
 
-  for (int row = 0; row < result.rows; row++) {
-    for (int col = 0; col < result.cols; col++) {
-      const char cell = level.getCell(col, row);
+  if (cells.size() < result.tiles.size())
+    return result;
+
+  for (int row = 0; row < rows; row++) {
+    for (int col = 0; col < cols; col++) {
+      const char cell = cells[static_cast<size_t>(row) * cols + col];
       if (cell == '0' || cell == '\0')
         continue;
 
@@ -220,7 +236,7 @@ Autotiler::TileMap Autotiler::generate(const Level &level) const {
         continue;
 
       const std::vector<Subtexture> *tiles =
-          this->pickTiles(it->second, level, col, row);
+          this->pickTiles(it->second, cells, cols, rows, col, row, clamp);
       if (tiles == nullptr || tiles->empty())
         continue;
 
@@ -228,10 +244,25 @@ Autotiler::TileMap Autotiler::generate(const Level &level) const {
                            static_cast<size_t>(row) * 19349663u) %
                           tiles->size();
 
-      result.tiles[static_cast<size_t>(row) * result.cols + col] =
-          (*tiles)[pick];
+      result.tiles[static_cast<size_t>(row) * cols + col] = (*tiles)[pick];
     }
   }
 
   return result;
+}
+
+Autotiler::TileMap Autotiler::generate(const LevelAsset &level,
+                                       const std::vector<char> &cells) const {
+  return this->generateGrid(cells, level.getCols(), level.getRows(), true);
+}
+
+Autotiler::TileMap Autotiler::generateBox(char id, int cols, int rows) const {
+  if (cols <= 0 || rows <= 0)
+    return {};
+
+  if (!this->lookup.contains(id))
+    return {};
+
+  const std::vector<char> cells(static_cast<size_t>(cols) * rows, id);
+  return this->generateGrid(cells, cols, rows, false);
 }

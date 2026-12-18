@@ -2,12 +2,15 @@
 
 #include "engine/physics/physics.h"
 #include "engine/render/paint.h"
+#include "engine/render/render_frame.h"
 
 class Scene {
 public:
-  virtual void open() {}
+  virtual void open() = 0;
 
   virtual void update(double dt) = 0;
+
+  virtual void present(const RenderFrame &frame) = 0;
 
   virtual void render(Paint &paint) = 0;
 };

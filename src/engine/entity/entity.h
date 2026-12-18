@@ -1,77 +1,45 @@
 #pragma once
 
-#include "engine/asset/animation.h"
 #include "engine/core/transform.h"
+#include "engine/entity/attribute.h"
 #include "engine/physics/body.h"
 #include "engine/render/paint.h"
 
-#include <glad/gl.h>
-#include <string>
-#include <unordered_map>
+#include <memory>
 
-class EntityAnimationManager {
-private:
-  /** 当前 EntityState，用于动画切换 */
-  std::string currentState = "idle";
-
-  std::unordered_map<std::string, Animation *> animations;
-
-public:
-  EntityAnimationManager();
-  ~EntityAnimationManager();
-
-  void setAnimation(std::string state, Animation *animation);
-
-  void play(const std::string &state, float dt);
-
-  const Frame *getCurrentFrame() const {
-    const auto it = this->animations.find(this->currentState);
-
-    if (it == this->animations.end() || it->second == nullptr)
-      return nullptr;
-
-    return it->second->getCurrentFrame();
-  }
-};
-
-// 不出意外，此类未来将重构
 class Entity2D {
 protected:
   Transform2D transform;
 
 public:
-  virtual ~Entity2D() = default;
+  virtual ~Entity2D();
 
-  virtual float getX() const = 0;
-  virtual void setX(float x) = 0;
+  virtual float getX() const;
+  virtual void setX(float x);
 
-  virtual float getY() const = 0;
-  virtual void setY(float y) = 0;
+  virtual float getY() const;
+  virtual void setY(float y);
 
-  virtual std::string getState() const = 0;
-  virtual void setState(std::string state) = 0;
-
-  virtual Body2D *getBody() = 0;
-
-  virtual void update(float dt) = 0;
+  virtual void update(float dt);
 
   virtual void draw(Paint &paint) = 0;
 
-  Transform2D &getTransform() { return this->transform; }
+  Transform2D &getTransform();
 
-  const Transform2D &getTransform() const { return this->transform; }
+  const Transform2D &getTransform() const;
 };
 
-class SimpleEntity2D : public Entity2D {
+class PhysicsEntity2D : public Entity2D {
 protected:
-  Body2D *body = new Body2D();
+  std::unique_ptr<Body2D> body;
 
-  EntityAnimationManager *animationManager = nullptr;
-
-  std::string state = "idle";
+  std::unique_ptr<Attribute> attribute;
 
 public:
-  SimpleEntity2D() { this->body->attachTransform(&this->transform); }
+  PhysicsEntity2D();
+
+  Attribute &getAttribute();
+  const Attribute &getAttribute() const;
 
   float getX() const override;
   void setX(float x) override;
@@ -79,10 +47,7 @@ public:
   float getY() const override;
   void setY(float y) override;
 
-  std::string getState() const override;
-  void setState(std::string state) override;
-
-  Body2D *getBody() override;
-
-  void draw(Paint &paint) override;
+  Body2D *getBody();
 };
+
+class Entiity3D {};

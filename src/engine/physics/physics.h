@@ -22,9 +22,14 @@ private:
   Vec2 gravity{0.0f, 900.0f};
 
   void clearFlag(float dt);
+
   void integrate(float dt);
-  void moveTerrian(float dt);
+
+  void moveBodies(float dt);
+
   void detectePairs();
+
+  bool collidesAt(const Body2D &body, const Vec2 &position) const;
 
 public:
   void addBody(Body2D *body);
@@ -37,8 +42,6 @@ public:
   void setTerrian(const Terrian2D *terrian);
 
   const std::vector<Contact2D> &getContacts() const;
-
-  void present(float alpha);
 };
 
 class Physics3D : public Physics {

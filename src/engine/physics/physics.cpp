@@ -1,6 +1,6 @@
 #include "physics.h"
-#include "engine/core/transform.h"
 #include "engine/physics/body.h"
+#include "engine/physics/vec.h"
 #include <vector>
 
 void Physics2D::step(float dt) {
@@ -11,7 +11,7 @@ void Physics2D::step(float dt) {
 
   this->clearFlag(dt);
   this->integrate(dt);
-  this->moveTerrian(dt);
+  this->moveBodies(dt);
   this->detectePairs();
 }
 
@@ -22,31 +22,29 @@ void Physics2D::clearFlag(float dt) {
 
 void Physics2D::integrate(float dt) {
   for (auto *body : this->bodies) {
-
     if (body->getMode() != BodyMode::DYNAMIC)
       continue;
 
-    body->getVelocity() += this->gravity * (body->getGravityScale() * dt);
+    Vec2 &vel = body->getVelocity();
+    vel += this->gravity * (body->getGravityScale() * dt);
+
+    if (vel.getY() > 160.0f)
+      vel.setY(160.0f);
   }
 }
 
-void Physics2D::moveTerrian(float dt) {
-  if (this->terrian == nullptr)
-    return;
-
+void Physics2D::moveBodies(float dt) {
   for (auto *body : this->bodies) {
-    if (body->getMode() == BodyMode::STATIC || !body->getCollidesTerrian())
+    if (body->getMode() == BodyMode::STATIC)
       continue;
 
     Vec2 &pos = body->getPosition();
     Vec2 &vel = body->getVelocity();
-    const Vec2 size = body->getSize();
 
     const float oldX = pos.getX();
     pos.setX(oldX + vel.getX() * dt);
 
-    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
-                                   size.getY())) {
+    if (this->collidesAt(*body, pos)) {
       pos.setX(oldX);
       vel.setX(0.0f);
     }
@@ -54,8 +52,7 @@ void Physics2D::moveTerrian(float dt) {
     const float oldY = pos.getY();
     pos.setY(oldY + vel.getY() * dt);
 
-    if (this->terrian->isSolidRect(pos.getX(), pos.getY(), size.getX(),
-                                   size.getY())) {
+    if (this->collidesAt(*body, pos)) {
       pos.setY(oldY);
 
       if (vel.getY() > 0.0f)
@@ -64,6 +61,31 @@ void Physics2D::moveTerrian(float dt) {
       vel.setY(0);
     }
   }
+}
+
+bool Physics2D::collidesAt(const Body2D &body, const Vec2 &position) const {
+  const Collider2D &collider = body.getCollider();
+  const Vec2 topLeft = position + collider.getOffset();
+  const Vec2 &size = collider.getSize();
+
+  if (body.getCollidesTerrian() && this->terrian != nullptr &&
+      this->terrian->isSolidRect(topLeft.getX(), topLeft.getY(), size.getX(),
+                                 size.getY()))
+    return true;
+
+  if (!body.getSolid())
+    return false;
+
+  for (const Body2D *other : this->bodies) {
+    if (other == &body || !other->getSolid())
+      continue;
+
+    if (Collider2D::overlaps(collider, position, other->getCollider(),
+                             other->getPosition()))
+      return true;
+  }
+
+  return false;
 }
 
 void Physics2D::detectePairs() {
@@ -101,10 +123,8 @@ void Physics2D::removeBody(Body2D *body) {
 }
 
 bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
-  return a.getPosition().getX() < b.getPosition().getX() + b.getSize().getX() &&
-         a.getPosition().getX() + a.getSize().getX() > b.getPosition().getX() &&
-         a.getPosition().getY() < b.getPosition().getY() + b.getSize().getY() &&
-         a.getPosition().getY() + a.getSize().getY() > b.getPosition().getY();
+  return Collider2D::overlaps(a.getCollider(), a.getPosition(),
+                              b.getCollider(), b.getPosition());
 }
 
 void Physics2D::setTerrian(const Terrian2D *terrian) {
@@ -113,16 +133,4 @@ void Physics2D::setTerrian(const Terrian2D *terrian) {
 
 const std::vector<Contact2D> &Physics2D::getContacts() const {
   return this->contacts;
-}
-
-void Physics2D::present(float alpha) {
-  for (auto *body : this->bodies) {
-    Transform2D *transform = body->getTransform();
-    if (transform == nullptr)
-      continue;
-
-    transform->setPosition(body->getPreviousPosition() +
-                           (body->getPosition() - body->getPreviousPosition()) *
-                               alpha);
-  }
 }

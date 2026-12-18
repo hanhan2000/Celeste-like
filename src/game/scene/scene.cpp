@@ -1,63 +1,71 @@
 #include "game/scene/scene.h"
 
-#include "engine/asset/map_asset.h"
-#include "engine/asset/texture.h"
-#include "engine/physics/physics.h"
+#include "game/map/level.h"
+
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 void GameScene::open() {
-  const Level &level = this->map->getLevels().at(this->currentLevel);
+  this->particles.clear();
+
+  if (!this->textureAtlas.load(this->assetMananger,
+                               "atlases/Gameplay0/index.json"))
+    std::fprintf(stderr, "TextureAtlas 加载失败\n");
+
+  if (!this->particleTypes.load(this->textureAtlas))
+    std::fprintf(stderr, "ParticleTypes 加载失败\n");
+
+  if (!this->backdropPainter.load(this->mapAsset->getStyleBackgrounds(),
+                                  this->mapAsset->getStyleForegrounds(),
+                                  this->textureAtlas))
+    std::fprintf(stderr, "BackdropPainter 加载失败\n");
+
+  this->map = std::make_unique<Map>(*this->mapAsset, this->assetMananger,
+                                    this->textureAtlas, this->particles,
+                                    this->particleTypes);
+
+  const Level &level = this->map->getCurrentLevel();
+  const LevelAsset &asset = level.getAsset();
 
   this->camera.setViewSize(320.0f, 180.0f);
-  this->camera.setBounds(static_cast<float>(level.getX()),
-                         static_cast<float>(level.getY()),
-                         static_cast<float>(level.getWidth()),
-                         static_cast<float>(level.getHeight()));
+  this->camera.setBounds(static_cast<float>(asset.getX()),
+                         static_cast<float>(asset.getY()),
+                         static_cast<float>(asset.getWidth()),
+                         level.getCameraBoundsHeight());
+  this->camera.snapTo(this->map->getPlayer().getFoot(),
+                      level.getCameraOffset());
 
-  if (!this->autotiler.load(this->assetMananger, "tilesets/tilesets.json"))
-    std::fprintf(stderr, "autotiler 加载失败\n");
-  this->tileMap = this->autotiler.generate(level);
-
-  physics.setTerrian(&this->map->getLevels().at(this->currentLevel));
-  physics.addBody(this->player.getBody());
+  this->levelTransition =
+      std::make_unique<LevelTransition>(*this->map, this->camera);
 }
 
 void GameScene::update(double dt) {
-  this->player.update(dt);
-  this->physics.step(dt);
+  this->map->update(dt);
+
+  this->particles.update(dt);
 }
 
-void GameScene::present(float alpha) {
-  this->physics.present(alpha);
-  this->camera.follow(this->player.getCenter());
+void GameScene::present(const RenderFrame &frame) {
+  const Level &level = this->map->getCurrentLevel();
+
+  this->levelTransition->update();
+  this->camera.update(frame.frameDelta, this->map->getPlayer().getFoot(),
+                      level.getCameraOffset());
 }
 
 void GameScene::render(Paint &paint) {
   const Vec2 &cam = this->camera.getPosition();
+
+  this->backdropPainter.draw(paint, this->camera);
+
   paint.push(-std::floor(cam.getX()), -std::floor(cam.getY()));
 
-  const Level &level = map->getLevels().at(this->currentLevel);
+  this->particles.draw(paint);
 
-  for (int row = 0; row < this->tileMap.rows; ++row) {
-    for (int col = 0; col < this->tileMap.cols; ++col) {
-      const Subtexture &tile =
-          this->tileMap
-              .tiles[static_cast<size_t>(row) * this->tileMap.cols + col];
-
-      if (tile.isEmpty())
-        continue;
-
-      const float px =
-          static_cast<float>(level.getX()) + static_cast<float>(col) * 8.0f;
-      const float py =
-          static_cast<float>(level.getY()) + static_cast<float>(row) * 8.0f;
-
-      paint.draw(tile, px, py);
-    }
-  }
-
-  this->player.draw(paint);
+  this->map->render(paint, cam, this->camera.getViewSize());
 
   paint.pop();
 }
+
+Map &GameScene::getMap() { return *this->map; }

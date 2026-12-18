@@ -1,0 +1,51 @@
+#include "game/entity/decorator/wire.h"
+
+#include "game/render/depth.h"
+
+#include <algorithm>
+#include <cmath>
+#include <random>
+
+Wire::Wire(const Vec2 &from, const Vec2 &to, bool above)
+    : endOffset(to - from), above(above) {
+  this->getTransform().setPosition(from);
+
+  const int seed = static_cast<int>(std::min(from.getX(), to.getX()));
+  std::mt19937 random(static_cast<std::mt19937::result_type>(seed));
+  std::uniform_real_distribution<float> distribution(0.0f, 4.0f);
+
+  this->phaseX = distribution(random);
+  this->phaseY = distribution(random);
+}
+
+void Wire::update(float dt) { this->time += dt; }
+
+void Wire::draw(Paint &paint) {
+  const Vec2 begin{this->getX(), this->getY()};
+  const Vec2 end = begin + this->endOffset;
+
+  const float visualWind = (std::sin(this->time) + 1.0f) * 0.5f;
+  Vec2 control = (begin + end) * 0.5f + Vec2{0.0f, 24.0f};
+  control += Vec2{std::sin(this->phaseX + this->time * 2.0f),
+                  std::sin(this->phaseY + this->time * 2.8f)} *
+             (8.0f * visualWind);
+
+  const int depth = static_cast<int>(this->above ? GameDepth::WireAbove
+                                                 : GameDepth::WireBelow);
+  constexpr float red = 0x59 / 255.0f;
+  constexpr float green = 0x58 / 255.0f;
+  constexpr float blue = 0x66 / 255.0f;
+  constexpr int segments = 16;
+
+  Vec2 previous = begin;
+  for (int i = 1; i <= segments; ++i) {
+    const float t = static_cast<float>(i) / static_cast<float>(segments);
+    const float inverse = 1.0f - t;
+    const Vec2 point = begin * (inverse * inverse) +
+                       control * (2.0f * inverse * t) + end * (t * t);
+
+    paint.drawLine(previous.getX(), previous.getY(), point.getX(), point.getY(),
+                   1.0f, red, green, blue, 1.0f, depth);
+    previous = point;
+  }
+}

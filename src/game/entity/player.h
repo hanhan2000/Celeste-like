@@ -1,13 +1,39 @@
 #pragma once
 
-#include "engine/asset/animation.h"
-#include "engine/entity/entity.h"
-#include "engine/physics/body.h"
-
+#include "engine/animation/animation_machine.h"
 #include "engine/asset/asset.h"
+#include "engine/asset/texture.h"
+#include "engine/entity/entity.h"
+#include "engine/entity/state.h"
 #include "engine/physics/vec.h"
 #include "engine/render/paint.h"
-#include "game/game.h"
+
+#include <memory>
+#include <string>
+
+class InputController;
+
+class PlayerHair {
+private:
+  static constexpr int NODE_COUNT = 4;
+
+  Texture *hairTexture = nullptr;
+  Texture *bangsTexture = nullptr;
+
+  Vec2 nodes[NODE_COUNT];
+  Vec2 previousNode[NODE_COUNT];
+
+  bool facingRight = false;
+  bool initialized = false;
+
+public:
+  explicit PlayerHair(AssetManager &assetManager);
+
+  void update(float dt, const Vec2 &head, bool facingRight);
+
+  void draw(Paint &paint, float alpha, const Vec2 &head, bool facingRight,
+            int depth) const;
+};
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
 enum Direction {
@@ -22,67 +48,72 @@ enum Direction {
   NONE,
 };
 
-class PlayerController {
+class PlayerInput {
 private:
-  bool right = false;
   bool left = false;
+  bool right = false;
   bool up = false;
-  bool down = false;
+  bool jump = false;
+  bool jumpPressed = false;
 
 public:
-  bool getRight() { return this->right; }
-  void setRight(bool triggle) { this->right = triggle; }
+  bool getLeft() const { return this->left; }
+  void setLeft(bool value) { this->left = value; }
 
-  bool getLeft() { return this->left; }
-  void setLeft(bool triggle) { this->left = triggle; }
+  bool getRight() const { return this->right; }
+  void setRight(bool value) { this->right = value; }
 
-  bool getUp() { return this->up; }
-  void setUp(bool triggle) { this->up = triggle; }
+  bool getUp() const { return this->up; }
+  void setUp(bool value) { this->up = value; }
 
-  bool getDown() { return this->down; }
-  void setDown(bool triggle) { this->down = triggle; }
+  bool getJump() const { return this->jump; }
+  void setJump(bool value) { this->jump = value; }
+
+  void setJumpPressed(bool value) { this->jumpPressed = value; }
+
+  bool consumeJumpPressed() {
+    if (!this->jumpPressed)
+      return false;
+
+    this->jumpPressed = false;
+    return true;
+  }
 };
 
-class Player : public SimpleEntity2D {
+class Player : public PhysicsEntity2D {
 private:
-  AssetManager *assetManager;
+  AssetManager &assetManager;
 
   Direction direction = Direction::NONE;
 
-  PlayerController *controller = new PlayerController();
+  PlayerInput input;
+
+  EntityStateMachine<Player> stateMachine;
+
+  AnimationStateMachine animator;
+
+  std::unique_ptr<PlayerHair> hair;
 
 public:
   ~Player() override {}
 
-  // 简单编写构造方法，未来可能重构 Entity 相关实现
-  Player(AssetManager *assetManager) {
-    this->assetManager = assetManager;
-
-    EntityAnimationManager *animationManager = new EntityAnimationManager();
-
-    animationManager->setAnimation(
-        "idle",
-        this->assetManager->get<SimpleAnimation>("animation/player/idle.json"));
-    animationManager->setAnimation("lookup",
-                                   this->assetManager->get<SimpleAnimation>(
-                                       "animation/player/lookup.json"));
-    this->animationManager = animationManager;
-
-    this->body->setSize({8.0f, 11.0f});
-    this->body->setMode(BodyMode::DYNAMIC);
-    this->body->setPosition({this->getX(), this->getY()});
-  }
+  Player(AssetManager &assetManager);
 
   void bind(InputController &inputController);
 
   void update(float dt) override;
+  void lastUpdate(float dt);
 
   void draw(Paint &paint) override;
+
+  void setAnimationBool(const std::string &name, bool value);
+  void setAnimationFloat(const std::string &name, float value);
+  void setAnimationTrigger(const std::string &name);
 
   Direction getDirection() const;
   void setDirection(Direction direction);
 
-  PlayerController *getController() const;
+  PlayerInput &getInput();
 
   Vec2 getCenter() const;
 

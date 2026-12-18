@@ -25,6 +25,8 @@ add_executable(Celeste-like
   src/engine/core/viewport.h
   src/engine/core/camera.cpp
   src/engine/core/camera.h
+  src/engine/core/camera_transition.cpp
+  src/engine/core/camera_transition.h
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
@@ -32,24 +34,40 @@ add_executable(Celeste-like
   src/engine/render/renderer.h
   src/engine/render/paint.cpp
   src/engine/render/paint.h
+  src/engine/render/render_frame.h
   src/engine/render/render_target.cpp
   src/engine/render/render_target.h
 
   src/engine/physics/physics.cpp
   src/engine/physics/physics.h
   src/engine/physics/body.h
+  src/engine/physics/collider.cpp
+  src/engine/physics/collider.h
   src/engine/physics/shape.h
   src/engine/physics/terrian.h
   src/engine/physics/vec.h
 
+  src/engine/particle/particle.h
+  src/engine/particle/particle_manager.cpp
+  src/engine/particle/particle_manager.h
+
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
-  src/engine/asset/animation.cpp
-  src/engine/asset/animation.h
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
-  src/engine/asset/map_asset.cpp
-  src/engine/asset/map_asset.h
+
+  src/engine/animation/animation.cpp
+  src/engine/animation/animation.h
+  src/engine/animation/animation_machine.cpp
+  src/engine/animation/animation_machine.h
+  src/engine/animation/animation_parameter.cpp
+  src/engine/animation/animation_parameter.h
+  src/engine/animation/animation_player.cpp
+  src/engine/animation/animation_player.h
+  src/engine/animation/animation_state.h
+  src/engine/animation/easing.cpp
+  src/engine/animation/easing.h
+  src/engine/animation/tween.h
 
   src/engine/component/component.cpp
   src/engine/component/component.h
@@ -58,6 +76,8 @@ add_executable(Celeste-like
 
   src/engine/entity/entity.cpp
   src/engine/entity/entity.h
+  src/engine/entity/attribute.h
+  src/engine/entity/state.h
 
   src/engine/input/action.h
   src/engine/input/controller.cpp
@@ -72,10 +92,47 @@ add_executable(Celeste-like
 
   src/game/entity/player.cpp
   src/game/entity/player.h
+  src/game/entity/player_state.cpp
+  src/game/entity/player_state.h
+  src/game/entity/decorator/decorator.h
+  src/game/entity/decorator/lamp.cpp
+  src/game/entity/decorator/lamp.h
+  src/game/entity/decorator/wire.cpp
+  src/game/entity/decorator/wire.h
+  src/game/entity/obstacle/obstacle.h
+  src/game/entity/obstacle/snow_wall.cpp
+  src/game/entity/obstacle/snow_wall.h
+
+  src/game/render/depth.h
+
+  src/game/particle/particle_type.h
+  src/game/particle/particle_types.cpp
+  src/game/particle/particle_types.h
+  src/game/particle/sprite_particle.cpp
+  src/game/particle/sprite_particle.h
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h
+  src/game/asset/level_asset.cpp
+  src/game/asset/level_asset.h
+  src/game/asset/map_asset.cpp
+  src/game/asset/map_asset.h
+  src/game/asset/player_animation.cpp
+  src/game/asset/player_animation.h
+  src/game/asset/texture_atlas.cpp
+  src/game/asset/texture_atlas.h
 
+  src/game/map/level.cpp
+  src/game/map/level.h
+  src/game/map/map.cpp
+  src/game/map/map.h
+
+  src/game/scene/backdrop_painter.cpp
+  src/game/scene/backdrop_painter.h
+  src/game/scene/level_painter.cpp
+  src/game/scene/level_painter.h
+  src/game/scene/level_transition.cpp
+  src/game/scene/level_transition.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
 )

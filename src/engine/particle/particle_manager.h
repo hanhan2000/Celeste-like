@@ -1,0 +1,23 @@
+#pragma once
+
+#include "engine/particle/particle.h"
+
+#include <map>
+#include <memory>
+#include <vector>
+
+class Paint;
+
+class ParticleManager {
+private:
+  std::map<int, std::vector<std::unique_ptr<Particle>>> groups;
+
+public:
+  void add(int depth, std::unique_ptr<Particle> particle);
+
+  void update(float dt);
+
+  void draw(Paint &paint);
+
+  void clear();
+};

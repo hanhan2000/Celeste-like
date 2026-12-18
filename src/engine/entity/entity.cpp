@@ -1,58 +1,46 @@
 #include "entity.h"
-#include "engine/asset/animation.h"
+#include "engine/entity/attribute.h"
 #include "engine/physics/body.h"
 #include "engine/physics/vec.h"
-#include <string>
 
-EntityAnimationManager::EntityAnimationManager() {}
+Entity2D::~Entity2D() = default;
 
-void EntityAnimationManager::setAnimation(std::string state,
-                                          Animation *animation) {
-  this->animations.insert_or_assign(state, animation);
+float Entity2D::getX() const { return this->transform.getPosition().getX(); }
+
+void Entity2D::setX(float x) { this->transform.setPosition({x, this->getY()}); }
+
+float Entity2D::getY() const { return this->transform.getPosition().getY(); }
+
+void Entity2D::setY(float y) { this->transform.setPosition({this->getX(), y}); }
+
+void Entity2D::update(float) {}
+
+Transform2D &Entity2D::getTransform() { return this->transform; }
+
+const Transform2D &Entity2D::getTransform() const { return this->transform; }
+
+PhysicsEntity2D::PhysicsEntity2D() {
+  this->body = std::make_unique<Body2D>();
+
+  this->attribute = std::make_unique<SimpleAttribute>();
 }
 
-void EntityAnimationManager::play(const std::string &state, float dt) {
-  const auto it = this->animations.find(state);
+Attribute &PhysicsEntity2D::getAttribute() { return *this->attribute; }
 
-  if (it == this->animations.end() || it->second == nullptr)
-    return;
-
-  // 切换 EntityState
-  if (this->currentState != state) {
-    const auto current = this->animations.find(this->currentState);
-
-    if (current != this->animations.end() && current->second != nullptr)
-      current->second->clear();
-
-    this->currentState = state;
-  }
-
-  it->second->play(dt);
+const Attribute &PhysicsEntity2D::getAttribute() const {
+  return *this->attribute;
 }
 
-float SimpleEntity2D::getX() const { return this->body->getPosition().getX(); }
+float PhysicsEntity2D::getX() const { return this->body->getPosition().getX(); }
 
-void SimpleEntity2D::setX(float x) {
+void PhysicsEntity2D::setX(float x) {
   this->body->setPosition({x, this->getY()});
 }
 
-float SimpleEntity2D::getY() const { return this->body->getPosition().getY(); }
+float PhysicsEntity2D::getY() const { return this->body->getPosition().getY(); }
 
-void SimpleEntity2D::setY(float y) {
+void PhysicsEntity2D::setY(float y) {
   this->body->setPosition({this->getX(), y});
 }
 
-std::string SimpleEntity2D::getState() const { return this->state; }
-
-void SimpleEntity2D::setState(std::string state) { this->state = state; }
-
-Body2D *SimpleEntity2D::getBody() { return this->body; }
-
-void SimpleEntity2D::draw(Paint &paint) {
-  const Frame *frame = this->animationManager == nullptr
-                           ? nullptr
-                           : this->animationManager->getCurrentFrame();
-
-  paint.draw(frame->getSubtexture().getTexture()->getId(), this->getX(),
-             this->getY(), 50, 50);
-}
+Body2D *PhysicsEntity2D::getBody() { return this->body.get(); }
