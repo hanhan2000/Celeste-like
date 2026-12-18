@@ -5,7 +5,9 @@
 #include "engine/entity/entity.h"
 #include "engine/entity/state.h"
 #include "engine/physics/vec.h"
+#include "engine/render/color.h"
 #include "engine/render/paint.h"
+#include "game/entity/player_attribute.h"
 
 #include <memory>
 #include <string>
@@ -19,6 +21,13 @@ class PlayerHair {
 private:
   static constexpr int NODE_COUNT = 4;
 
+  static constexpr Color NORMAL_COLOR = Color::fromHex(0xAC3232);
+  static constexpr Color USED_COLOR = Color::fromHex(0x44B7FF);
+  static constexpr Color TWO_DASH_COLOR = Color::fromHex(0xFF6DEF);
+  static constexpr Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
+
+  static constexpr float FLASH_TIME = .05f;
+
   Texture *hairTexture = nullptr;
   Texture *bangsTexture = nullptr;
 
@@ -29,10 +38,18 @@ private:
   bool facingRight = false;
   bool initialized = false;
 
+  Color color = PlayerHair::NORMAL_COLOR;
+
+  int lastDashes = 0;
+  float flashTimer = 0.0f;
+  bool colorInitialized = false;
+
 public:
   explicit PlayerHair(AssetManager &assetManager);
 
   void update(float dt, const Vec2 &head, bool facingRight);
+
+  void updateColor(float dt, int dashes, int maxDashes);
 
   void present(float alpha, const Vec2 &head, bool facingRight);
 
@@ -57,8 +74,10 @@ private:
   bool left = false;
   bool right = false;
   bool up = false;
+  bool down = false;
   bool jump = false;
   bool jumpPressed = false;
+  bool dashPressed = false;
 
 public:
   bool getLeft() const { return this->left; }
@@ -70,6 +89,9 @@ public:
   bool getUp() const { return this->up; }
   void setUp(bool value) { this->up = value; }
 
+  bool getDown() const { return this->down; }
+  void setDown(bool value) { this->down = value; }
+
   bool getJump() const { return this->jump; }
   void setJump(bool value) { this->jump = value; }
 
@@ -80,6 +102,16 @@ public:
       return false;
 
     this->jumpPressed = false;
+    return true;
+  }
+
+  void setDashPressed(bool value) { this->dashPressed = value; }
+
+  bool consumeDashPressed() {
+    if (!this->dashPressed)
+      return false;
+
+    this->dashPressed = false;
     return true;
   }
 };
@@ -102,10 +134,27 @@ private:
 
   Vec2 renderPosition;
 
+  bool fastJump = false;
+
+  float jumpGraceTimer = 0.0f;
+  float jumpBufferTimer = 0.0f;
+
+  int dashes = 0;
+  float dashCooldownTimer = 0.0f;
+  float dashRefillCooldownTimer = 0.0f;
+  float dashBufferTimer = 0.0f;
+
+  void updateTimers(float dt);
+
+  void updateAnimationParameters();
+
 public:
   ~Player() override {}
 
   Player();
+
+  PlayerAttribute &getAttribute() override;
+  const PlayerAttribute &getAttribute() const override;
 
   void onAttach() override;
 
@@ -123,6 +172,22 @@ public:
   void setAnimationTrigger(const std::string &name);
 
   bool isBlocked(const Vec2 &direction) const;
+
+  bool canUseDash() const;
+  bool hasDashBuffered() const;
+  void consumeDashBuffer();
+
+  void consumeDash();
+  void setDashCooldownTimer(float value);
+  void setDashRefillCooldownTimer(float value);
+  void refillDash();
+  void onTransition();
+
+  bool hasJumpBuffered() const;
+  void consumeJumpBuffer();
+
+  float getJumpGraceTimer() const { return this->jumpGraceTimer; }
+  void setJumpGraceTimer(float value) { this->jumpGraceTimer = value; }
 
   Direction getDirection() const;
   void setDirection(Direction direction);

@@ -45,6 +45,8 @@ private:
 
   void moveBodies(float dt);
 
+  void detectGround();
+
   void detectePairs();
 
   SweepHit2D sweepBody(const Body2D &body, const Vec2 &motion) const;

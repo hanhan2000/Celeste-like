@@ -78,8 +78,10 @@ void Renderer::destroy() {
 }
 
 void Renderer::begin(int screenWidth, int screenHeight) {
+  constexpr Color clearColor{0.08f, 0.09f, 0.12f, 1.0f};
+
   glViewport(0, 0, screenWidth, screenHeight);
-  glClearColor(0.08f, 0.09f, 0.12f, 1.0f);
+  glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
   glClear(GL_COLOR_BUFFER_BIT);
 
   this->shader.use();
@@ -105,16 +107,19 @@ void Renderer::pushBatch(unsigned int texture, int depth) {
 
 void Renderer::pushQuad(unsigned int texture, float x, float y, float width,
                         float height, float uStart, float vStart, float uEnd,
-                        float vEnd, float r, float g, float b, float a,
-                        int depth) {
+                        float vEnd, const Color &color, int depth) {
   this->pushBatch(texture, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
-  this->vertices.push_back({x, y, uStart, vStart, r, g, b, a});
-  this->vertices.push_back({x + width, y, uEnd, vStart, r, g, b, a});
-  this->vertices.push_back({x + width, y + height, uEnd, vEnd, r, g, b, a});
-  this->vertices.push_back({x, y + height, uStart, vEnd, r, g, b, a});
+  this->vertices.push_back(
+      {x, y, uStart, vStart, color.r, color.g, color.b, color.a});
+  this->vertices.push_back(
+      {x + width, y, uEnd, vStart, color.r, color.g, color.b, color.a});
+  this->vertices.push_back({x + width, y + height, uEnd, vEnd, color.r,
+                            color.g, color.b, color.a});
+  this->vertices.push_back(
+      {x, y + height, uStart, vEnd, color.r, color.g, color.b, color.a});
 
   this->indices.push_back(base + 0);
   this->indices.push_back(base + 1);
@@ -165,33 +170,31 @@ void Renderer::flush() {
 }
 
 void Renderer::draw(unsigned int texture, float x, float y, float width,
-                    float height, float r, float g, float b, float a,
-                    int depth) {
-  this->pushQuad(texture, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f, r, g, b,
-                 a, depth);
+                    float height, const Color &color, int depth) {
+  this->pushQuad(texture, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f, color,
+                 depth);
 }
 
-void Renderer::drawRect(float x, float y, float width, float height, float r,
-                        float g, float b, float a, int depth) {
-  this->draw(0, x, y, width, height, r, g, b, a, depth);
+void Renderer::drawRect(float x, float y, float width, float height,
+                        const Color &color, int depth) {
+  this->draw(0, x, y, width, height, color, depth);
 }
 
 void Renderer::drawFrame(const RenderTarget &target, float x, float y,
                          float width, float height, int depth) {
   this->pushQuad(target.getColorTexture(), x, y, width, height, 0.0f, 1.0f,
-                 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, depth);
+                 1.0f, 0.0f, Color::WHITE, depth);
 }
 
 void Renderer::drawRegion(unsigned int texture, float x, float y, float width,
                           float height, float uStart, float vStart, float uEnd,
-                          float vEnd, float r, float g, float b, float a,
-                          int depth) {
-  this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd, r, g,
-                 b, a, depth);
+                          float vEnd, const Color &color, int depth) {
+  this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd,
+                 color, depth);
 }
 
 void Renderer::drawLine(float x1, float y1, float x2, float y2, float width,
-                        float r, float g, float b, float a, int depth) {
+                        const Color &color, int depth) {
   const float dx = x2 - x1;
   const float dy = y2 - y1;
   const float length = std::sqrt(dx * dx + dy * dy);
@@ -205,14 +208,14 @@ void Renderer::drawLine(float x1, float y1, float x2, float y2, float width,
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
-  this->vertices.push_back(
-      {x1 + normalX, y1 + normalY, 0.0f, 0.0f, r, g, b, a});
-  this->vertices.push_back(
-      {x2 + normalX, y2 + normalY, 0.0f, 0.0f, r, g, b, a});
-  this->vertices.push_back(
-      {x2 - normalX, y2 - normalY, 0.0f, 0.0f, r, g, b, a});
-  this->vertices.push_back(
-      {x1 - normalX, y1 - normalY, 0.0f, 0.0f, r, g, b, a});
+  this->vertices.push_back({x1 + normalX, y1 + normalY, 0.0f, 0.0f,
+                            color.r, color.g, color.b, color.a});
+  this->vertices.push_back({x2 + normalX, y2 + normalY, 0.0f, 0.0f,
+                            color.r, color.g, color.b, color.a});
+  this->vertices.push_back({x2 - normalX, y2 - normalY, 0.0f, 0.0f,
+                            color.r, color.g, color.b, color.a});
+  this->vertices.push_back({x1 - normalX, y1 - normalY, 0.0f, 0.0f,
+                            color.r, color.g, color.b, color.a});
 
   this->indices.push_back(base + 0);
   this->indices.push_back(base + 1);

@@ -153,8 +153,7 @@ void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
         continue;
 
       paint.draw(tile, originX + static_cast<float>(col) * 8.0f,
-                 originY + static_cast<float>(row) * 8.0f, 1.0f, 1.0f, 1.0f,
-                 1.0f, depth);
+                 originY + static_cast<float>(row) * 8.0f, Color::WHITE, depth);
     }
   }
 }
@@ -170,8 +169,7 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
 
     if (!decal.sway) {
       paint.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
-                 -decal.frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, 1.0f,
-                 depth);
+                 -decal.frame.getSourceHeight() * 0.5f, Color::WHITE, depth);
       paint.pop();
       continue;
     }
@@ -199,7 +197,7 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
 
       // 风偏移保持世界方向，镜像草也保持向左摆
       paint.draw(decal.slices[row], left + dx / decal.scaleX,
-                 top + static_cast<float>(row), 1.0f, 1.0f, 1.0f, 1.0f, depth);
+                 top + static_cast<float>(row), Color::WHITE, depth);
     }
 
     paint.pop();

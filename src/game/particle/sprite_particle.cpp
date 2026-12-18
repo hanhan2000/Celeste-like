@@ -85,7 +85,7 @@ void SpriteParticle::draw(Paint &paint, int depth) {
   paint.push(this->renderPosition.getX(), this->renderPosition.getY(), size,
              size);
   paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
-             -this->frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, alpha,
-             depth);
+             -this->frame.getSourceHeight() * 0.5f,
+             Color::WHITE.withAlpha(alpha), depth);
   paint.pop();
 }

@@ -220,6 +220,8 @@ void Map::update(float dt) {
     Level *target = findExitTarget(this->levels, this->activeLevel,
                                    this->player.getCenter());
     if (target != nullptr) {
+      this->player.onTransition();
+
       Body2D *body = this->player.getBody();
 
       this->savedPlayerMode = body->getMode();

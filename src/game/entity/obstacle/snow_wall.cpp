@@ -234,7 +234,7 @@ void SnowWall::draw(Paint &paint) {
                      static_cast<float>(col) * 8.0f,
                  position.getY() + this->shakeOffset.getY() +
                      static_cast<float>(row) * 8.0f,
-                 1.0f, 1.0f, 1.0f, 1.0f, depth);
+                 Color::WHITE, depth);
     }
   }
 }

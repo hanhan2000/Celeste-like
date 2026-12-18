@@ -1,6 +1,8 @@
 #include "physics.h"
 #include "engine/physics/body.h"
 #include "engine/physics/vec.h"
+
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -13,6 +15,7 @@ void Physics2D::step(float dt) {
   this->clearFlag(dt);
   this->integrate(dt);
   this->moveBodies(dt);
+  this->detectGround();
   this->detectePairs();
 }
 
@@ -36,10 +39,17 @@ void Physics2D::integrate(float dt) {
       continue;
 
     Vec2 &vel = body->getVelocity();
-    vel += this->gravity * (body->getGravityScale() * dt);
+    const float gravityScale = body->getGravityScale();
+    const float step = this->gravity.getY() * gravityScale * dt;
+    const float maxFallSpeed = body->getMaxFallSpeed();
 
-    if (vel.getY() > 160.0f)
-      vel.setY(160.0f);
+    // 终速是逼近目标而非硬截断，保留 dash 结束时的向下动量
+    if (vel.getY() < maxFallSpeed)
+      vel.setY(std::min(vel.getY() + step, maxFallSpeed));
+    else if (vel.getY() > maxFallSpeed)
+      vel.setY(std::max(vel.getY() - step, maxFallSpeed));
+
+    vel.setX(vel.getX() + this->gravity.getX() * gravityScale * dt);
   }
 }
 
@@ -79,6 +89,19 @@ void Physics2D::moveBodies(float dt) {
     } else {
       pos.setY(pos.getY() + vertical.getY());
     }
+  }
+}
+
+void Physics2D::detectGround() {
+  for (auto *body : this->bodies) {
+    if (body->getMode() != BodyMode::DYNAMIC)
+      continue;
+
+    if (body->getGrounded() || body->getVelocity().getY() < 0.0f)
+      continue;
+
+    if (this->isBlocked(*body, {0.0f, 1.0f}))
+      body->setGrounded(true);
   }
 }
 

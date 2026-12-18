@@ -50,8 +50,8 @@ protected:
 public:
   PhysicsEntity2D();
 
-  Attribute &getAttribute();
-  const Attribute &getAttribute() const;
+  virtual Attribute &getAttribute();
+  virtual const Attribute &getAttribute() const;
 
   float getX() const override;
   void setX(float x) override;

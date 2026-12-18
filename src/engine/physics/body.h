@@ -3,6 +3,8 @@
 #include "engine/physics/collider.h"
 #include "engine/physics/vec.h"
 
+#include <limits>
+
 // 考虑是否采用其他方式描述
 enum BodyMode { STATIC, DYNAMIC, KINEMATIC };
 
@@ -18,6 +20,8 @@ private:
   Vec2 previousPosition;
 
   float gravityScale = 1.0f;
+
+  float maxFallSpeed = std::numeric_limits<float>::infinity();
 
   bool grounded = false;
   bool wasGrounded = false;
@@ -42,6 +46,11 @@ public:
   float getGravityScale() { return this->gravityScale; }
   void setGravityScale(float gravityScale) {
     this->gravityScale = gravityScale;
+  }
+
+  float getMaxFallSpeed() const { return this->maxFallSpeed; }
+  void setMaxFallSpeed(float maxFallSpeed) {
+    this->maxFallSpeed = maxFallSpeed;
   }
 
   Collider2D &getCollider() { return this->collider; }

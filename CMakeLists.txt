@@ -39,6 +39,7 @@ add_library(engine STATIC
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
+  src/engine/render/color.h
   src/engine/render/renderer.cpp
   src/engine/render/renderer.h
   src/engine/render/render_service.cpp
@@ -125,6 +126,7 @@ add_executable(Celeste-like
 
   src/game/entity/player.cpp
   src/game/entity/player.h
+  src/game/entity/player_attribute.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/decorator/decorator.h

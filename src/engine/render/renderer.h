@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/render/color.h"
 #include "engine/render/render_target.h"
 #include "engine/window/window.h"
 #include "shader.h"
@@ -38,7 +39,7 @@ private:
 
   void pushQuad(unsigned int texture, float x, float y, float width,
                 float height, float uStart, float vStart, float uEnd,
-                float vEnd, float r, float g, float b, float a, int depth);
+                float vEnd, const Color &color, int depth);
 
 public:
   bool create(const std::string &vertexPath, const std::string &fragmentPath);
@@ -50,11 +51,10 @@ public:
   void flush();
 
   void draw(unsigned int texture, float x, float y, float width, float height,
-            float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f,
-            int depth = 0);
+            const Color &color = Color::WHITE, int depth = 0);
 
-  void drawRect(float x, float y, float width, float height, float r, float g,
-                float b, float a, int depth = 0);
+  void drawRect(float x, float y, float width, float height,
+                const Color &color = Color::WHITE, int depth = 0);
 
   // void drawSprite(const Texture &texture, float x, float y);
 
@@ -63,10 +63,9 @@ public:
 
   void drawRegion(unsigned int texture, float x, float y, float width,
                   float height, float uStart, float vStart, float uEnd,
-                  float vEnd, float r = 1.0f, float g = 1.0f, float b = 1.0f,
-                  float a = 1.0, int depth = 0);
+                  float vEnd, const Color &color = Color::WHITE,
+                  int depth = 0);
 
   void drawLine(float x1, float y1, float x2, float y2, float width,
-                float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f,
-                int depth = 0);
+                const Color &color = Color::WHITE, int depth = 0);
 };

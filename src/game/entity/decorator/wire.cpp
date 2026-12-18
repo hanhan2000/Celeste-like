@@ -40,9 +40,7 @@ void Wire::draw(Paint &paint) {
 
   const int depth = static_cast<int>(this->above ? GameDepth::WireAbove
                                                  : GameDepth::WireBelow);
-  constexpr float red = 0x59 / 255.0f;
-  constexpr float green = 0x58 / 255.0f;
-  constexpr float blue = 0x66 / 255.0f;
+  constexpr Color color = Color::fromHex(0x595866);
   constexpr int segments = 16;
 
   Vec2 previous = begin;
@@ -53,7 +51,7 @@ void Wire::draw(Paint &paint) {
                        control * (2.0f * inverse * t) + end * (t * t);
 
     paint.drawLine(previous.getX(), previous.getY(), point.getX(), point.getY(),
-                   1.0f, red, green, blue, 1.0f, depth);
+                   1.0f, color, depth);
     previous = point;
   }
 }
