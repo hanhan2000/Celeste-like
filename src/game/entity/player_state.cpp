@@ -12,6 +12,8 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   Body2D *body = player.getBody();
   const bool grounded = body->getGrounded();
 
+  body->setMaxFallSpeed(attribute.getMaxFallSpeed());
+
   float inputX = 0.0f;
 
   if (input.getLeft())
@@ -49,8 +51,23 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
     this->varJumpTimer = .2f;
     player.setJumpGraceTimer(0.0f);
+    player.resetWallSlideTimer();
 
     player.setAnimationTrigger("jump");
+  }
+
+  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+  if (!grounded && inputX == facing && !input.getDown() && vel.getY() >= 0.0f &&
+      player.getWallSlideTimer() > 0.0f && player.isBlocked({facing, 0.0f})) {
+    const float amount = std::clamp(
+        player.getWallSlideTimer() / attribute.getWallSlideTime(), 0.0f, 1.0f);
+    const float maxFall =
+        attribute.getMaxFallSpeed() +
+        (attribute.getWallSlideStartMax() - attribute.getMaxFallSpeed()) *
+            amount;
+
+    body->setMaxFallSpeed(maxFall);
+    player.setWallSlideDir(static_cast<int>(facing));
   }
 
   if (this->varJumpTimer > 0.0f && input.getJump()) {
@@ -75,9 +92,12 @@ void PlayerDashState::enter(Player &player) {
   player.consumeDash();
   player.setDashCooldownTimer(attribute.getDashCooldown());
   player.setDashRefillCooldownTimer(attribute.getDashRefillCooldown());
+  player.resetWallSlideTimer();
+  player.setWallSlideDir(0);
 
   Body2D *body = player.getBody();
   body->setGravityScale(0.0f);
+  body->setMaxFallSpeed(attribute.getMaxFallSpeed());
   body->getVelocity() = Vec2{};
 
   player.setAnimationTrigger("dash");

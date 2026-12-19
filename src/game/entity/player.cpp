@@ -10,6 +10,7 @@
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
+#include "game/event/player_wall_slide.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -166,6 +167,7 @@ Player::Player() {
   this->renderPosition = this->body->getPosition();
 
   this->dashes = this->getAttribute().getMaxDashes();
+  this->wallSlideTimer = this->getAttribute().getWallSlideTime();
 
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
@@ -210,6 +212,8 @@ void Player::onAttach() {
       assets->get<PlayerAnimation>("animation/player/fallFast.json");
   PlayerAnimation *dash =
       assets->get<PlayerAnimation>("animation/player/dash.json");
+  PlayerAnimation *wallSlide =
+      assets->get<PlayerAnimation>("animation/player/wallSlide.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -220,6 +224,7 @@ void Player::onAttach() {
   this->animator.addState({"fallSlow", fallSlow});
   this->animator.addState({"fallFast", fallFast});
   this->animator.addState({"dash", dash});
+  this->animator.addState({"wallSlide", wallSlide});
 
   // dash 与起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
   this->animator.addTransition(
@@ -234,6 +239,23 @@ void Player::onAttach() {
        "jumpSlow",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
+
+  // 扒墙下滑优先于起跳/下落动画，但低于 dash 和起跳触发器
+  auto addWallSlideEntry = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from,
+         "wallSlide",
+         {{"wallSliding", AnimationConditionOp::BOOL_TRUE}}});
+  };
+  addWallSlideEntry("idle");
+  addWallSlideEntry("run");
+  addWallSlideEntry("push");
+  addWallSlideEntry("lookup");
+  addWallSlideEntry("jumpSlow");
+  addWallSlideEntry("jumpFast");
+  addWallSlideEntry("fallSlow");
+  addWallSlideEntry("fallFast");
+  addWallSlideEntry("dash");
 
   this->animator.addTransition(
       {"jumpSlow",
@@ -275,6 +297,12 @@ void Player::onAttach() {
   addLandingTransitions("jumpFast");
   addLandingTransitions("fallSlow");
   addLandingTransitions("fallFast");
+  addLandingTransitions("wallSlide");
+  this->animator.addTransition(
+      {"wallSlide",
+       "fallSlow",
+       {{"falling", AnimationConditionOp::BOOL_TRUE},
+        {"wallSliding", AnimationConditionOp::BOOL_FALSE}}});
 
   this->animator.addTransition(
       {"idle", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
@@ -398,6 +426,13 @@ void Player::bind(InputController &inputController) {
 void Player::update(float dt) {
   this->updateTimers(dt);
   this->stateMachine.update(*this, dt);
+
+  if (this->events != nullptr && this->wallSlideDir != 0 &&
+      this->wallSlideTimer >
+          this->getAttribute().getWallSlideTime() * .65f)
+    this->events->emit(
+        PlayerWallSlideEvent(this->getCenter(), this->wallSlideDir));
+
   this->updateAnimationParameters();
   this->animator.update(dt);
 }
@@ -538,6 +573,8 @@ void Player::onTransition() {
   this->fastJump = false;
   this->jumpGraceTimer = 0.0f;
   this->jumpBufferTimer = 0.0f;
+  this->resetWallSlideTimer();
+  this->wallSlideDir = 0;
 
   this->refillDash();
   this->dashCooldownTimer = 0.0f;
@@ -579,6 +616,18 @@ void Player::updateTimers(float dt) {
     this->dashRefillCooldownTimer -= dt;
   else if (this->body->getGrounded() && this->dashes < attribute.getMaxDashes())
     this->dashes = attribute.getMaxDashes();
+
+  if (this->wallSlideDir != 0) {
+    this->wallSlideTimer = std::max(0.0f, this->wallSlideTimer - dt);
+    this->wallSlideDir = 0;
+  }
+
+  if (this->body->getGrounded())
+    this->resetWallSlideTimer();
+}
+
+void Player::resetWallSlideTimer() {
+  this->wallSlideTimer = this->getAttribute().getWallSlideTime();
 }
 
 void Player::updateAnimationParameters() {
@@ -601,6 +650,7 @@ void Player::updateAnimationParameters() {
       grounded && inputX != 0.0f && this->isBlocked({inputX, 0.0f});
   const bool moving = inputX != 0.0f;
   const bool falling = !grounded && velocity.getY() >= 0.0f;
+  const bool wallSliding = !grounded && this->wallSlideDir != 0;
 
   this->animator.setBool("moving", moving);
   this->animator.setBool("pushing", pushing);
@@ -608,6 +658,7 @@ void Player::updateAnimationParameters() {
   this->animator.setBool("grounded", grounded);
   this->animator.setBool("falling", falling);
   this->animator.setBool("fastJump", this->fastJump);
+  this->animator.setBool("wallSliding", wallSliding);
 }
 
 Direction Player::getDirection() const { return this->direction; }

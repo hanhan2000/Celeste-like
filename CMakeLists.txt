@@ -138,6 +138,11 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
 
+  src/game/event/player_wall_slide.h
+
+  src/game/listener/particle_listener.cpp
+  src/game/listener/particle_listener.h
+
   src/game/render/depth.h
 
   src/game/particle/particle_type.h

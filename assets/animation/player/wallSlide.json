@@ -1,0 +1,36 @@
+{
+  "id": "wallSlide",
+  "loop": true,
+  "origin": [
+    16,
+    32
+  ],
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [
+        174,
+        136,
+        10,
+        11
+      ],
+      "offset": [
+        -11,
+        -20
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "hair": {
+        "offset": [
+          0,
+          -2
+        ],
+        "frame": 0
+      },
+      "in": 0.0,
+      "out": 0.1
+    }
+  ]
+}

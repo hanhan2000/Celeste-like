@@ -144,6 +144,9 @@ private:
   float dashRefillCooldownTimer = 0.0f;
   float dashBufferTimer = 0.0f;
 
+  float wallSlideTimer = 0.0f;
+  int wallSlideDir = 0; // -1 左墙，0 未扒墙，1 右墙
+
   void updateTimers(float dt);
 
   void updateAnimationParameters();
@@ -188,6 +191,12 @@ public:
 
   float getJumpGraceTimer() const { return this->jumpGraceTimer; }
   void setJumpGraceTimer(float value) { this->jumpGraceTimer = value; }
+
+  float getWallSlideTimer() const { return this->wallSlideTimer; }
+  void resetWallSlideTimer();
+
+  int getWallSlideDir() const { return this->wallSlideDir; }
+  void setWallSlideDir(int direction) { this->wallSlideDir = direction; }
 
   Direction getDirection() const;
   void setDirection(Direction direction);

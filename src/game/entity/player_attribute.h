@@ -5,6 +5,9 @@
 class PlayerAttribute : public SimpleAttribute {
 private:
   float maxFallSpeed = 160.0f;
+  float wallSlideStartMax = 20.0f;
+  float wallSlideTime = 1.2f;
+
   int maxDashes = 1;
 
   float dashSpeed = 240.0f;
@@ -25,6 +28,9 @@ public:
   }
 
   float getMaxFallSpeed() const { return this->maxFallSpeed; }
+  float getWallSlideStartMax() const { return this->wallSlideStartMax; }
+  float getWallSlideTime() const { return this->wallSlideTime; }
+
   int getMaxDashes() const { return this->maxDashes; }
 
   float getDashSpeed() const { return this->dashSpeed; }
