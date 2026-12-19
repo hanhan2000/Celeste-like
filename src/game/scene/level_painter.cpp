@@ -140,7 +140,7 @@ LevelPainter::buildDecals(const std::vector<DecalData> &decals,
   return result;
 }
 
-void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
+void LevelPainter::drawTiles(Canvas2D &canvas, int cols, int rows,
                              const std::vector<Subtexture> &tiles,
                              float originX, float originY, int depth) const {
   if (cols <= 0 || rows <= 0 || tiles.size() < static_cast<size_t>(cols) * rows)
@@ -152,25 +152,25 @@ void LevelPainter::drawTiles(Paint &paint, int cols, int rows,
       if (tile.isEmpty())
         continue;
 
-      paint.draw(tile, originX + static_cast<float>(col) * 8.0f,
+      canvas.draw(tile, originX + static_cast<float>(col) * 8.0f,
                  originY + static_cast<float>(row) * 8.0f, Color::WHITE, depth);
     }
   }
 }
 
-void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
+void LevelPainter::drawDecals(Canvas2D &canvas, const std::vector<Decal> &decals,
                               float originX, float originY, int depth) const {
   for (const Decal &decal : decals) {
     if (decal.scaleX == 0.0f || decal.scaleY == 0.0f)
       continue;
 
-    paint.push(originX + decal.x, originY + decal.y, decal.scaleX,
+    canvas.push(originX + decal.x, originY + decal.y, decal.scaleX,
                decal.scaleY);
 
     if (!decal.sway) {
-      paint.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
+      canvas.draw(decal.frame, -decal.frame.getSourceWidth() * 0.5f,
                  -decal.frame.getSourceHeight() * 0.5f, Color::WHITE, depth);
-      paint.pop();
+      canvas.pop();
       continue;
     }
 
@@ -196,11 +196,11 @@ void LevelPainter::drawDecals(Paint &paint, const std::vector<Decal> &decals,
                        weight * swayOffset;
 
       // 风偏移保持世界方向，镜像草也保持向左摆
-      paint.draw(decal.slices[row], left + dx / decal.scaleX,
+      canvas.draw(decal.slices[row], left + dx / decal.scaleX,
                  top + static_cast<float>(row), Color::WHITE, depth);
     }
 
-    paint.pop();
+    canvas.pop();
   }
 }
 
@@ -208,30 +208,30 @@ void LevelPainter::update(double dt) {
   this->elapsed += static_cast<float>(dt);
 }
 
-void LevelPainter::draw(Paint &paint) const {
+void LevelPainter::draw(Canvas2D &canvas) {
   if (this->level == nullptr)
     return;
 
   const float originX = static_cast<float>(this->level->getX());
   const float originY = static_cast<float>(this->level->getY());
 
-  this->drawTiles(paint, this->backgroundTiles.cols, this->backgroundTiles.rows,
+  this->drawTiles(canvas, this->backgroundTiles.cols, this->backgroundTiles.rows,
                   this->backgroundTiles.tiles, originX, originY,
                   static_cast<int>(GameDepth::MapBackgroundTerrain));
-  this->drawTiles(paint, this->backgroundScenery.cols,
+  this->drawTiles(canvas, this->backgroundScenery.cols,
                   this->backgroundScenery.rows, this->backgroundScenery.tiles,
                   originX, originY,
                   static_cast<int>(GameDepth::MapBackgroundTerrain));
-  this->drawDecals(paint, this->backgroundDecals, originX, originY,
+  this->drawDecals(canvas, this->backgroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapBackgroundDecals));
 
-  this->drawTiles(paint, this->foregroundTiles.cols, this->foregroundTiles.rows,
+  this->drawTiles(canvas, this->foregroundTiles.cols, this->foregroundTiles.rows,
                   this->foregroundTiles.tiles, originX, originY,
                   static_cast<int>(GameDepth::MapForegroundTerrain));
-  this->drawTiles(paint, this->foregroundScenery.cols,
+  this->drawTiles(canvas, this->foregroundScenery.cols,
                   this->foregroundScenery.rows, this->foregroundScenery.tiles,
                   originX, originY,
                   static_cast<int>(GameDepth::MapForegroundTerrain));
-  this->drawDecals(paint, this->foregroundDecals, originX, originY,
+  this->drawDecals(canvas, this->foregroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapForegroundDecals));
 }

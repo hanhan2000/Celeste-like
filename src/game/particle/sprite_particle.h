@@ -25,5 +25,5 @@ public:
                                                 std::mt19937 &random);
 
   void update(float dt) override;
-  void draw(Paint &paint, int depth) override;
+  void draw(Canvas2D &canvas, int depth) override;
 };

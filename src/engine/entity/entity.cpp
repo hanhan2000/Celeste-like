@@ -1,7 +1,7 @@
 #include "entity.h"
 #include "engine/entity/attribute.h"
-#include "engine/physics/body.h"
-#include "engine/physics/vec.h"
+#include "engine/physics/body2d.h"
+#include "engine/math/vec.h"
 
 Entity2D::~Entity2D() = default;
 

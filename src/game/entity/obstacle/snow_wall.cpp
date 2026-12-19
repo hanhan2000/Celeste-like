@@ -1,11 +1,13 @@
 #include "game/entity/obstacle/snow_wall.h"
 
+#include "engine/render/canvas2d.h"
 #include "engine/asset/asset.h"
 #include "engine/event/event_manager.h"
 #include "engine/scenes/scene.h"
 #include "game/entity/player.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
+#include "game/physics_layers.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -14,11 +16,10 @@
 
 SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
                    float height)
-    : start(start), end(end) {
-  this->body->getCollider().setSize({width, height});
-  this->body->setMode(BodyMode::KINEMATIC);
-  this->body->setCollidesTerrian(false);
-  this->body->setSolid(true);
+  : start(start), end(end) {
+  this->body->addBoxCollider({width, height});
+  this->body->setMode(BodyMode::Kinematic);
+  this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
   this->body->setPosition(this->start);
   this->renderPosition = this->start;
 
@@ -44,20 +45,18 @@ void SnowWall::onAttach() {
     return;
   }
 
-  const Vec2 &size = this->body->getCollider().getSize();
+  const Vec2 size = this->body->getBoundsSize();
   this->tiles = autotiler.generateBox('3', static_cast<int>(size.getX() / 8.0f),
                                       static_cast<int>(size.getY() / 8.0f));
 }
 
 bool SnowWall::playerInTrigger(const Body2D &body) const {
-  const Collider2D &collider = body.getCollider();
-  const Vec2 position = body.getPosition() + collider.getOffset();
-  const Vec2 &size = collider.getSize();
+  const AABB2D bounds = body.getBounds();
 
-  return position.getX() < this->triggerRight &&
-         position.getX() + size.getX() > this->triggerLeft &&
-         position.getY() < this->triggerBottom &&
-         position.getY() + size.getY() > this->triggerTop;
+  return bounds.min.getX() < this->triggerRight &&
+         bounds.max.getX() > this->triggerLeft &&
+         bounds.min.getY() < this->triggerBottom &&
+         bounds.max.getY() > this->triggerTop;
 }
 
 void SnowWall::checkTrigger(Player &player) {
@@ -107,7 +106,7 @@ void SnowWall::startFalling() {
     return;
 
   events->emit(SnowWallFallEvent(this->body->getPosition(),
-                                 this->body->getCollider().getSize()));
+                                 this->body->getBoundsSize()));
 
   // TODO: 原版抖动结束音效
 }
@@ -157,7 +156,7 @@ void SnowWall::update(float dt) {
       return;
 
     events->emit(SnowWallLandEvent(this->body->getPosition(),
-                                   this->body->getCollider().getSize()));
+                                   this->body->getBoundsSize()));
 
     // TODO: 原版落地音效与镜头震动
     return;
@@ -171,7 +170,7 @@ void SnowWall::update(float dt) {
   this->body->getVelocity() = (target - position) * (1.0f / dt);
 }
 
-void SnowWall::draw(Paint &paint) {
+void SnowWall::draw(Canvas2D &canvas) {
   const Vec2 &position = this->renderPosition;
   const int depth = static_cast<int>(GameDepth::SnowWall);
 
@@ -182,19 +181,16 @@ void SnowWall::draw(Paint &paint) {
       if (tile.isEmpty())
         continue;
 
-      paint.draw(tile,
-                 position.getX() + this->shakeOffset.getX() +
-                     static_cast<float>(col) * 8.0f,
-                 position.getY() + this->shakeOffset.getY() +
-                     static_cast<float>(row) * 8.0f,
-                 Color::WHITE, depth);
+      canvas.draw(tile,
+                  position.getX() + this->shakeOffset.getX() +
+                      static_cast<float>(col) * 8.0f,
+                  position.getY() + this->shakeOffset.getY() +
+                      static_cast<float>(row) * 8.0f,
+                  Color::WHITE, depth);
     }
   }
 }
 
 void SnowWall::present(float alpha) {
-  const Vec2 &previous = this->body->getPreviousPosition();
-  const Vec2 &position = this->body->getPosition();
-
-  this->renderPosition = previous + (position - previous) * alpha;
+  this->renderPosition = this->body->getRenderPosition(alpha);
 }

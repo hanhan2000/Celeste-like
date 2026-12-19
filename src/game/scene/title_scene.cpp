@@ -7,6 +7,8 @@
 #include "engine/engine.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
+#include "engine/render/canvas2d.h"
+#include "engine/render/canvas_item.h"
 #include "game/asset/texture_atlas.h"
 #include "game/scene/scene.h"
 
@@ -36,6 +38,37 @@ const Color SELECTED_COLOR = Color::WHITE;
 
 } // namespace
 
+class TitleCanvasItem : public CanvasItem {
+private:
+  TitleScene &scene;
+
+public:
+  explicit TitleCanvasItem(TitleScene &scene) : scene(scene) {}
+
+  void draw(Canvas2D &canvas) override {
+    canvas.drawRect(0.0f, 0.0f, VIEW_WIDTH, VIEW_HEIGHT, BACKGROUND_COLOR,
+                    BACKGROUND_DEPTH);
+
+    if (this->scene.logo != nullptr)
+      canvas.draw(*this->scene.logo, 0.0f, 0.0f, Color::WHITE, LOGO_DEPTH);
+
+    if (this->scene.menuFont == nullptr)
+      return;
+
+    const std::vector<Menu::Item> &items = this->scene.menu.getItems();
+    const std::size_t selected = this->scene.menu.getSelectedIndex();
+    const float step = this->scene.menuFont->getLineHeight() + MENU_LINE_GAP;
+
+    for (std::size_t i = 0; i < items.size(); i++) {
+      const Color color = i == selected ? SELECTED_COLOR : MENU_COLOR;
+
+      canvas.drawString(*this->scene.menuFont, items[i].label, MENU_X,
+                        MENU_Y + static_cast<float>(i) * step, color,
+                        MENU_DEPTH);
+    }
+  }
+};
+
 TitleScene::TitleScene() {
   this->addService<TextureAtlas>("atlases/Gui0/index.json");
 
@@ -54,11 +87,12 @@ TitleScene::TitleScene() {
   this->menu.addItem("退出", [this] { this->getEngine().quit(); });
 }
 
+TitleScene::~TitleScene() = default;
+
 ViewportConfig TitleScene::getViewportConfig() const {
   return ViewportConfig{
       .width = 1920,
       .height = 1080,
-      .useRenderTarget = true,
       .pixelSnap = true,
       .fit = ViewportConfig::Fit::CONTINUOUS,
       .filter = ViewportConfig::Filter::LINEAR,
@@ -75,6 +109,9 @@ void TitleScene::open() {
 
   this->logo = atlas->get("logo");
   this->menuFont = assets->get<BitmapFont>("fonts/chinese.json");
+
+  this->canvasItem = std::make_unique<TitleCanvasItem>(*this);
+  this->canvasItem->attach(this->getRenderSpace());
 
   this->musicHandle = INVALID_AUDIO_HANDLE;
 
@@ -107,25 +144,3 @@ void TitleScene::open() {
 void TitleScene::update(double) {}
 
 void TitleScene::present(const RenderFrame &) {}
-
-void TitleScene::render(Paint &paint) {
-  paint.drawRect(0.0f, 0.0f, VIEW_WIDTH, VIEW_HEIGHT, BACKGROUND_COLOR,
-                 BACKGROUND_DEPTH);
-
-  if (this->logo != nullptr)
-    paint.draw(*this->logo, 0.0f, 0.0f, Color::WHITE, LOGO_DEPTH);
-
-  if (this->menuFont == nullptr)
-    return;
-
-  const std::vector<Menu::Item> &items = this->menu.getItems();
-  const std::size_t selected = this->menu.getSelectedIndex();
-  const float step = this->menuFont->getLineHeight() + MENU_LINE_GAP;
-
-  for (std::size_t i = 0; i < items.size(); i++) {
-    const Color color = i == selected ? SELECTED_COLOR : MENU_COLOR;
-
-    paint.drawString(*this->menuFont, items[i].label, MENU_X,
-                     MENU_Y + static_cast<float>(i) * step, color, MENU_DEPTH);
-  }
-}

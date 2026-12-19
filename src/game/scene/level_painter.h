@@ -1,14 +1,15 @@
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/render/paint.h"
+#include "engine/render/canvas2d.h"
+#include "engine/render/canvas_item.h"
 #include "game/asset/autotiler.h"
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 
 #include <vector>
 
-class LevelPainter {
+class LevelPainter : public CanvasItem {
 private:
   struct Scenery {
     int cols = 0;
@@ -46,12 +47,12 @@ private:
   std::vector<Decal> buildDecals(const std::vector<DecalData> &decals,
                                  const TextureAtlas &atlas) const;
 
-  void drawTiles(Paint &paint, int cols, int rows,
+  void drawTiles(Canvas2D &canvas, int cols, int rows,
                  const std::vector<Subtexture> &tiles, float originX,
                  float originY, int depth) const;
 
-  void drawDecals(Paint &paint, const std::vector<Decal> &decals, float originX,
-                  float originY, int depth) const;
+  void drawDecals(Canvas2D &canvas, const std::vector<Decal> &decals,
+                  float originX, float originY, int depth) const;
 
 public:
   bool load(AssetManager &assetManager, const LevelAsset &level,
@@ -59,5 +60,5 @@ public:
 
   void update(double dt);
 
-  void draw(Paint &paint) const;
+  void draw(Canvas2D &canvas) override;
 };

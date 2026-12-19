@@ -169,10 +169,7 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
 } // namespace
 
 Map::Map(const MapAsset &mapAsset, Scene &scene)
-    : scene(scene), physics(*scene.getService<Physics2D>()),
-      player(scene.createEntity<Player>()) {
-  this->physics.addBody(this->player.getBody());
-
+    : scene(scene), player(scene.createEntity<Player>()) {
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
     this->levels[i] =
@@ -181,10 +178,14 @@ Map::Map(const MapAsset &mapAsset, Scene &scene)
   connectAdjacentLevels(this->levels);
   setActiveLevel(this->activeLevel, *this->levels[1]);
 
+  for (std::size_t i = 0; i < this->levels.size(); i++)
+    this->levels[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
+  this->player.setOrder(100000000);
+
   const std::optional<Vec2> spawn =
       findDefaultSpawnPoint(this->activeLevel->getAsset());
   if (spawn.has_value()) {
-    const Vec2 &size = this->player.getBody()->getCollider().getSize();
+    const Vec2 size = this->player.getBody()->getBoundsSize();
 
     this->player.getBody()->setPosition(
         {spawn->getX() - size.getX() * .5f, spawn->getY() - size.getY()});
@@ -194,8 +195,6 @@ Map::Map(const MapAsset &mapAsset, Scene &scene)
 Map::~Map() {
   if (this->activeLevel != nullptr)
     this->activeLevel->deactivate();
-
-  this->physics.removeBody(this->player.getBody());
 }
 
 void Map::update(float dt) {
@@ -206,7 +205,7 @@ void Map::update(float dt) {
       Body2D *body = this->player.getBody();
 
       body->setMode(this->savedPlayerMode);
-      body->setGrounded(this->savedPlayerGrounded);
+      this->player.getController().setGrounded(this->savedPlayerGrounded);
 
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = false;
@@ -215,8 +214,11 @@ void Map::update(float dt) {
 
   if (!this->levelSwitching) {
     this->player.update(dt);
-    this->physics.step(dt);
+  }
+}
 
+void Map::postPhysics(float dt) {
+  if (!this->levelSwitching) {
     Level *target = findExitTarget(this->levels, this->activeLevel,
                                    this->player.getCenter());
     if (target != nullptr) {
@@ -225,15 +227,13 @@ void Map::update(float dt) {
       Body2D *body = this->player.getBody();
 
       this->savedPlayerMode = body->getMode();
-      this->savedPlayerGrounded = body->getGrounded();
-      body->setMode(BodyMode::STATIC);
+      this->savedPlayerGrounded = this->player.getController().isGrounded();
+      body->setMode(BodyMode::Static);
 
       setActiveLevel(this->activeLevel, *target);
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
     }
-  } else {
-    this->physics.step(dt);
   }
 
   this->activeLevel->update(dt, this->player);
@@ -245,7 +245,7 @@ void Map::present(float alpha) {
   this->activeLevel->present(alpha);
 }
 
-void Map::render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize) {
+void Map::updateVisibility(const Vec2 &viewPosition, const Vec2 &viewSize) {
   const float viewLeft = viewPosition.getX();
   const float viewTop = viewPosition.getY();
   const float viewRight = viewLeft + viewSize.getX();
@@ -261,14 +261,10 @@ void Map::render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize) {
     const float right = left + static_cast<float>(asset.getWidth());
     const float bottom = top + static_cast<float>(asset.getHeight());
 
-    if (right <= viewLeft || left >= viewRight || bottom <= viewTop ||
-        top >= viewBottom)
-      continue;
-
-    level->render(paint);
+    const bool visible = !(right <= viewLeft || left >= viewRight ||
+                           bottom <= viewTop || top >= viewBottom);
+    level->setVisible(visible);
   }
-
-  this->player.draw(paint);
 }
 
 bool Map::isSwitchingLevel() const { return this->levelSwitching; }

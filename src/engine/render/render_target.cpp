@@ -1,8 +1,9 @@
 #include "render_target.h"
+
 #include <cstdio>
 #include <glad/gl.h>
 
-bool RenderTarget::create(int width, int height, bool linear) {
+bool RenderTarget::create(const RenderTargetConfig &config) {
   this->destroy();
 
   glGenFramebuffers(1, &this->fbo);
@@ -10,10 +11,15 @@ bool RenderTarget::create(int width, int height, bool linear) {
 
   glGenTextures(1, &this->colorTexture);
   glBindTexture(GL_TEXTURE_2D, this->colorTexture);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA,
-               GL_UNSIGNED_BYTE, nullptr);
 
-  const int filter = linear ? GL_LINEAR : GL_NEAREST;
+  if (config.format == RenderTargetFormat::RGBA16F)
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, config.width, config.height, 0,
+                 GL_RGBA, GL_FLOAT, nullptr);
+  else
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, config.width, config.height, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+  const int filter = config.linear ? GL_LINEAR : GL_NEAREST;
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -21,6 +27,15 @@ bool RenderTarget::create(int width, int height, bool linear) {
 
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                          this->colorTexture, 0);
+
+  if (config.depth) {
+    glGenRenderbuffers(1, &this->depthBuffer);
+    glBindRenderbuffer(GL_RENDERBUFFER, this->depthBuffer);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, config.width,
+                          config.height);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                              GL_RENDERBUFFER, this->depthBuffer);
+  }
 
   if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
     std::fprintf(stderr, "FBO 创建失败\n");
@@ -31,13 +46,18 @@ bool RenderTarget::create(int width, int height, bool linear) {
 
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 
-  this->width = width;
-  this->height = height;
+  this->width = config.width;
+  this->height = config.height;
 
   return true;
 }
 
 void RenderTarget::destroy() {
+  if (this->depthBuffer != 0) {
+    glDeleteRenderbuffers(1, &this->depthBuffer);
+    this->depthBuffer = 0;
+  }
+
   if (this->colorTexture != 0) {
     glDeleteTextures(1, &this->colorTexture);
     this->colorTexture = 0;

@@ -1,0 +1,11 @@
+{
+  "vertex": "shaders/3d/lit.vert",
+  "fragment": "shaders/3d/lit.frag",
+  "baseColor": [0.8, 0.8, 0.85, 1.0],
+  "renderState": {
+    "depthTest": true,
+    "depthWrite": true,
+    "blend": false,
+    "cull": "back"
+  }
+}

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 #include "game/entity/decorator/decorator.h"
 
 class Wire : public Decorator {
@@ -22,5 +22,5 @@ public:
 
   void present(float alpha) override;
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 };

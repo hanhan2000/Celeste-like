@@ -2,14 +2,14 @@
 
 #include "engine/core/transform.h"
 #include "engine/entity/attribute.h"
-#include "engine/physics/body.h"
-#include "engine/render/paint.h"
+#include "engine/physics/body2d.h"
+#include "engine/render/canvas_item.h"
 
 #include <memory>
 
 class Scene;
 
-class Entity2D {
+class Entity2D : public CanvasItem {
 private:
   Scene *scene = nullptr;
 
@@ -29,7 +29,7 @@ public:
 
   virtual void update(float dt);
 
-  virtual void draw(Paint &paint) = 0;
+  void draw(Canvas2D &canvas) override = 0;
 
   Transform2D &getTransform();
 

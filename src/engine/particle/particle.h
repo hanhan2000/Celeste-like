@@ -1,8 +1,8 @@
 #pragma once
 
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 
-class Paint;
+class Canvas2D;
 
 class Particle {
 protected:
@@ -22,7 +22,7 @@ public:
   virtual ~Particle() = default;
 
   virtual void update(float dt) = 0;
-  virtual void draw(Paint &paint, int depth) = 0;
+  virtual void draw(Canvas2D &canvas, int depth) = 0;
 
   void present(float alpha) {
     this->renderPosition =

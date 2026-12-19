@@ -4,11 +4,16 @@
 #include "engine/scenes/scene.h"
 #include "engine/ui/menu.h"
 
+#include <memory>
+
 class BitmapFont;
 class Subtexture;
+class TitleCanvasItem;
 
 class TitleScene : public Scene {
 private:
+  friend class TitleCanvasItem;
+
   Menu menu;
 
   const Subtexture *logo = nullptr;
@@ -18,16 +23,21 @@ private:
   // 后续拆成多个菜单场景时，再上移到引擎级的音乐服务。
   AudioHandle musicHandle = INVALID_AUDIO_HANDLE;
 
+  std::unique_ptr<TitleCanvasItem> canvasItem;
+
 public:
   TitleScene();
+  ~TitleScene() override;
 
   ViewportConfig getViewportConfig() const override;
+
+  RenderPipelineType getRenderPipelineType() const override {
+    return RenderPipelineType::Canvas2D;
+  }
 
   void open() override;
 
   void update(double dt) override;
 
   void present(const RenderFrame &frame) override;
-
-  void render(Paint &paint) override;
 };

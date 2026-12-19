@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 
 struct SweepHit2D {
   bool hit = false;

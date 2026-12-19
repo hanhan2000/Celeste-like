@@ -23,12 +23,23 @@ add_library(engine STATIC
   src/engine/core/time.cpp
   src/engine/core/time.h
   src/engine/core/transform.h
+  src/engine/core/transform.cpp
+  src/engine/core/camera3d.h
   src/engine/core/viewport.cpp
   src/engine/core/viewport.h
   src/engine/core/camera.cpp
   src/engine/core/camera.h
   src/engine/core/camera_transition.cpp
   src/engine/core/camera_transition.h
+
+  src/engine/math/vec.cpp
+  src/engine/math/vec.h
+  src/engine/math/quat.cpp
+  src/engine/math/quat.h
+  src/engine/math/mat3.cpp
+  src/engine/math/mat3.h
+  src/engine/math/mat4.cpp
+  src/engine/math/mat4.h
 
   src/engine/event/event.h
   src/engine/event/entity_land.h
@@ -41,25 +52,74 @@ add_library(engine STATIC
   src/engine/render/shader.cpp
   src/engine/render/shader.h
   src/engine/render/color.h
-  src/engine/render/renderer.cpp
-  src/engine/render/renderer.h
+  src/engine/render/renderer2d.cpp
+  src/engine/render/renderer2d.h
+  src/engine/render/renderer3d.cpp
+  src/engine/render/renderer3d.h
   src/engine/render/render_service.cpp
   src/engine/render/render_service.h
-  src/engine/render/paint.cpp
-  src/engine/render/paint.h
+  src/engine/render/canvas2d.cpp
+  src/engine/render/canvas2d.h
+  src/engine/render/canvas_item.cpp
+  src/engine/render/canvas_item.h
   src/engine/render/render_frame.h
   src/engine/render/render_target.cpp
   src/engine/render/render_target.h
+  src/engine/render/render_view.h
+  src/engine/render/render_state.cpp
+  src/engine/render/render_state.h
+  src/engine/render/render_space.cpp
+  src/engine/render/render_space.h
+  src/engine/render/render_pipeline.h
+  src/engine/render/canvas_pass.cpp
+  src/engine/render/canvas_pass.h
+  src/engine/render/forward_pass.cpp
+  src/engine/render/forward_pass.h
+  src/engine/render/composite_pass.cpp
+  src/engine/render/composite_pass.h
+  src/engine/render/lighting.cpp
+  src/engine/render/lighting.h
+  src/engine/render/mesh.cpp
+  src/engine/render/mesh.h
+  src/engine/render/material.cpp
+  src/engine/render/material.h
+  src/engine/render/mesh_instance.cpp
+  src/engine/render/mesh_instance.h
+  src/engine/render/shadow_map.cpp
+  src/engine/render/shadow_map.h
 
-  src/engine/physics/physics.cpp
-  src/engine/physics/physics.h
   src/engine/physics/sweep.cpp
   src/engine/physics/sweep.h
-  src/engine/physics/body.h
-  src/engine/physics/collider.cpp
-  src/engine/physics/collider.h
-  src/engine/physics/shape.h
-  src/engine/physics/vec.h
+  src/engine/physics/physics_defs.h
+  src/engine/physics/physics_space.h
+  src/engine/physics/shape2d.cpp
+  src/engine/physics/shape2d.h
+  src/engine/physics/shape3d.cpp
+  src/engine/physics/shape3d.h
+  src/engine/physics/collider2d.cpp
+  src/engine/physics/collider2d.h
+  src/engine/physics/collider3d.cpp
+  src/engine/physics/collider3d.h
+  src/engine/physics/body2d.cpp
+  src/engine/physics/body2d.h
+  src/engine/physics/body3d.cpp
+  src/engine/physics/body3d.h
+  src/engine/physics/character2d.cpp
+  src/engine/physics/character2d.h
+  src/engine/physics/character3d.cpp
+  src/engine/physics/character3d.h
+  src/engine/physics/collision2d.cpp
+  src/engine/physics/collision2d.h
+  src/engine/physics/collision3d.cpp
+  src/engine/physics/collision3d.h
+  src/engine/physics/broadphase.cpp
+  src/engine/physics/broadphase.h
+  src/engine/physics/queries.h
+  src/engine/physics/listeners.h
+  src/engine/physics/world2d.cpp
+  src/engine/physics/world2d.h
+  src/engine/physics/world3d.cpp
+  src/engine/physics/world3d.h
 
   src/engine/particle/particle.h
   src/engine/particle/particle_manager.cpp
@@ -150,6 +210,7 @@ add_executable(Celeste-like
 
   src/game/game.cpp
   src/game/game.h
+  src/game/physics_layers.h
 
   src/game/entity/player.cpp
   src/game/entity/player.h
@@ -203,6 +264,8 @@ add_executable(Celeste-like
   src/game/scene/level_painter.h
   src/game/scene/level_transition.cpp
   src/game/scene/level_transition.h
+  src/game/scene/particle_canvas_item.cpp
+  src/game/scene/particle_canvas_item.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
   src/game/scene/title_scene.cpp

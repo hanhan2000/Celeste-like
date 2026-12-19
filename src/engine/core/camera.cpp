@@ -1,5 +1,5 @@
 #include "engine/core/camera.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 
 #include <cmath>
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/event/event.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 
 class Entity2D;
 

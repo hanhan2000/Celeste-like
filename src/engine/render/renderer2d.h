@@ -2,26 +2,26 @@
 
 #include "engine/render/color.h"
 #include "engine/render/render_target.h"
-#include "engine/window/window.h"
-#include "shader.h"
+#include "engine/render/shader.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
-struct Vertex {
+struct Vertex2D {
   float x, y;
   float u, v;
   float r, g, b, a;
 };
 
-struct Batch {
+struct Batch2D {
   unsigned int texture = 0;
   uint32_t indexOffset = 0;
   uint32_t indexCount = 0;
   int depth = 0;
 };
 
-class Renderer {
+class Renderer2D {
 private:
   unsigned int vao = 0;
   unsigned int vbo = 0;
@@ -29,11 +29,16 @@ private:
 
   unsigned int whiteTexture = 0;
 
-  std::vector<Vertex> vertices;
+  std::vector<Vertex2D> vertices;
   std::vector<uint32_t> indices;
-  std::vector<Batch> batches;
+  std::vector<Batch2D> batches;
 
   Shader shader;
+
+  int screenWidth = 0;
+  int screenHeight = 0;
+
+  void applyState();
 
   void pushBatch(unsigned int texture, int depth);
 
@@ -55,8 +60,6 @@ public:
 
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
-
-  // void drawSprite(const Texture &texture, float x, float y);
 
   void drawFrame(const RenderTarget &target, float x, float y, float width,
                  float height, int depth = 0);

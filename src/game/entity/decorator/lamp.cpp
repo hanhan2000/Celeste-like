@@ -1,5 +1,6 @@
 #include "game/entity/decorator/lamp.h"
 
+#include "engine/render/canvas2d.h"
 #include "game/asset/texture_atlas.h"
 #include "game/render/depth.h"
 
@@ -23,12 +24,13 @@ Lamp::Lamp(const Vec2 &position, bool broken, const TextureAtlas &atlas) {
   this->frame.setOffsetY(source->getOffsetY());
 }
 
-void Lamp::draw(Paint &paint) {
+void Lamp::draw(Canvas2D &canvas) {
   if (this->frame.isEmpty())
     return;
 
   const int depth = static_cast<int>(GameDepth::Lamp);
-  paint.draw(this->frame,
-             this->getX() - this->frame.getSourceWidth() * 0.5f,
-             this->getY() - this->frame.getSourceHeight(), Color::WHITE, depth);
+  canvas.draw(this->frame,
+              this->getX() - this->frame.getSourceWidth() * 0.5f,
+              this->getY() - this->frame.getSourceHeight(), Color::WHITE,
+              depth);
 }

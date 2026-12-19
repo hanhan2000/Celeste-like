@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 #include "game/entity/decorator/decorator.h"
 
 class TextureAtlas;
@@ -13,5 +13,5 @@ private:
 public:
   Lamp(const Vec2 &position, bool broken, const TextureAtlas &atlas);
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 };

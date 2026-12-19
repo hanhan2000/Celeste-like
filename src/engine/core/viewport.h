@@ -1,15 +1,13 @@
 #pragma once
 
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 #include "engine/render/render_target.h"
-#include "engine/render/renderer.h"
 #include "engine/window/window.h"
 
 struct ViewportConfig {
   int width = 1920;
   int height = 1080;
 
-  bool useRenderTarget = true;
   bool pixelSnap = true;
 
   enum class Fit {
@@ -27,23 +25,16 @@ class Viewport {
 protected:
   ViewportConfig config;
   Window *window = nullptr;
-  Renderer *renderer = nullptr;
 
   RenderTarget target;
 
   float renderScale = 1.0f;
-  float screenScale = 1.0f;
-
   Vec2 size;
 
 public:
   virtual ~Viewport() = default;
 
-  virtual bool init(const ViewportConfig &config, Window &window,
-                    Renderer &renderer) = 0;
-
-  virtual void bind() = 0;
-  virtual void unbind() = 0;
+  virtual bool init(const ViewportConfig &config, Window &window) = 0;
 
   ViewportConfig &getConfig() { return this->config; }
   const ViewportConfig &getConfig() const { return this->config; }
@@ -52,19 +43,22 @@ public:
   virtual float getRenderScale() const = 0;
 
   virtual RenderTarget *getTarget() = 0;
+
+  virtual void getScreenRect(int frameBufferWidth, int frameBufferHeight,
+                             float &x, float &y, float &width,
+                             float &height) const = 0;
 };
 
 class SimpleTargetViewport : public Viewport {
 public:
-  bool init(const ViewportConfig &config, Window &window,
-            Renderer &renderer) override;
-
-  void bind() override;
-  void unbind() override;
+  bool init(const ViewportConfig &config, Window &window) override;
 
   const Vec2 &getSize() const override;
 
   float getRenderScale() const override { return this->renderScale; }
 
   RenderTarget *getTarget() override { return &this->target; }
+
+  void getScreenRect(int frameBufferWidth, int frameBufferHeight, float &x,
+                     float &y, float &width, float &height) const override;
 };

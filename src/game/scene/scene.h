@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/core/camera.h"
-#include "engine/render/paint.h"
 #include "engine/scenes/scene.h"
 
 #include "game/scene/backdrop_painter.h"
@@ -12,6 +11,7 @@
 
 class Map;
 class ParticleListener;
+class ParticleCanvasItem;
 
 class GameScene : public Scene {
 private:
@@ -24,6 +24,7 @@ private:
   std::mt19937 random{0};
 
   std::unique_ptr<ParticleListener> particleListener;
+  std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
 
 public:
   GameScene();
@@ -31,13 +32,17 @@ public:
 
   ViewportConfig getViewportConfig() const override;
 
+  RenderPipelineType getRenderPipelineType() const override {
+    return RenderPipelineType::Canvas2D;
+  }
+
   void open() override;
 
   void update(double dt) override;
 
-  void present(const RenderFrame &frame) override;
+  void postPhysics(double dt) override;
 
-  void render(Paint &paint) override;
+  void present(const RenderFrame &frame) override;
 
   Map &getMap();
 };

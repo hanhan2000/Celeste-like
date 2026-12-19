@@ -21,10 +21,9 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
                                                                float dt) {
   PlayerInput &input = player.getInput();
   const PlayerAttribute &attribute = player.getAttribute();
-  Body2D *body = player.getBody();
-  const bool grounded = body->getGrounded();
+  const bool grounded = player.getController().isGrounded();
 
-  body->setMaxFallSpeed(attribute.getMaxFallSpeed());
+  player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());
 
   float inputX = 0.0f;
 
@@ -38,7 +37,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   if (inputX != 0.0f)
     player.setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
 
-  Vec2 &vel = body->getVelocity();
+  Vec2 &vel = player.getController().getVelocity();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
   const bool movingAway =
       vel.getX() != 0.0f && (vel.getX() > 0.0f ? 1.0f : -1.0f) == -facing;
@@ -95,7 +94,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
         (attribute.getWallSlideStartMax() - attribute.getMaxFallSpeed()) *
             amount;
 
-    body->setMaxFallSpeed(maxFall);
+    player.getController().setMaxFallSpeed(maxFall);
     player.setWallSlideDir(static_cast<int>(facing));
 
     if (player.getWallSlideTimer() > attribute.getWallSlideTime() * .65f) {
@@ -110,15 +109,15 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   if (this->varJumpTimer > 0.0f && input.getJump()) {
     this->varJumpTimer -= dt;
-    body->setGravityScale(0.0f);
+    player.getController().setGravityScale(0.0f);
   } else {
     this->varJumpTimer = 0.0f;
 
     const float vy = vel.getY();
     if (input.getJump() && std::fabs(vy) < 40.0f)
-      body->setGravityScale(.5f);
+      player.getController().setGravityScale(.5f);
     else
-      body->setGravityScale(1.0f);
+      player.getController().setGravityScale(1.0f);
   }
 
   return nullptr;
@@ -126,7 +125,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
 bool PlayerClimbState::slipCheck(Player &player) const {
   const Vec2 &position = player.getBody()->getPosition();
-  const Vec2 &size = player.getBody()->getCollider().getSize();
+  const Vec2 size = player.getBody()->getBoundsSize();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
   const float x = facing > 0.0f ? position.getX() + size.getX()
                                 : position.getX() - 1.0f;
@@ -139,7 +138,7 @@ bool PlayerClimbState::slipCheck(Player &player) const {
 void PlayerClimbState::hop(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
-  Vec2 &velocity = player.getBody()->getVelocity();
+  Vec2 &velocity = player.getController().getVelocity();
 
   velocity.setX(0.0f);
   velocity.setY(std::min(velocity.getY(), attribute.getClimbHopY()));
@@ -148,11 +147,10 @@ void PlayerClimbState::hop(Player &player) {
 
 void PlayerClimbState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
-  Body2D *body = player.getBody();
 
-  body->setGravityScale(0.0f);
+  player.getController().setGravityScale(0.0f);
 
-  Vec2 &velocity = body->getVelocity();
+  Vec2 &velocity = player.getController().getVelocity();
   velocity.setX(0.0f);
   velocity.setY(velocity.getY() * attribute.getClimbGrabYMult());
 
@@ -168,7 +166,6 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
                                                               float dt) {
   const PlayerAttribute &attribute = player.getAttribute();
   PlayerInput &input = player.getInput();
-  Body2D *body = player.getBody();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
 
   this->noMoveTimer -= dt;
@@ -182,7 +179,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
     return std::make_unique<PlayerNormalState>();
 
   if (!player.isBlocked({facing, 0.0f})) {
-    if (body->getVelocity().getY() < 0.0f)
+    if (player.getController().getVelocity().getY() < 0.0f)
       this->hop(player);
     return std::make_unique<PlayerNormalState>();
   }
@@ -201,7 +198,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
         target = attribute.getClimbUpSpeed();
       }
     } else if (input.getDown()) {
-      if (!body->getGrounded())
+      if (!player.getController().isGrounded())
         target = attribute.getClimbDownSpeed();
     } else {
       trySlip = true;
@@ -214,7 +211,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
   this->lastClimbMove = target < 0.0f ? -1 : (target > 0.0f ? 1 : 0);
   player.setClimbingUp(this->lastClimbMove < 0);
 
-  Vec2 &velocity = body->getVelocity();
+  Vec2 &velocity = player.getController().getVelocity();
   velocity.setY(
       approach(velocity.getY(), target, attribute.getClimbAccel() * dt));
 
@@ -236,7 +233,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
 }
 
 void PlayerClimbState::exit(Player &player) {
-  player.getBody()->setGravityScale(1.0f);
+  player.getController().setGravityScale(1.0f);
   player.setClimbing(false);
   player.setClimbingUp(false);
 }
@@ -251,10 +248,9 @@ void PlayerDashState::enter(Player &player) {
   player.resetWallSlideTimer();
   player.setWallSlideDir(0);
 
-  Body2D *body = player.getBody();
-  body->setGravityScale(0.0f);
-  body->setMaxFallSpeed(attribute.getMaxFallSpeed());
-  body->getVelocity() = Vec2{};
+  player.getController().setGravityScale(0.0f);
+  player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());
+  player.getController().getVelocity() = Vec2{};
 
   player.setAnimationTrigger("dash");
   player.setAnimationBool("dashing", true);
@@ -270,8 +266,7 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
     this->resolved = true;
     this->direction = PlayerDashState::resolveDirection(player);
 
-    Body2D *body = player.getBody();
-    body->getVelocity() =
+    player.getController().getVelocity() =
         this->direction * player.getAttribute().getDashSpeed();
 
     if (this->direction.getX() != 0.0f)
@@ -285,7 +280,7 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
   if (this->particleTimer >= PlayerDashState::DASH_PARTICLE_INTERVAL) {
     this->particleTimer -= PlayerDashState::DASH_PARTICLE_INTERVAL;
 
-    const Vec2 &velocity = player.getBody()->getVelocity();
+    const Vec2 &velocity = player.getController().getVelocity();
     Scene *scene = player.getScene();
     EventManager *events =
         scene != nullptr ? scene->getService<EventManager>() : nullptr;
@@ -304,7 +299,7 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
 }
 
 void PlayerDashState::exit(Player &player) {
-  player.getBody()->setGravityScale(1.0f);
+  player.getController().setGravityScale(1.0f);
   player.setAnimationBool("dashing", false);
 }
 
@@ -325,7 +320,7 @@ Vec2 PlayerDashState::resolveDirection(Player &player) {
 
 void PlayerDashState::finish(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
-  Vec2 &velocity = player.getBody()->getVelocity();
+  Vec2 &velocity = player.getController().getVelocity();
 
   if (this->direction.getY() <= 0.0f)
     velocity = this->direction * attribute.getEndDashSpeed();

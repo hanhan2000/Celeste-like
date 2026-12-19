@@ -1,5 +1,4 @@
-#include "renderer.h"
-#include "engine/render/render_target.h"
+#include "engine/render/renderer2d.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +6,8 @@
 #include <cstdint>
 #include <glad/gl.h>
 
-bool Renderer::create(const std::string &vertexPath,
-                      const std::string &fragmentPath) {
+bool Renderer2D::create(const std::string &vertexPath,
+                        const std::string &fragmentPath) {
   if (!this->shader.load(vertexPath, fragmentPath))
     return false;
 
@@ -21,19 +20,16 @@ bool Renderer::create(const std::string &vertexPath,
   glGenBuffers(1, &this->ebo);
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, this->ebo);
 
-  const int stride = sizeof(Vertex);
+  const int stride = sizeof(Vertex2D);
 
-  // 位置
   glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride,
                         reinterpret_cast<const void *>(0));
   glEnableVertexAttribArray(0);
 
-  // 纹理
   glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
                         reinterpret_cast<const void *>(2 * sizeof(float)));
   glEnableVertexAttribArray(1);
 
-  // 顶点
   glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride,
                         reinterpret_cast<const void *>(4 * sizeof(float)));
   glEnableVertexAttribArray(2);
@@ -47,13 +43,10 @@ bool Renderer::create(const std::string &vertexPath,
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
   return true;
 }
 
-void Renderer::destroy() {
+void Renderer2D::destroy() {
   if (this->whiteTexture != 0) {
     glDeleteTextures(1, &this->whiteTexture);
     this->whiteTexture = 0;
@@ -77,27 +70,35 @@ void Renderer::destroy() {
   this->shader.destroy();
 }
 
-void Renderer::begin(int screenWidth, int screenHeight) {
-  constexpr Color clearColor{0.08f, 0.09f, 0.12f, 1.0f};
+void Renderer2D::applyState() {
+  glViewport(0, 0, this->screenWidth, this->screenHeight);
 
-  glViewport(0, 0, screenWidth, screenHeight);
-  glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
-  glClear(GL_COLOR_BUFFER_BIT);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
 
   this->shader.use();
   this->shader.setInt("uTexture", 0);
-  this->shader.setVec2("uResolution", static_cast<float>(screenWidth),
-                       static_cast<float>(screenHeight));
+  this->shader.setVec2("uResolution", static_cast<float>(this->screenWidth),
+                       static_cast<float>(this->screenHeight));
 
   glBindVertexArray(this->vao);
 }
 
-void Renderer::pushBatch(unsigned int texture, int depth) {
+void Renderer2D::begin(int screenWidth, int screenHeight) {
+  this->screenWidth = screenWidth;
+  this->screenHeight = screenHeight;
+
+  this->applyState();
+}
+
+void Renderer2D::pushBatch(unsigned int texture, int depth) {
   if (!this->batches.empty() && this->batches.back().texture == texture &&
       this->batches.back().depth == depth)
     return;
 
-  Batch batch;
+  Batch2D batch;
   batch.texture = texture;
   batch.depth = depth;
   batch.indexOffset = static_cast<uint32_t>(this->indices.size());
@@ -105,9 +106,9 @@ void Renderer::pushBatch(unsigned int texture, int depth) {
   this->batches.push_back(batch);
 }
 
-void Renderer::pushQuad(unsigned int texture, float x, float y, float width,
-                        float height, float uStart, float vStart, float uEnd,
-                        float vEnd, const Color &color, int depth) {
+void Renderer2D::pushQuad(unsigned int texture, float x, float y, float width,
+                          float height, float uStart, float vStart, float uEnd,
+                          float vEnd, const Color &color, int depth) {
   this->pushBatch(texture, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
@@ -129,9 +130,11 @@ void Renderer::pushQuad(unsigned int texture, float x, float y, float width,
   this->indices.push_back(base + 3);
 }
 
-void Renderer::flush() {
+void Renderer2D::flush() {
   if (this->vertices.empty())
     return;
+
+  this->applyState();
 
   for (size_t i = 0; i < this->batches.size(); ++i) {
     const uint32_t end = (i + 1 < this->batches.size())
@@ -142,10 +145,10 @@ void Renderer::flush() {
 
   std::stable_sort(
       this->batches.begin(), this->batches.end(),
-      [](const Batch &a, const Batch &b) { return a.depth > b.depth; });
+      [](const Batch2D &a, const Batch2D &b) { return a.depth > b.depth; });
 
   glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
-  glBufferData(GL_ARRAY_BUFFER, this->vertices.size() * sizeof(Vertex),
+  glBufferData(GL_ARRAY_BUFFER, this->vertices.size() * sizeof(Vertex2D),
                this->vertices.data(), GL_STREAM_DRAW);
 
   glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, this->ebo);
@@ -169,32 +172,33 @@ void Renderer::flush() {
   this->batches.clear();
 }
 
-void Renderer::draw(unsigned int texture, float x, float y, float width,
-                    float height, const Color &color, int depth) {
+void Renderer2D::draw(unsigned int texture, float x, float y, float width,
+                      float height, const Color &color, int depth) {
   this->pushQuad(texture, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f, color,
                  depth);
 }
 
-void Renderer::drawRect(float x, float y, float width, float height,
-                        const Color &color, int depth) {
+void Renderer2D::drawRect(float x, float y, float width, float height,
+                          const Color &color, int depth) {
   this->draw(0, x, y, width, height, color, depth);
 }
 
-void Renderer::drawFrame(const RenderTarget &target, float x, float y,
-                         float width, float height, int depth) {
+void Renderer2D::drawFrame(const RenderTarget &target, float x, float y,
+                           float width, float height, int depth) {
   this->pushQuad(target.getColorTexture(), x, y, width, height, 0.0f, 1.0f,
                  1.0f, 0.0f, Color::WHITE, depth);
 }
 
-void Renderer::drawRegion(unsigned int texture, float x, float y, float width,
-                          float height, float uStart, float vStart, float uEnd,
-                          float vEnd, const Color &color, int depth) {
+void Renderer2D::drawRegion(unsigned int texture, float x, float y, float width,
+                            float height, float uStart, float vStart,
+                            float uEnd, float vEnd, const Color &color,
+                            int depth) {
   this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd,
                  color, depth);
 }
 
-void Renderer::drawLine(float x1, float y1, float x2, float y2, float width,
-                        const Color &color, int depth) {
+void Renderer2D::drawLine(float x1, float y1, float x2, float y2, float width,
+                          const Color &color, int depth) {
   const float dx = x2 - x1;
   const float dy = y2 - y1;
   const float length = std::sqrt(dx * dx + dy * dy);

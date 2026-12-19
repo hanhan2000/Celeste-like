@@ -1,23 +1,19 @@
-/**
- * 画笔
- */
-
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/core/viewport.h"
 #include "engine/render/color.h"
+#include "engine/render/render_view.h"
 
 #include <string>
 #include <vector>
 
-class Texture;
-class Renderer;
+class Renderer2D;
 class BitmapFont;
+class CanvasItem;
 
-class Paint {
+class Canvas2D {
 private:
-  Renderer &renderer;
+  Renderer2D &renderer;
 
   struct State {
     float offsetX = 0.0f;
@@ -28,10 +24,13 @@ private:
   };
 
   State current;
-
   std::vector<State> stack;
 
+  std::vector<State> itemStates;
+  std::vector<std::size_t> itemStackSizes;
+
   bool pixelSnap = false;
+  View2D view;
 
   float toScreenX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;
@@ -42,21 +41,25 @@ private:
   }
 
 public:
-  explicit Paint(Renderer &renderer, const Viewport &viewport);
+  Canvas2D(Renderer2D &renderer, float renderScale, bool pixelSnap,
+           const View2D &view);
 
-  Paint(const Paint &) = delete;
-  Paint &operator=(const Paint &) = delete;
+  Canvas2D(const Canvas2D &) = delete;
+  Canvas2D &operator=(const Canvas2D &) = delete;
+
+  void beginItem(const CanvasItem &item);
+  void endItem();
+
+  const View2D &getView() const { return this->view; }
 
   void push(float offsetX, float offsetY);
-
   void push(float offsetX, float offsetY, float scaleX, float scaleY);
-
   void pop();
 
-  void setAlpah(float alpha);
+  void setAlpha(float alpha);
 
-  void draw(unsigned const int texture, float x, float y, float width,
-            float height, const Color &color = Color::WHITE, int depth = 0);
+  void draw(unsigned int texture, float x, float y, float width, float height,
+            const Color &color = Color::WHITE, int depth = 0);
 
   void draw(const Subtexture &subtexture, float x, float y,
             const Color &color = Color::WHITE, int depth = 0);

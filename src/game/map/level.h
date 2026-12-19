@@ -1,7 +1,6 @@
 #pragma once
 
-#include "engine/physics/physics.h"
-#include "engine/render/paint.h"
+#include "engine/physics/body2d.h"
 #include "game/asset/level_asset.h"
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/obstacle/obstacle.h"
@@ -25,7 +24,7 @@ private:
   std::vector<Obstacle *> obstacles;
   std::vector<Decorator *> decorators;
 
-  Physics2D::StaticBodyHandle staticBody = 0;
+  Body2D terrainBody;
 
   bool active = false;
 
@@ -42,7 +41,9 @@ public:
 
   void present(float alpha);
 
-  void render(Paint &paint);
+  void setVisible(bool visible);
+
+  void setRenderOrder(int order);
 
   const LevelAsset &getAsset() const;
 

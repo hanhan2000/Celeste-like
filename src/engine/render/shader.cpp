@@ -5,8 +5,6 @@
 #include <glad/gl.h>
 #include <sstream>
 
-#include <GL/gl.h>
-
 unsigned int Shader::compile(unsigned int type, const std::string &source) {
   unsigned int shader = glCreateShader(type);
   const char *code = source.c_str();
@@ -39,8 +37,20 @@ bool Shader::readFile(const std::string &path, std::string &out) {
   return true;
 }
 
+int Shader::getLocation(const char *name) const {
+  const auto it = this->locations.find(name);
+  if (it != this->locations.end())
+    return it->second;
+
+  const int location = glGetUniformLocation(this->program, name);
+  this->locations.emplace(name, location);
+  return location;
+}
+
 bool Shader::load(const std::string &vertexPath,
                   const std::string &fragmentPath) {
+  this->destroy();
+
   std::string vertexSource;
   if (!Shader::readFile(vertexPath, vertexSource))
     return false;
@@ -51,13 +61,13 @@ bool Shader::load(const std::string &vertexPath,
 
   unsigned int vertexShader = Shader::compile(GL_VERTEX_SHADER, vertexSource);
   if (vertexShader == 0)
-    return 0;
+    return false;
 
   unsigned int fragmentShader =
       Shader::compile(GL_FRAGMENT_SHADER, fragmentSource);
   if (fragmentShader == 0) {
     glDeleteShader(vertexShader);
-    return 0;
+    return false;
   }
 
   this->program = glCreateProgram();
@@ -91,17 +101,48 @@ void Shader::destroy() {
 
   glDeleteProgram(this->program);
   this->program = 0;
+  this->locations.clear();
 }
 
 void Shader::setInt(const char *name, int value) const {
-  glUniform1i(glGetUniformLocation(this->program, name), value);
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniform1i(location, value);
+}
+
+void Shader::setFloat(const char *name, float value) const {
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniform1f(location, value);
 }
 
 void Shader::setVec2(const char *name, float x, float y) const {
-  glUniform2f(glGetUniformLocation(this->program, name), x, y);
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniform2f(location, x, y);
+}
+
+void Shader::setVec3(const char *name, const Vec3 &value) const {
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniform3f(location, value.x, value.y, value.z);
 }
 
 void Shader::setVec4(const char *name, float x, float y, float z,
                      float w) const {
-  glUniform4f(glGetUniformLocation(this->program, name), x, y, z, w);
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniform4f(location, x, y, z, w);
+}
+
+void Shader::setMat3(const char *name, const Mat3 &value) const {
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniformMatrix3fv(location, 1, GL_FALSE, value.data());
+}
+
+void Shader::setMat4(const char *name, const Mat4 &value) const {
+  const int location = this->getLocation(name);
+  if (location >= 0)
+    glUniformMatrix4fv(location, 1, GL_FALSE, value.data());
 }

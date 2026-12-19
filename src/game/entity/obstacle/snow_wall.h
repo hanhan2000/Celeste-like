@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 #include "game/asset/autotiler.h"
 #include "game/entity/obstacle/obstacle.h"
 
@@ -49,5 +49,5 @@ public:
 
   void present(float alpha) override;
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 };

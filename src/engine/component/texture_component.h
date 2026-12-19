@@ -3,7 +3,7 @@
 #include "component.h"
 
 #include "engine/asset/texture.h"
-#include "engine/render/paint.h"
+#include "engine/render/canvas2d.h"
 
 class TextureComponent : public Component {
 protected:
@@ -17,5 +17,5 @@ public:
                    float y)
       : Component(width, height, x, y), texture(texture) {}
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 };

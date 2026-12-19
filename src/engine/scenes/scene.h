@@ -2,8 +2,10 @@
 
 #include "engine/core/viewport.h"
 #include "engine/entity/entity.h"
-#include "engine/render/paint.h"
+#include "engine/physics/physics_space.h"
 #include "engine/render/render_frame.h"
+#include "engine/render/render_pipeline.h"
+#include "engine/render/render_space.h"
 #include "engine/service/service_host.h"
 
 #include <memory>
@@ -18,6 +20,9 @@ private:
   Engine *engine = nullptr;
 
   ServiceHost services;
+
+  RenderSpace renderSpace;
+  PhysicsSpace physicsSpace;
 
   std::vector<std::unique_ptr<Entity2D>> entities;
 
@@ -41,6 +46,7 @@ public:
     T *raw = entity.get();
 
     raw->scene = this;
+    raw->attach(this->renderSpace);
     this->entities.push_back(std::move(entity));
     raw->onAttach();
 
@@ -49,13 +55,23 @@ public:
 
   virtual ViewportConfig getViewportConfig() const = 0;
 
+  virtual RenderPipelineType getRenderPipelineType() const {
+    return RenderPipelineType::Forward3D;
+  }
+
   virtual void open() = 0;
 
   virtual void update(double dt) = 0;
 
+  virtual void postPhysics(double dt) { (void)dt; }
+
   virtual void present(const RenderFrame &frame) = 0;
 
-  virtual void render(Paint &paint) = 0;
+  RenderSpace &getRenderSpace() { return this->renderSpace; }
+  const RenderSpace &getRenderSpace() const { return this->renderSpace; }
+
+  PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
+  const PhysicsSpace &getPhysicsSpace() const { return this->physicsSpace; }
 
 protected:
   void clearEntities() { this->entities.clear(); }

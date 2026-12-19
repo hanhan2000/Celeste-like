@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/core/camera_transition.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 
 class Camera {};
 
@@ -34,5 +34,3 @@ public:
 
   bool isTransitioning() const;
 };
-
-class Camera3D : public Camera {};

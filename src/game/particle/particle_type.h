@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
 #include "engine/render/color.h"
 
 #include <vector>

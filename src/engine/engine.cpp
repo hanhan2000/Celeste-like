@@ -4,7 +4,6 @@
 #include "engine/audio/audio_manager.h"
 #include "engine/core/time.h"
 #include "engine/input/controller.h"
-#include "engine/render/paint.h"
 #include "engine/render/render_frame.h"
 #include "engine/render/render_service.h"
 #include "engine/window/window.h"
@@ -79,7 +78,13 @@ int Engine::run() {
     time->tick(nowSeconds());
 
     while (time->consumeFixedStep()) {
-      this->scene->update(time->getFixedDelta());
+      const double delta = time->getFixedDelta();
+      this->scene->update(delta);
+      if (this->pendingScene != nullptr)
+        break;
+
+      this->scene->getPhysicsSpace().step(static_cast<float>(delta));
+      this->scene->postPhysics(delta);
       if (this->pendingScene != nullptr)
         break;
     }
@@ -93,12 +98,10 @@ int Engine::run() {
 
     render->beginFrame();
 
-    Paint paint(render->getRenderer(), render->getViewport());
     RenderFrame frame{time->getDelta(), time->getAlpha()};
 
     this->scene->present(frame);
-    this->scene->render(paint);
-    paint.pop();
+    render->render(this->scene->getRenderSpace(), frame);
 
     render->endFrame();
 
@@ -138,6 +141,8 @@ bool Engine::activateScene(std::unique_ptr<Scene> scene) {
 
   if (!render->setViewportConfig(scene->getViewportConfig()))
     return false;
+
+  render->setPipeline(scene->getRenderPipelineType());
 
   this->scene = std::move(scene);
   this->scene->engine = this;

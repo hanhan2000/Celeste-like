@@ -1,5 +1,6 @@
 #include "game/entity/decorator/wire.h"
 
+#include "engine/render/canvas2d.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -28,7 +29,7 @@ void Wire::present(float alpha) {
       this->previousTime + (this->time - this->previousTime) * alpha;
 }
 
-void Wire::draw(Paint &paint) {
+void Wire::draw(Canvas2D &canvas) {
   const Vec2 begin{this->getX(), this->getY()};
   const Vec2 end = begin + this->endOffset;
 
@@ -50,8 +51,8 @@ void Wire::draw(Paint &paint) {
     const Vec2 point = begin * (inverse * inverse) +
                        control * (2.0f * inverse * t) + end * (t * t);
 
-    paint.drawLine(previous.getX(), previous.getY(), point.getX(), point.getY(),
-                   1.0f, color, depth);
+    canvas.drawLine(previous.getX(), previous.getY(), point.getX(),
+                    point.getY(), 1.0f, color, depth);
     previous = point;
   }
 }

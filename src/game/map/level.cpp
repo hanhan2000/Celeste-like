@@ -1,13 +1,14 @@
 #include "game/map/level.h"
 
 #include "engine/asset/asset.h"
-#include "engine/physics/physics.h"
+#include "engine/physics/world2d.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
 #include "game/entity/obstacle/snow_wall.h"
 #include "game/entity/player.h"
+#include "game/physics_layers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -107,10 +108,15 @@ bool isWorldCellSolid(const LevelAsset &asset,
   return !covered;
 }
 
-std::vector<RectShape2D> buildStaticShapes(
+struct StaticRect {
+  Vec2 topLeft;
+  Vec2 size;
+};
+
+std::vector<StaticRect> buildStaticShapes(
     const LevelAsset &asset,
     const std::vector<const LevelAsset *> &neighbors) {
-  std::vector<RectShape2D> shapes;
+  std::vector<StaticRect> shapes;
 
   int left = asset.getX() / 8;
   int top = asset.getY() / 8;
@@ -162,21 +168,28 @@ Level::Level(const LevelAsset &asset, Scene &scene)
 
   if (!this->levelPainter.load(*assets, this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
+
+  this->levelPainter.attach(scene.getRenderSpace());
 }
 
 void Level::activate() {
   if (this->active)
     return;
 
-  Physics2D *physics = this->scene.getService<Physics2D>();
-  if (physics == nullptr)
-    return;
+  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
 
-  this->staticBody = physics->createStaticBody(
-      buildStaticShapes(this->asset, this->terrainNeighbors));
+  this->terrainBody.clearColliders();
+  this->terrainBody.setMode(BodyMode::Static);
+  this->terrainBody.getFilter() =
+      CollisionFilter{LayerWorld, 0xFFFFFFFFu};
+  this->terrainBody.setTransform(Transform2D{});
+  for (const StaticRect &rect :
+       buildStaticShapes(this->asset, this->terrainNeighbors))
+    this->terrainBody.addBoxCollider(rect.size, rect.topLeft);
+  this->terrainBody.attach(world);
 
   for (auto &obstacle : this->obstacles)
-    physics->addBody(obstacle->getBody());
+    obstacle->getBody()->attach(world);
 
   this->active = true;
 }
@@ -185,15 +198,10 @@ void Level::deactivate() {
   if (!this->active)
     return;
 
-  Physics2D *physics = this->scene.getService<Physics2D>();
-  if (physics == nullptr)
-    return;
-
-  physics->destroyStaticBody(this->staticBody);
-  this->staticBody = 0;
+  this->terrainBody.detach();
 
   for (auto &obstacle : this->obstacles)
-    physics->removeBody(obstacle->getBody());
+    obstacle->getBody()->detach();
 
   this->active = false;
 }
@@ -232,22 +240,32 @@ void Level::update(float dt, Player &player) {
   this->levelPainter.update(dt);
 }
 
-void Level::render(Paint &paint) {
-  this->levelPainter.draw(paint);
-
-  for (auto &decorator : this->decorators)
-    decorator->draw(paint);
-
-  for (auto &obstacle : this->obstacles)
-    obstacle->draw(paint);
-}
-
 void Level::present(float alpha) {
   for (auto &obstacle : this->obstacles)
     obstacle->present(alpha);
 
   for (auto &decorator : this->decorators)
     decorator->present(alpha);
+}
+
+void Level::setVisible(bool visible) {
+  this->levelPainter.setVisible(visible);
+
+  for (Decorator *decorator : this->decorators)
+    decorator->setVisible(visible);
+
+  for (Obstacle *obstacle : this->obstacles)
+    obstacle->setVisible(visible);
+}
+
+void Level::setRenderOrder(int order) {
+  this->levelPainter.setOrder(order);
+
+  for (std::size_t i = 0; i < this->decorators.size(); i++)
+    this->decorators[i]->setOrder(order + 1 + static_cast<int>(i));
+
+  for (std::size_t i = 0; i < this->obstacles.size(); i++)
+    this->obstacles[i]->setOrder(order + 1000 + static_cast<int>(i));
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

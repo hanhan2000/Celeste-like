@@ -5,11 +5,11 @@ void Container::addComponent(Component *component) {
   this->components.push_back(component);
 }
 
-void Container::draw(Paint &paint) {
-  paint.push(this->x, this->y);
+void Container::draw(Canvas2D &canvas) {
+  canvas.push(this->x, this->y);
 
   for (auto &component : this->components)
-    component->draw(paint);
+    component->draw(canvas);
 
-  paint.pop();
+  canvas.pop();
 }

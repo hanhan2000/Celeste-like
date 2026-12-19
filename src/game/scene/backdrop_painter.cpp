@@ -4,6 +4,8 @@
 
 #include <cmath>
 
+BackdropPainter::BackdropPainter() { this->setTopLevel(true); }
+
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
                            const std::vector<StyleLayerData> &foregroundData,
                            const TextureAtlas &atlas) {
@@ -35,18 +37,20 @@ float BackdropPainter::wrap(float value, float period) {
   return value;
 }
 
-void BackdropPainter::draw(Paint &paint, const Camera2D &camera) const {
-  this->drawLayers(paint, camera, this->backgrounds,
+void BackdropPainter::draw(Canvas2D &canvas) {
+  const View2D &view = canvas.getView();
+
+  this->drawLayers(canvas, view, this->backgrounds,
                    static_cast<int>(GameDepth::BackdropBackground));
-  this->drawLayers(paint, camera, this->foregrounds,
+  this->drawLayers(canvas, view, this->foregrounds,
                    static_cast<int>(GameDepth::BackdropForeground));
 }
 
-void BackdropPainter::drawLayers(Paint &paint, const Camera2D &camera,
+void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
                                  const std::vector<Layer> &layers,
                                  int depth) const {
-  const Vec2 &cameraPosition = camera.getPosition();
-  const Vec2 &viewSize = camera.getViewSize();
+  const Vec2 &cameraPosition = view.position;
+  const Vec2 &viewSize = view.size;
   const float viewWidth = viewSize.getX();
   const float viewHeight = viewSize.getY();
 
@@ -75,8 +79,8 @@ void BackdropPainter::drawLayers(Paint &paint, const Camera2D &camera,
 
     for (float drawY = y; drawY < viewHeight; drawY += frameHeight) {
       for (float drawX = x; drawX < viewWidth; drawX += frameWidth) {
-        paint.draw(layer.frame, drawX, drawY,
-                   Color::WHITE.withAlpha(layer.alpha), depth);
+        canvas.draw(layer.frame, drawX, drawY,
+                    Color::WHITE.withAlpha(layer.alpha), depth);
 
         if (!layer.loopX)
           break;

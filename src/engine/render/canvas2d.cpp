@@ -1,9 +1,8 @@
-#include "paint.h"
+#include "engine/render/canvas2d.h"
 
 #include "engine/asset/bitmap_font.h"
-#include "engine/asset/texture.h"
-#include "engine/core/viewport.h"
-#include "renderer.h"
+#include "engine/render/canvas_item.h"
+#include "engine/render/renderer2d.h"
 
 #include <cmath>
 #include <cstddef>
@@ -46,21 +45,42 @@ std::uint32_t decodeUtf8(const std::string &text, std::size_t &index) {
 
 } // namespace
 
-Paint::Paint(Renderer &renderer, const Viewport &viewport)
-    : renderer(renderer) {
-  this->current.scaleX = viewport.getRenderScale();
-  this->current.scaleY = viewport.getRenderScale();
-
-  this->pixelSnap = viewport.getConfig().pixelSnap;
-
-  const ViewportConfig config = viewport.getConfig();
+Canvas2D::Canvas2D(Renderer2D &renderer, float renderScale, bool pixelSnap,
+                   const View2D &view)
+    : renderer(renderer), pixelSnap(pixelSnap), view(view) {
+  this->current.scaleX = renderScale;
+  this->current.scaleY = renderScale;
+  this->current.offsetX = -std::floor(view.position.getX()) * renderScale;
+  this->current.offsetY = -std::floor(view.position.getY()) * renderScale;
 }
 
-void Paint::push(float offsetX, float offsetY) {
+void Canvas2D::beginItem(const CanvasItem &item) {
+  this->itemStates.push_back(this->current);
+  this->itemStackSizes.push_back(this->stack.size());
+
+  if (item.isTopLevel()) {
+    this->current.offsetX = 0.0f;
+    this->current.offsetY = 0.0f;
+  }
+}
+
+void Canvas2D::endItem() {
+  if (this->itemStates.empty())
+    return;
+
+  while (this->stack.size() > this->itemStackSizes.back())
+    this->stack.pop_back();
+
+  this->current = this->itemStates.back();
+  this->itemStates.pop_back();
+  this->itemStackSizes.pop_back();
+}
+
+void Canvas2D::push(float offsetX, float offsetY) {
   this->push(offsetX, offsetY, 1.0f, 1.0f);
 }
 
-void Paint::push(float offsetX, float offsetY, float scaleX, float scaleY) {
+void Canvas2D::push(float offsetX, float offsetY, float scaleX, float scaleY) {
   this->stack.push_back(this->current);
 
   this->current.offsetX += offsetX * this->current.scaleX;
@@ -69,7 +89,7 @@ void Paint::push(float offsetX, float offsetY, float scaleX, float scaleY) {
   this->current.scaleY *= scaleY;
 }
 
-void Paint::pop() {
+void Canvas2D::pop() {
   if (this->stack.empty())
     return;
 
@@ -77,10 +97,10 @@ void Paint::pop() {
   this->stack.pop_back();
 }
 
-void Paint::setAlpah(float alpha) { this->current.alpha = alpha; }
+void Canvas2D::setAlpha(float alpha) { this->current.alpha = alpha; }
 
-void Paint::draw(const unsigned int texture, float x, float y, float width,
-                 float height, const Color &color, int depth) {
+void Canvas2D::draw(const unsigned int texture, float x, float y, float width,
+                    float height, const Color &color, int depth) {
   if (this->pixelSnap) {
     x = std::floor(x);
     y = std::floor(y);
@@ -93,8 +113,8 @@ void Paint::draw(const unsigned int texture, float x, float y, float width,
                       height * this->current.scaleY, tint, depth);
 }
 
-void Paint::draw(const Subtexture &subtexture, float x, float y,
-                 const Color &color, int depth) {
+void Canvas2D::draw(const Subtexture &subtexture, float x, float y,
+                    const Color &color, int depth) {
   Texture *texture = subtexture.getTexture();
 
   if (texture == nullptr)
@@ -112,13 +132,13 @@ void Paint::draw(const Subtexture &subtexture, float x, float y,
                    color, depth);
 }
 
-void Paint::drawRect(float x, float y, float width, float height,
-                     const Color &color, int depth) {
+void Canvas2D::drawRect(float x, float y, float width, float height,
+                        const Color &color, int depth) {
   this->draw(0, x, y, width, height, color, depth);
 }
 
-void Paint::drawString(const BitmapFont &font, const std::string &text, float x,
-                       float y, const Color &color, int depth) {
+void Canvas2D::drawString(const BitmapFont &font, const std::string &text,
+                          float x, float y, const Color &color, int depth) {
   float penX = x;
   std::size_t index = 0;
 
@@ -133,9 +153,9 @@ void Paint::drawString(const BitmapFont &font, const std::string &text, float x,
   }
 }
 
-void Paint::drawRegion(unsigned int texture, float x, float y, float width,
-                       float height, float u0, float v0, float u1, float v1,
-                       const Color &color, int depth) {
+void Canvas2D::drawRegion(unsigned int texture, float x, float y, float width,
+                          float height, float u0, float v0, float u1, float v1,
+                          const Color &color, int depth) {
   if (this->pixelSnap) {
     x = std::floor(x);
     y = std::floor(y);
@@ -149,8 +169,8 @@ void Paint::drawRegion(unsigned int texture, float x, float y, float width,
                             depth);
 }
 
-void Paint::drawLine(float x1, float y1, float x2, float y2, float width,
-                     const Color &color, int depth) {
+void Canvas2D::drawLine(float x1, float y1, float x2, float y2, float width,
+                        const Color &color, int depth) {
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
   this->renderer.drawLine(this->toScreenX(x1), this->toScreenY(y1),

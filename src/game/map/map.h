@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/physics/physics.h"
+#include "engine/physics/body2d.h"
 #include "game/entity/player.h"
 
 #include <memory>
@@ -14,8 +14,6 @@ class Map {
 private:
   Scene &scene;
 
-  Physics2D &physics;
-
   Player &player;
 
   std::vector<std::unique_ptr<Level>> levels;
@@ -25,7 +23,7 @@ private:
   bool levelSwitching = false;
   float levelSwitchElapsed = 0.0f;
 
-  BodyMode savedPlayerMode = BodyMode::DYNAMIC;
+  BodyMode savedPlayerMode = BodyMode::Dynamic;
   bool savedPlayerGrounded = false;
 
 public:
@@ -35,9 +33,11 @@ public:
 
   void update(float dt);
 
+  void postPhysics(float dt);
+
   void present(float alpha);
 
-  void render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize);
+  void updateVisibility(const Vec2 &viewPosition, const Vec2 &viewSize);
 
   bool isSwitchingLevel() const;
 

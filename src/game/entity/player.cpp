@@ -5,12 +5,13 @@
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
-#include "engine/physics/physics.h"
+#include "engine/physics/world2d.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/render/depth.h"
+#include "game/physics_layers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -122,7 +123,7 @@ void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   }
 }
 
-void PlayerHair::draw(Paint &paint, int depth) const {
+void PlayerHair::draw(Canvas2D &canvas, int depth) const {
   if (!this->initialized)
     return;
 
@@ -143,14 +144,14 @@ void PlayerHair::draw(Paint &paint, int depth) const {
 
     if (flip) {
       const float centerX = std::floor(node.getX());
-      paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+      canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
     }
 
-    paint.draw(texture->getId(), node.getX() - width * .5f,
-               node.getY() - height * .5f, width, height, this->color, depth);
+    canvas.draw(texture->getId(), node.getX() - width * .5f,
+                node.getY() - height * .5f, width, height, this->color, depth);
 
     if (flip)
-      paint.pop();
+      canvas.pop();
   }
 }
 
@@ -173,11 +174,12 @@ Color PlayerFlash::getColor(bool tired) const {
 Player::Player() {
   this->attribute = std::make_unique<PlayerAttribute>();
 
-  this->body->getCollider().setSize({8.0f, 11.0f});
-  this->body->setMode(BodyMode::DYNAMIC);
-  this->body->setSolid(true);
-  this->body->setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
+  this->body->addBoxCollider({8.0f, 11.0f});
+  this->body->setMode(BodyMode::Kinematic);
+  this->body->getFilter() =
+      CollisionFilter{LayerPlayer, LayerWorld | LayerObstacle};
   this->body->setPosition({this->getX(), this->getY()});
+  this->controller.setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
 
   this->renderPosition = this->body->getPosition();
 
@@ -201,11 +203,13 @@ void Player::onAttach() {
   if (scene == nullptr)
     return;
 
+  PhysicsWorld2D &world = scene->getPhysicsSpace().getWorld2D();
+  this->physics = &world;
+  this->controller.attach(world, *this->body);
+
   AssetManager *assets = scene->getService<AssetManager>();
   if (assets == nullptr)
     return;
-
-  this->physics = scene->getService<Physics2D>();
 
   this->hair = std::make_unique<PlayerHair>(*assets);
 
@@ -507,7 +511,7 @@ void Player::lastUpdate(float dt) {
     const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
     const Vec2 &pos = this->body->getPosition();
-    const Vec2 &size = this->body->getCollider().getSize();
+    const Vec2 size = this->body->getBoundsSize();
     const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
 
     const Vec2 head{pos.getX() + size.getX() * .5f +
@@ -517,7 +521,7 @@ void Player::lastUpdate(float dt) {
     this->hair->update(dt, head, facing > 0.0f);
   }
 
-  const float landingSpeed = this->body->getLandingSpeed();
+  const float landingSpeed = this->controller.getLandingSpeed();
   if (landingSpeed <= 0.0f)
     return;
 
@@ -533,10 +537,7 @@ void Player::lastUpdate(float dt) {
 }
 
 void Player::present(float alpha) {
-  const Vec2 &previous = this->body->getPreviousPosition();
-  const Vec2 &position = this->body->getPosition();
-
-  this->renderPosition = previous + (position - previous) * alpha;
+  this->renderPosition = this->body->getRenderPosition(alpha);
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
@@ -544,7 +545,7 @@ void Player::present(float alpha) {
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &size = this->body->getCollider().getSize();
+  const Vec2 size = this->body->getBoundsSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
   const Vec2 head{this->renderPosition.getX() + size.getX() * .5f +
                       frame->getHairOffsetX() * facing,
@@ -554,7 +555,7 @@ void Player::present(float alpha) {
   this->hair->present(alpha, head, facing > 0.0f);
 }
 
-void Player::draw(Paint &paint) {
+void Player::draw(Canvas2D &canvas) {
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
     return;
@@ -562,11 +563,11 @@ void Player::draw(Paint &paint) {
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
   const Vec2 &pos = this->renderPosition;
-  const Vec2 &size = this->getBody()->getCollider().getSize();
+  const Vec2 size = this->getBody()->getBoundsSize();
 
   const int depth = static_cast<int>(GameDepth::Player);
 
-  this->hair->draw(paint, depth);
+  this->hair->draw(canvas, depth);
 
   Subtexture subtexture = frame->getSubtexture();
 
@@ -579,14 +580,14 @@ void Player::draw(Paint &paint) {
   if (flipX) {
     const float centerX =
         std::floor(canvasX + subtexture.getSourceWidth() * .5f);
-    paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+    canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
   }
 
   const Color color = this->flash.getColor(this->isTired());
-  paint.draw(subtexture, canvasX, canvasY, color, depth);
+  canvas.draw(subtexture, canvasX, canvasY, color, depth);
 
   if (flipX)
-    paint.pop();
+    canvas.pop();
 }
 
 void Player::setAnimationBool(const std::string &name, bool value) {
@@ -682,7 +683,7 @@ void Player::updateTimers(float dt) {
   else if (this->jumpBufferTimer > 0.0f)
     this->jumpBufferTimer -= dt;
 
-  if (this->body->getGrounded())
+  if (this->controller.isGrounded())
     this->jumpGraceTimer = attribute.getJumpGraceTime();
   else if (this->jumpGraceTimer > 0.0f)
     this->jumpGraceTimer -= dt;
@@ -697,7 +698,7 @@ void Player::updateTimers(float dt) {
 
   if (this->dashRefillCooldownTimer > 0.0f)
     this->dashRefillCooldownTimer -= dt;
-  else if (this->body->getGrounded() && this->dashes < attribute.getMaxDashes())
+  else if (this->controller.isGrounded() && this->dashes < attribute.getMaxDashes())
     this->dashes = attribute.getMaxDashes();
 
   if (this->wallSlideDir != 0) {
@@ -708,10 +709,10 @@ void Player::updateTimers(float dt) {
   if (this->climbHopTimer > 0.0f)
     this->climbHopTimer -= dt;
 
-  if (this->body->getGrounded())
+  if (this->controller.isGrounded())
     this->resetWallSlideTimer();
 
-  if (this->body->getGrounded())
+  if (this->controller.isGrounded())
     this->refillStamina();
 }
 
@@ -721,8 +722,8 @@ void Player::resetWallSlideTimer() {
 
 void Player::updateAnimationParameters() {
   const PlayerAttribute &attribute = this->getAttribute();
-  const bool grounded = this->body->getGrounded();
-  const Vec2 &velocity = this->body->getVelocity();
+  const bool grounded = this->controller.isGrounded();
+  const Vec2 &velocity = this->controller.getVelocity();
 
   if (grounded)
     this->fastJump = false;
@@ -763,20 +764,20 @@ PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
   const Vec2 &pos = this->body->getPosition();
-  const Vec2 size = this->body->getCollider().getSize();
+  const Vec2 size = this->body->getBoundsSize();
 
   return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
 }
 
 Vec2 Player::getFoot() const {
   const Vec2 &position = this->body->getPosition();
-  const Vec2 &size = this->body->getCollider().getSize();
+  const Vec2 size = this->body->getBoundsSize();
 
   return {position.getX() + size.getX() * 0.5f, position.getY() + size.getY()};
 }
 
 Vec2 Player::getRenderFoot() const {
-  const Vec2 &size = this->body->getCollider().getSize();
+  const Vec2 size = this->body->getBoundsSize();
 
   return {this->renderPosition.getX() + size.getX() * 0.5f,
           this->renderPosition.getY() + size.getY()};

@@ -1,6 +1,6 @@
 #include "game/particle/sprite_particle.h"
 
-#include "engine/render/paint.h"
+#include "engine/render/canvas2d.h"
 
 #include <algorithm>
 #include <cmath>
@@ -67,7 +67,7 @@ void SpriteParticle::update(float dt) {
     this->velocity = this->velocity * std::pow(this->type->speedMultiplier, dt);
 }
 
-void SpriteParticle::draw(Paint &paint, int depth) {
+void SpriteParticle::draw(Canvas2D &canvas, int depth) {
   if (this->frame.isEmpty())
     return;
 
@@ -88,10 +88,10 @@ void SpriteParticle::draw(Paint &paint, int depth) {
     size *= 1.0f - inverse * inverse * inverse;
   }
 
-  paint.push(this->renderPosition.getX(), this->renderPosition.getY(), size,
-             size);
-  paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
-             -this->frame.getSourceHeight() * 0.5f,
-             color.withAlpha(alpha), depth);
-  paint.pop();
+  canvas.push(this->renderPosition.getX(), this->renderPosition.getY(), size,
+              size);
+  canvas.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
+              -this->frame.getSourceHeight() * 0.5f,
+              color.withAlpha(alpha), depth);
+  canvas.pop();
 }

@@ -7,7 +7,7 @@
 #include <memory>
 #include <vector>
 
-class Paint;
+class Canvas2D;
 
 class ParticleManager : public Service {
 private:
@@ -22,7 +22,7 @@ public:
 
   void present(float alpha);
 
-  void draw(Paint &paint);
+  void draw(Canvas2D &canvas);
 
   void clear();
 };

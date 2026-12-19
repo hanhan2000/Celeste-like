@@ -4,9 +4,10 @@
 #include "engine/asset/texture.h"
 #include "engine/entity/entity.h"
 #include "engine/entity/state.h"
-#include "engine/physics/vec.h"
+#include "engine/math/vec.h"
+#include "engine/physics/character2d.h"
 #include "engine/render/color.h"
-#include "engine/render/paint.h"
+#include "engine/render/canvas2d.h"
 #include "game/entity/player_attribute.h"
 
 #include <memory>
@@ -14,7 +15,7 @@
 
 class AssetManager;
 class InputController;
-class Physics2D;
+class PhysicsWorld2D;
 
 class PlayerHair {
 private:
@@ -52,7 +53,7 @@ public:
 
   void present(float alpha, const Vec2 &head, bool facingRight);
 
-  void draw(Paint &paint, int depth) const;
+  void draw(Canvas2D &canvas, int depth) const;
 };
 
 class PlayerFlash {
@@ -135,7 +136,9 @@ public:
 
 class Player : public PhysicsEntity2D {
 private:
-  Physics2D *physics = nullptr;
+  PhysicsWorld2D *physics = nullptr;
+
+  CharacterController2D controller;
 
   Direction direction = Direction::NONE;
 
@@ -191,7 +194,7 @@ public:
 
   void present(float alpha);
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 
   void setAnimationBool(const std::string &name, bool value);
   void setAnimationFloat(const std::string &name, float value);
@@ -199,6 +202,11 @@ public:
 
   bool isBlocked(const Vec2 &direction) const;
   bool isSolidAt(const Vec2 &point) const;
+
+  CharacterController2D &getController() { return this->controller; }
+  const CharacterController2D &getController() const {
+    return this->controller;
+  }
 
   bool canUseDash() const;
   bool hasDashBuffered() const;

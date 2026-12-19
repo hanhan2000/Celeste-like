@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/render/paint.h"
+#include "engine/render/canvas2d.h"
 
 #include <vector>
 
@@ -47,7 +47,7 @@ public:
 
   float getY() const { return this->y; }
 
-  virtual void draw(Paint &paint) = 0;
+  virtual void draw(Canvas2D &canvas) = 0;
 };
 
 /** 容器组件 */
@@ -60,5 +60,5 @@ public:
 
   void addComponent(Component *component);
 
-  void draw(Paint &paint) override;
+  void draw(Canvas2D &canvas) override;
 };
