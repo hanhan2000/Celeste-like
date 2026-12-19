@@ -233,10 +233,9 @@ void PlayerClimbState::enter(Player &player) {
 
   player.resetWallSlideTimer();
   player.setClimbing(true);
-  player.setClimbingUp(false);
+  player.setClimbMove(0);
 
   this->noMoveTimer = attribute.getClimbNoMoveTime();
-  this->lastClimbMove = 0;
 }
 
 std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
@@ -312,8 +311,9 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
   if (trySlip && this->slipCheck(player))
     target = attribute.getClimbSlipSpeed();
 
-  this->lastClimbMove = target < 0.0f ? -1 : (target > 0.0f ? 1 : 0);
-  player.setClimbingUp(this->lastClimbMove < 0);
+  const int lastClimbMove =
+      target < 0.0f ? -1 : (target > 0.0f ? 1 : 0);
+  player.setClimbMove(lastClimbMove);
 
   Vec2 &velocity = player.getController().getVelocity();
   velocity.setY(
@@ -324,9 +324,9 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
     velocity.setY(0.0f);
 
   if (this->noMoveTimer <= 0.0f) {
-    if (this->lastClimbMove < 0)
+    if (lastClimbMove < 0)
       player.consumeStamina(attribute.getClimbUpCost() * dt);
-    else if (this->lastClimbMove == 0)
+    else if (lastClimbMove == 0)
       player.consumeStamina(attribute.getClimbStillCost() * dt);
   }
 
@@ -339,7 +339,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
 void PlayerClimbState::exit(Player &player) {
   player.getController().setGravityScale(1.0f);
   player.setClimbing(false);
-  player.setClimbingUp(false);
+  player.setClimbMove(0);
 }
 
 void PlayerDashState::enter(Player &player) {

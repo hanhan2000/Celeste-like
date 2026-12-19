@@ -173,7 +173,7 @@ private:
 
   float stamina = 0.0f;
   bool climbing = false;
-  bool climbingUp = false;
+  int climbMove = 0; // -1 向上，0 静止，1 向下
   int climbHopDir = 0;
   int forceMoveDir = 0;
   float forceMoveTimer = 0.0f;
@@ -183,6 +183,8 @@ private:
   void updateAnimationParameters();
 
   void updateFootsteps(const PlayerFrame &frame);
+
+  bool isBlockedAtOffset(const Vec2 &offset) const;
 
 public:
   ~Player() override {}
@@ -250,7 +252,7 @@ public:
   bool isTired() const;
 
   void setClimbing(bool value) { this->climbing = value; }
-  void setClimbingUp(bool value) { this->climbingUp = value; }
+  void setClimbMove(int value) { this->climbMove = value; }
 
   void forceMove(int direction, float time) {
     this->forceMoveDir = direction;

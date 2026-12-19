@@ -236,6 +236,8 @@ void Player::onAttach() {
       assets->get<PlayerAnimation>("animation/player/wallSlide.json");
   PlayerAnimation *climbUp =
       assets->get<PlayerAnimation>("animation/player/climbUp.json");
+  PlayerAnimation *dangling =
+      assets->get<PlayerAnimation>("animation/player/dangling.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -248,6 +250,7 @@ void Player::onAttach() {
   this->animator.addState({"dash", dash});
   this->animator.addState({"wallSlide", wallSlide});
   this->animator.addState({"climbUp", climbUp});
+  this->animator.addState({"dangling", dangling});
 
   // dash 与起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
   this->animator.addTransition(
@@ -262,6 +265,23 @@ void Player::onAttach() {
        "jumpSlow",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
+
+  // 抓墙静止且下半身前方无墙时切到 dangling；必须优先于通用下落转换
+  auto addDanglingEntry = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from, "dangling", {{"dangling", AnimationConditionOp::BOOL_TRUE}}});
+  };
+  addDanglingEntry("idle");
+  addDanglingEntry("run");
+  addDanglingEntry("push");
+  addDanglingEntry("lookup");
+  addDanglingEntry("jumpSlow");
+  addDanglingEntry("jumpFast");
+  addDanglingEntry("fallSlow");
+  addDanglingEntry("fallFast");
+  addDanglingEntry("dash");
+  addDanglingEntry("wallSlide");
+  addDanglingEntry("climbUp");
 
   // 扒墙下滑优先于起跳/下落动画，但低于 dash 和起跳触发器
   auto addWallSlideEntry = [this](const std::string &from) {
@@ -279,6 +299,7 @@ void Player::onAttach() {
   addWallSlideEntry("fallSlow");
   addWallSlideEntry("fallFast");
   addWallSlideEntry("dash");
+  addWallSlideEntry("dangling");
 
   auto addClimbUpEntry = [this](const std::string &from) {
     this->animator.addTransition(
@@ -294,6 +315,7 @@ void Player::onAttach() {
   addClimbUpEntry("fallFast");
   addClimbUpEntry("dash");
   addClimbUpEntry("wallSlide");
+  addClimbUpEntry("dangling");
 
   auto addClimbUpExit = [this](const std::string &to,
                                std::vector<AnimationCondition> conditions) {
@@ -364,11 +386,44 @@ void Player::onAttach() {
   addLandingTransitions("fallSlow");
   addLandingTransitions("fallFast");
   addLandingTransitions("wallSlide");
+  addLandingTransitions("dangling");
   this->animator.addTransition(
       {"wallSlide",
        "fallSlow",
        {{"falling", AnimationConditionOp::BOOL_TRUE},
         {"wallSliding", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"dangling",
+       "fallSlow",
+       {{"falling", AnimationConditionOp::BOOL_TRUE},
+        {"dangling", AnimationConditionOp::BOOL_FALSE}}});
+
+  this->animator.addTransition(
+      {"wallSlide",
+       "jumpFast",
+       {{"grounded", AnimationConditionOp::BOOL_FALSE},
+        {"falling", AnimationConditionOp::BOOL_FALSE},
+        {"fastJump", AnimationConditionOp::BOOL_TRUE},
+        {"wallSliding", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"wallSlide",
+       "jumpSlow",
+       {{"grounded", AnimationConditionOp::BOOL_FALSE},
+        {"falling", AnimationConditionOp::BOOL_FALSE},
+        {"wallSliding", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"dangling",
+       "jumpFast",
+       {{"grounded", AnimationConditionOp::BOOL_FALSE},
+        {"falling", AnimationConditionOp::BOOL_FALSE},
+        {"fastJump", AnimationConditionOp::BOOL_TRUE},
+        {"dangling", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition(
+      {"dangling",
+       "jumpSlow",
+       {{"grounded", AnimationConditionOp::BOOL_FALSE},
+        {"falling", AnimationConditionOp::BOOL_FALSE},
+        {"dangling", AnimationConditionOp::BOOL_FALSE}}});
 
   this->animator.addTransition(
       {"idle", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
@@ -649,6 +704,31 @@ bool Player::isBlocked(const Vec2 &direction, float distance) const {
       *this->body, direction * (distance / length), hit, filter);
 }
 
+bool Player::isBlockedAtOffset(const Vec2 &offset) const {
+  if (this->physics == nullptr)
+    return false;
+
+  QueryFilter2D filter;
+  filter.mask = this->body->getFilter().mask;
+  filter.exclude = this->body.get();
+
+  Transform2D bodyTransform = this->body->getTransform();
+  bodyTransform.translate(offset);
+
+  for (const Collider2D &collider : this->body->getColliders()) {
+    if (collider.getShape() == nullptr)
+      continue;
+
+    const Transform2D transform =
+        collider.getWorldTransform(bodyTransform);
+    if (!this->physics->overlap(*collider.getShape(), transform, filter)
+             .empty())
+      return true;
+  }
+
+  return false;
+}
+
 bool Player::isSolidAt(const Vec2 &point) const {
   if (this->physics == nullptr)
     return false;
@@ -778,14 +858,22 @@ void Player::updateAnimationParameters() {
 
   const float inputX = (this->input.getRight() ? 1.0f : 0.0f) -
                        (this->input.getLeft() ? 1.0f : 0.0f);
+  const float facing =
+      this->direction == Direction::LEFT ? -1.0f : 1.0f;
   const bool animationGrounded = grounded && !this->climbing;
   const bool pushing =
       animationGrounded && inputX != 0.0f &&
       this->isBlocked({inputX, 0.0f});
   const bool moving = inputX != 0.0f;
   const bool falling = !grounded && velocity.getY() >= 0.0f;
+  const bool climbingUp =
+      this->climbing && this->climbMove < 0;
+  const bool dangling =
+      this->climbing && this->climbMove == 0 &&
+      !this->isBlockedAtOffset({facing, 6.0f});
   const bool wallSliding = (!grounded && this->wallSlideDir != 0) ||
-                           (this->climbing && !this->climbingUp);
+                           (this->climbing && this->climbMove >= 0 &&
+                            !dangling);
 
   this->animator.setBool("moving", moving);
   this->animator.setBool("pushing", pushing);
@@ -794,7 +882,8 @@ void Player::updateAnimationParameters() {
   this->animator.setBool("grounded", animationGrounded);
   this->animator.setBool("falling", falling);
   this->animator.setBool("fastJump", this->fastJump);
-  this->animator.setBool("climbingUp", this->climbingUp);
+  this->animator.setBool("climbingUp", climbingUp);
+  this->animator.setBool("dangling", dangling);
   this->animator.setBool("wallSliding", wallSliding);
 }
 

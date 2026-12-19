@@ -16,7 +16,6 @@ public:
 class PlayerClimbState : public EntityState<Player> {
 private:
   float noMoveTimer = 0.0f;
-  int lastClimbMove = 0;
 
   bool slipCheck(Player &player) const;
 
