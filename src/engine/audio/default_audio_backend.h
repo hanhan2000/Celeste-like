@@ -34,6 +34,7 @@ public:
                    const AudioPlayOptions &options) override;
 
   void stop(AudioHandle handle) override;
+  void fadeOut(AudioHandle handle, float fadeOutSeconds) override;
   void pause(AudioHandle handle) override;
   void resume(AudioHandle handle) override;
 

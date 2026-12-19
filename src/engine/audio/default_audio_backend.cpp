@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include <unordered_map>
 #include <utility>
@@ -24,6 +25,14 @@ enum class VoiceState : std::uint32_t {
   Playing,
 };
 
+struct VoiceEnvelope {
+  double value = 1.0;
+  double step = 0.0;
+  double target = 1.0;
+  std::uint32_t remaining = 0;
+  bool stopAfter = false;
+};
+
 struct VoiceSlot {
   std::atomic<VoiceState> state{VoiceState::Free};
   std::atomic<bool> paused{false};
@@ -31,17 +40,59 @@ struct VoiceSlot {
   std::atomic<float> volume{1.0f};
   std::atomic<float> pitch{1.0f};
   std::atomic<bool> looping{false};
+  std::atomic<bool> fadeOutRequested{false};
+  std::atomic<float> fadeOutSeconds{0.0f};
 
   const AudioBuffer *buffer = nullptr;
 
   std::uint32_t generation = 0;
 
   double cursor = 0.0;
+
+  float fadeInSeconds = 0.0f;
+
+  VoiceEnvelope envelope;
+  bool fadeOutHandled = false;
 };
 
 AudioHandle makeHandle(std::size_t slotIndex, std::uint32_t generation) {
   return (static_cast<std::uint64_t>(generation) << 32) |
          static_cast<std::uint64_t>(slotIndex + 1);
+}
+
+void beginEnvelopeFade(VoiceEnvelope &envelope, double target, double seconds,
+                       bool stopAfter) {
+  envelope.target = target;
+  envelope.stopAfter = stopAfter;
+
+  if (seconds <= 0.0) {
+    envelope.value = target;
+    envelope.step = 0.0;
+    envelope.remaining = 0;
+    return;
+  }
+
+  const double maxFrames =
+      static_cast<double>(std::numeric_limits<std::uint32_t>::max());
+  const auto frames = static_cast<std::uint32_t>(std::clamp(
+      seconds * static_cast<double>(OUTPUT_SAMPLE_RATE), 1.0, maxFrames));
+
+  envelope.step = (target - envelope.value) / static_cast<double>(frames);
+  envelope.remaining = frames;
+}
+
+void advanceEnvelope(VoiceEnvelope &envelope, std::uint32_t frames) {
+  if (envelope.remaining == 0)
+    return;
+
+  if (frames >= envelope.remaining) {
+    envelope.value = envelope.target;
+    envelope.remaining = 0;
+    return;
+  }
+
+  envelope.value += envelope.step * static_cast<double>(frames);
+  envelope.remaining -= frames;
 }
 
 void mixVoice(VoiceSlot &slot, float *output, std::uint32_t frameCount) {
@@ -51,6 +102,15 @@ void mixVoice(VoiceSlot &slot, float *output, std::uint32_t frameCount) {
 
   if (state == VoiceState::Pending) {
     slot.cursor = 0.0;
+    slot.envelope = VoiceEnvelope{};
+    slot.fadeOutHandled = false;
+
+    if (slot.fadeInSeconds > 0.0f) {
+      slot.envelope.value = 0.0;
+      beginEnvelopeFade(slot.envelope, 1.0,
+                        static_cast<double>(slot.fadeInSeconds), false);
+    }
+
     slot.state.store(VoiceState::Playing, std::memory_order_release);
   }
 
@@ -59,8 +119,34 @@ void mixVoice(VoiceSlot &slot, float *output, std::uint32_t frameCount) {
     return;
   }
 
-  if (slot.paused.load(std::memory_order_acquire))
+  if (!slot.fadeOutHandled &&
+      slot.fadeOutRequested.load(std::memory_order_acquire)) {
+    slot.fadeOutHandled = true;
+
+    const float seconds =
+        slot.fadeOutSeconds.load(std::memory_order_relaxed);
+
+    if (seconds <= 0.0f || slot.envelope.value <= 0.0) {
+      slot.state.store(VoiceState::Free, std::memory_order_release);
+      return;
+    }
+
+    beginEnvelopeFade(slot.envelope, 0.0, static_cast<double>(seconds), true);
+  }
+
+  if (slot.envelope.remaining == 0 && slot.envelope.stopAfter) {
+    slot.state.store(VoiceState::Free, std::memory_order_release);
     return;
+  }
+
+  if (slot.paused.load(std::memory_order_acquire)) {
+    advanceEnvelope(slot.envelope, frameCount);
+
+    if (slot.envelope.remaining == 0 && slot.envelope.stopAfter)
+      slot.state.store(VoiceState::Free, std::memory_order_release);
+
+    return;
+  }
 
   const AudioBuffer *buffer = slot.buffer;
   if (buffer == nullptr || buffer->sampleRate == 0 ||
@@ -80,6 +166,15 @@ void mixVoice(VoiceSlot &slot, float *output, std::uint32_t frameCount) {
                       static_cast<double>(OUTPUT_SAMPLE_RATE);
 
   for (std::uint32_t i = 0; i < frameCount; i++) {
+    if (slot.envelope.remaining > 0) {
+      advanceEnvelope(slot.envelope, 1);
+
+      if (slot.envelope.remaining == 0 && slot.envelope.stopAfter) {
+        slot.state.store(VoiceState::Free, std::memory_order_release);
+        return;
+      }
+    }
+
     if (slot.cursor >= static_cast<double>(sourceFrames)) {
       if (!looping) {
         slot.state.store(VoiceState::Free, std::memory_order_release);
@@ -97,13 +192,15 @@ void mixVoice(VoiceSlot &slot, float *output, std::uint32_t frameCount) {
     if (i1 >= sourceFrames)
       i1 = looping ? 0 : i0;
 
+    const float gain = volume * static_cast<float>(slot.envelope.value);
+
     for (std::uint32_t ch = 0; ch < OUTPUT_CHANNELS; ch++) {
       const std::uint32_t sourceCh = sourceChannels == 1 ? 0 : ch;
       const float s0 = buffer->samples[i0 * sourceChannels + sourceCh];
       const float s1 = buffer->samples[i1 * sourceChannels + sourceCh];
 
       output[i * OUTPUT_CHANNELS + ch] +=
-          (s0 + (s1 - s0) * static_cast<float>(frac)) * volume;
+          (s0 + (s1 - s0) * static_cast<float>(frac)) * gain;
     }
 
     slot.cursor += step;
@@ -266,6 +363,10 @@ AudioHandle DefaultAudioBackend::play(const AudioClip &clip,
 
     slot.buffer = buffer;
     slot.cursor = 0.0;
+    slot.fadeInSeconds =
+        std::isfinite(options.fadeInSeconds)
+            ? std::max(options.fadeInSeconds, 0.0f)
+            : 0.0f;
 
     slot.volume.store(std::max(options.volume, 0.0f),
                       std::memory_order_relaxed);
@@ -274,6 +375,8 @@ AudioHandle DefaultAudioBackend::play(const AudioClip &clip,
     slot.looping.store(options.loop, std::memory_order_relaxed);
     slot.paused.store(false, std::memory_order_relaxed);
     slot.stopRequested.store(false, std::memory_order_relaxed);
+    slot.fadeOutRequested.store(false, std::memory_order_relaxed);
+    slot.fadeOutSeconds.store(0.0f, std::memory_order_relaxed);
 
     slot.state.store(VoiceState::Pending, std::memory_order_release);
 
@@ -289,6 +392,26 @@ void DefaultAudioBackend::stop(AudioHandle handle) {
     return;
 
   slot->stopRequested.store(true, std::memory_order_release);
+}
+
+void DefaultAudioBackend::fadeOut(AudioHandle handle, float fadeOutSeconds) {
+  if (!this->impl->initialized)
+    return;
+
+  VoiceSlot *slot = this->impl->find(handle);
+  if (slot == nullptr)
+    return;
+
+  if (!std::isfinite(fadeOutSeconds) || fadeOutSeconds <= 0.0f) {
+    this->stop(handle);
+    return;
+  }
+
+  if (slot->fadeOutRequested.load(std::memory_order_acquire))
+    return;
+
+  slot->fadeOutSeconds.store(fadeOutSeconds, std::memory_order_relaxed);
+  slot->fadeOutRequested.store(true, std::memory_order_release);
 }
 
 void DefaultAudioBackend::pause(AudioHandle handle) {

@@ -32,6 +32,7 @@ public:
                    const AudioPlayOptions &options = {});
 
   void stop(AudioHandle handle);
+  void fadeOut(AudioHandle handle, float fadeOutSeconds);
 
   void pause(AudioHandle handle);
   void resume(AudioHandle handle);

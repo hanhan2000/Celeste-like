@@ -68,6 +68,13 @@ void AudioManager::stop(AudioHandle handle) {
   this->backend->stop(handle);
 }
 
+void AudioManager::fadeOut(AudioHandle handle, float fadeOutSeconds) {
+  if (!this->available || this->backend == nullptr)
+    return;
+
+  this->backend->fadeOut(handle, fadeOutSeconds);
+}
+
 void AudioManager::pause(AudioHandle handle) {
   if (!this->available || this->backend == nullptr)
     return;

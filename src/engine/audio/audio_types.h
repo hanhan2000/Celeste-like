@@ -10,4 +10,5 @@ struct AudioPlayOptions {
   float volume = 1.0f;
   float pitch = 1.0f;
   bool loop = false;
+  float fadeInSeconds = 0.0f;
 };

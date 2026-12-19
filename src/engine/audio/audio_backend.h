@@ -20,6 +20,7 @@ public:
                            const AudioPlayOptions &options) = 0;
 
   virtual void stop(AudioHandle handle) = 0;
+  virtual void fadeOut(AudioHandle handle, float fadeOutSeconds) = 0;
   virtual void pause(AudioHandle handle) = 0;
   virtual void resume(AudioHandle handle) = 0;
 
