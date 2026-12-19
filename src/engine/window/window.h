@@ -31,6 +31,8 @@ public:
 
   bool shouldClose() const;
 
+  void requestClose();
+
   void pollEvents();
 
   void swapBuffers();

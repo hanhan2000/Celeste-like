@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/audio/audio_backend.h"
-#include "engine/core/viewport.h"
 #include "engine/scenes/scene.h"
 #include "engine/service/service_host.h"
 
@@ -13,7 +12,6 @@ struct EngineConfig {
   int windowWidth = 800;
   int windowHeight = 600;
   std::string assetRoot;
-  ViewportConfig viewport;
 
   AudioBackendFactory audioBackendFactory;
 };
@@ -25,6 +23,10 @@ private:
   ServiceHost services;
 
   std::unique_ptr<Scene> scene;
+  std::unique_ptr<Scene> pendingScene;
+
+  bool activateScene(std::unique_ptr<Scene> scene);
+  bool applyPendingScene();
 
 public:
   explicit Engine(EngineConfig config);
@@ -36,6 +38,9 @@ public:
   int run();
 
   Scene *getScene();
+
+  void changeScene(std::unique_ptr<Scene> scene);
+  void quit();
 
   template <typename T>
   T *getService() {

@@ -28,6 +28,8 @@ public:
 
   void unbind(KeyCode key);
 
+  void clear();
+
   std::vector<Action> *getBind(KeyCode key) {
     if (this->actions.empty() || !this->actions.contains(key))
       return nullptr;

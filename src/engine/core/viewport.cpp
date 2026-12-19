@@ -15,7 +15,8 @@ bool SimpleTargetViewport::init(const ViewportConfig &config, Window &window,
   if (!this->config.useRenderTarget)
     return true;
 
-  if (!this->target.create(config.width, config.height)) {
+  if (!this->target.create(config.width, config.height,
+                           config.filter == ViewportConfig::Filter::LINEAR)) {
     std::fprintf(stderr, "Viewport 渲染目标创建失败: %dx%d\n", config.width,
                  config.height);
     return false;
@@ -52,11 +53,11 @@ void SimpleTargetViewport::unbind() {
 
   float scale = scaleX < scaleY ? scaleX : scaleY;
 
-  if (this->config.fit == ViewportConfig::Fit::INTEGER_SCALE)
+  if (this->config.fit == ViewportConfig::Fit::INTEGER_SCALE) {
     scale = std::floor(scale);
-
-  if (scale < 1.0f)
-    scale = 1.0f;
+    if (scale < 1.0f)
+      scale = 1.0f;
+  }
 
   const float drawWidth = this->target.getWidth() * scale;
   const float drawHeight = this->target.getHeight() * scale;

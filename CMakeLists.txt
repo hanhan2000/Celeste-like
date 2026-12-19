@@ -67,6 +67,8 @@ add_library(engine STATIC
 
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
+  src/engine/asset/bitmap_font.cpp
+  src/engine/asset/bitmap_font.h
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
 
@@ -115,6 +117,9 @@ add_library(engine STATIC
   src/engine/input/controller.h
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
+
+  src/engine/ui/menu.cpp
+  src/engine/ui/menu.h
 
   src/engine/scenes/scene.h
 )
@@ -198,6 +203,8 @@ add_executable(Celeste-like
   src/game/scene/level_transition.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
+  src/game/scene/title_scene.cpp
+  src/game/scene/title_scene.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

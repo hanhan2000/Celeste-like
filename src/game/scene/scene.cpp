@@ -30,6 +30,17 @@ GameScene::~GameScene() {
   this->clearEntities();
 }
 
+ViewportConfig GameScene::getViewportConfig() const {
+  return ViewportConfig{
+      .width = 320,
+      .height = 180,
+      .useRenderTarget = true,
+      .pixelSnap = true,
+      .fit = ViewportConfig::Fit::INTEGER_SCALE,
+      .filter = ViewportConfig::Filter::NEAREST,
+  };
+}
+
 void GameScene::open() {
   AssetManager *assets = this->getService<AssetManager>();
   InputController *input = this->getService<InputController>();

@@ -1,10 +1,50 @@
 #include "paint.h"
 
+#include "engine/asset/bitmap_font.h"
 #include "engine/asset/texture.h"
 #include "engine/core/viewport.h"
 #include "renderer.h"
 
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+namespace {
+
+std::uint32_t decodeUtf8(const std::string &text, std::size_t &index) {
+  const unsigned char first = static_cast<unsigned char>(text[index++]);
+
+  if (first < 0x80)
+    return first;
+
+  int continuation = 0;
+  std::uint32_t codepoint = 0;
+
+  if ((first & 0xE0) == 0xC0) {
+    continuation = 1;
+    codepoint = first & 0x1F;
+  } else if ((first & 0xF0) == 0xE0) {
+    continuation = 2;
+    codepoint = first & 0x0F;
+  } else if ((first & 0xF8) == 0xF0) {
+    continuation = 3;
+    codepoint = first & 0x07;
+  } else {
+    return 0xFFFD;
+  }
+
+  for (int i = 0; i < continuation && index < text.size(); i++) {
+    const unsigned char next = static_cast<unsigned char>(text[index++]);
+    if ((next & 0xC0) != 0x80)
+      return 0xFFFD;
+
+    codepoint = (codepoint << 6) | (next & 0x3F);
+  }
+
+  return codepoint;
+}
+
+} // namespace
 
 Paint::Paint(Renderer &renderer, const Viewport &viewport)
     : renderer(renderer) {
@@ -77,8 +117,20 @@ void Paint::drawRect(float x, float y, float width, float height,
   this->draw(0, x, y, width, height, color, depth);
 }
 
-void Paint::drawString(const std::string &text, float x, float y, int depth) {
-  // 暂无实现
+void Paint::drawString(const BitmapFont &font, const std::string &text, float x,
+                       float y, const Color &color, int depth) {
+  float penX = x;
+  std::size_t index = 0;
+
+  while (index < text.size()) {
+    const std::uint32_t codepoint = decodeUtf8(text, index);
+    const BitmapFont::Glyph *glyph = font.getGlyph(codepoint);
+    if (glyph == nullptr)
+      continue;
+
+    this->draw(glyph->subtexture, penX, y, color, depth);
+    penX += glyph->advance;
+  }
 }
 
 void Paint::drawRegion(unsigned int texture, float x, float y, float width,

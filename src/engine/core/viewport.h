@@ -14,8 +14,13 @@ struct ViewportConfig {
 
   enum class Fit {
     INTEGER_SCALE,
-    STRETCH,
+    CONTINUOUS,
   } fit = Fit::INTEGER_SCALE;
+
+  enum class Filter {
+    NEAREST,
+    LINEAR,
+  } filter = Filter::NEAREST;
 };
 
 class Viewport {

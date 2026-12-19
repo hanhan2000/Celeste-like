@@ -29,6 +29,8 @@ public:
   GameScene();
   ~GameScene() override;
 
+  ViewportConfig getViewportConfig() const override;
+
   void open() override;
 
   void update(double dt) override;

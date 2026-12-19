@@ -14,14 +14,16 @@ private:
   std::unique_ptr<Viewport> viewport;
 
   std::string assetRoot;
-  ViewportConfig viewportConfig;
+  Window *window = nullptr;
 
 public:
-  RenderService(std::string assetRoot, ViewportConfig viewportConfig);
+  explicit RenderService(std::string assetRoot);
   ~RenderService() override = default;
 
   bool initialize(ServiceHost &host) override;
   void shutdown() override;
+
+  bool setViewportConfig(const ViewportConfig &config);
 
   void beginFrame();
   void endFrame();

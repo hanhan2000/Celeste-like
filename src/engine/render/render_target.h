@@ -15,7 +15,7 @@ public:
   RenderTarget(const RenderTarget &) = delete;
   RenderTarget &operator=(const RenderTarget &) = delete;
 
-  bool create(int width, int height);
+  bool create(int width, int height, bool linear = false);
   void destroy();
 
   void bind() const;

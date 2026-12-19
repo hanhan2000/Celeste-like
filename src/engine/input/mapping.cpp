@@ -24,3 +24,5 @@ void InputMapping::bind(KeyCode key, std::function<void()> handler) {
 }
 
 void InputMapping::unbind(KeyCode key) { this->actions.erase(key); }
+
+void InputMapping::clear() { this->actions.clear(); }

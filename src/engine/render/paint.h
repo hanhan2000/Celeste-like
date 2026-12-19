@@ -13,6 +13,7 @@
 
 class Texture;
 class Renderer;
+class BitmapFont;
 
 class Paint {
 private:
@@ -63,7 +64,8 @@ public:
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
 
-  void drawString(const std::string &text, float x, float y, int depth = 0);
+  void drawString(const BitmapFont &font, const std::string &text, float x,
+                  float y, const Color &color = Color::WHITE, int depth = 0);
 
   void drawRegion(unsigned int texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,

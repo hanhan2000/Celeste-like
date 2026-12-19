@@ -1,6 +1,6 @@
 #include "game.h"
 
-#include "game/scene/scene.h"
+#include "game/scene/title_scene.h"
 
 #include <memory>
 
@@ -12,10 +12,6 @@ EngineConfig makeConfig() {
   config.windowWidth = 800;
   config.windowHeight = 600;
   config.assetRoot = CELESTE_ASSET_DIR;
-  config.viewport = ViewportConfig{.width = 320,
-                                   .height = 180,
-                                   .useRenderTarget = true,
-                                   .fit = ViewportConfig::Fit::INTEGER_SCALE};
   return config;
 }
 
@@ -23,4 +19,4 @@ EngineConfig makeConfig() {
 
 Game::Game() : Engine(makeConfig()) {}
 
-void Game::onStartup() { this->setScene(std::make_unique<GameScene>()); }
+void Game::onStartup() { this->setScene(std::make_unique<TitleScene>()); }

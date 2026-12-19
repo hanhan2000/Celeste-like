@@ -204,6 +204,13 @@ bool Window::shouldClose() const {
   return glfwWindowShouldClose(this->impl->handle) != 0;
 }
 
+void Window::requestClose() {
+  if (this->impl->handle == nullptr)
+    return;
+
+  glfwSetWindowShouldClose(this->impl->handle, GLFW_TRUE);
+}
+
 void Window::pollEvents() { glfwPollEvents(); }
 
 void Window::destroy() {

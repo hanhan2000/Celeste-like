@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/core/viewport.h"
 #include "engine/entity/entity.h"
 #include "engine/render/paint.h"
 #include "engine/render/render_frame.h"
@@ -46,6 +47,8 @@ public:
     return *raw;
   }
 
+  virtual ViewportConfig getViewportConfig() const = 0;
+
   virtual void open() = 0;
 
   virtual void update(double dt) = 0;
@@ -63,11 +66,4 @@ protected:
 
 private:
   friend class Engine;
-};
-
-class TitleScene : public Scene {
-public:
-  void open() override;
-
-  void update(double dt) override;
 };

@@ -25,8 +25,7 @@ double nowSeconds() {
 Engine::Engine(EngineConfig config) : config(std::move(config)) {
   this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
                            this->config.title);
-  this->addService<RenderService>(this->config.assetRoot,
-                                  this->config.viewport);
+  this->addService<RenderService>(this->config.assetRoot);
   this->addService<AssetManager>(this->config.assetRoot);
   this->addService<InputController>();
   this->addService<Time>();
@@ -59,24 +58,36 @@ int Engine::run() {
     return 1;
   }
 
-  if (!this->scene->initializeServices()) {
-    this->scene.reset();
+  if (!this->activateScene(std::move(this->scene))) {
     this->services.shutdown();
     return 1;
   }
 
-  this->scene->open();
-
   time->tick(nowSeconds());
+
+  int exitCode = 0;
 
   while (!window->shouldClose()) {
     window->pollEvents();
     input->update();
 
+    if (!this->applyPendingScene()) {
+      exitCode = 1;
+      break;
+    }
+
     time->tick(nowSeconds());
 
-    while (time->consumeFixedStep())
+    while (time->consumeFixedStep()) {
       this->scene->update(time->getFixedDelta());
+      if (this->pendingScene != nullptr)
+        break;
+    }
+
+    if (!this->applyPendingScene()) {
+      exitCode = 1;
+      break;
+    }
 
     audio->update();
 
@@ -98,16 +109,56 @@ int Engine::run() {
   this->onShutdown();
   this->services.shutdown();
 
-  return 0;
+  return exitCode;
 }
 
 Scene *Engine::getScene() { return this->scene.get(); }
 
 void Engine::setScene(std::unique_ptr<Scene> scene) {
   this->scene = std::move(scene);
+}
 
-  if (this->scene != nullptr) {
-    this->scene->engine = this;
-    this->scene->services.setParent(&this->services);
+void Engine::changeScene(std::unique_ptr<Scene> scene) {
+  this->pendingScene = std::move(scene);
+}
+
+void Engine::quit() {
+  Window *window = this->getService<Window>();
+  if (window != nullptr)
+    window->requestClose();
+}
+
+bool Engine::activateScene(std::unique_ptr<Scene> scene) {
+  if (scene == nullptr)
+    return false;
+
+  RenderService *render = this->getService<RenderService>();
+  if (render == nullptr)
+    return false;
+
+  if (!render->setViewportConfig(scene->getViewportConfig()))
+    return false;
+
+  this->scene = std::move(scene);
+  this->scene->engine = this;
+  this->scene->services.setParent(&this->services);
+
+  if (!this->scene->initializeServices()) {
+    this->scene.reset();
+    return false;
   }
+
+  this->scene->open();
+  return true;
+}
+
+bool Engine::applyPendingScene() {
+  if (this->pendingScene == nullptr)
+    return true;
+
+  InputController *input = this->getService<InputController>();
+  if (input != nullptr)
+    input->getMapping().clear();
+
+  return this->activateScene(std::move(this->pendingScene));
 }

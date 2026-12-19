@@ -5,10 +5,9 @@
 
 #include <utility>
 
-RenderService::RenderService(std::string assetRoot,
-                             ViewportConfig viewportConfig)
+RenderService::RenderService(std::string assetRoot)
     : viewport(std::make_unique<SimpleTargetViewport>()),
-      assetRoot(std::move(assetRoot)), viewportConfig(viewportConfig) {}
+      assetRoot(std::move(assetRoot)) {}
 
 bool RenderService::initialize(ServiceHost &host) {
   Window *window = host.require<Window>();
@@ -19,17 +18,21 @@ bool RenderService::initialize(ServiceHost &host) {
                              this->assetRoot + "/shaders/component.frag"))
     return false;
 
-  if (!this->viewport->init(this->viewportConfig, *window, this->renderer)) {
-    this->renderer.destroy();
-    return false;
-  }
-
+  this->window = window;
   return true;
 }
 
 void RenderService::shutdown() {
   this->viewport.reset();
   this->renderer.destroy();
+  this->window = nullptr;
+}
+
+bool RenderService::setViewportConfig(const ViewportConfig &config) {
+  if (this->window == nullptr)
+    return false;
+
+  return this->viewport->init(config, *this->window, this->renderer);
 }
 
 void RenderService::beginFrame() { this->viewport->bind(); }
