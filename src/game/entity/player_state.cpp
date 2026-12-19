@@ -3,6 +3,7 @@
 #include "engine/event/event_manager.h"
 #include "engine/scenes/scene.h"
 #include "game/entity/player_attribute.h"
+#include "game/event/player_dash.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/player_jump.h"
 #include "game/event/player_wall_slide.h"
@@ -376,6 +377,12 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
     if (this->direction.getX() != 0.0f)
       player.setDirection(this->direction.getX() > 0.0f ? Direction::RIGHT
                                                         : Direction::LEFT);
+
+    Scene *scene = player.getScene();
+    EventManager *events =
+        scene != nullptr ? scene->getService<EventManager>() : nullptr;
+    if (events != nullptr)
+      events->emit(PlayerDashEvent(this->direction, this->dashB));
 
     return nullptr;
   }
