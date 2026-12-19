@@ -13,7 +13,6 @@
 #include <string>
 
 class AssetManager;
-class EventManager;
 class InputController;
 class Physics2D;
 
@@ -118,8 +117,6 @@ public:
 
 class Player : public PhysicsEntity2D {
 private:
-  EventManager *events = nullptr;
-
   Physics2D *physics = nullptr;
 
   Direction direction = Direction::NONE;
@@ -180,10 +177,13 @@ public:
   bool hasDashBuffered() const;
   void consumeDashBuffer();
 
+  int getDashes() const { return this->dashes; }
+
   void consumeDash();
   void setDashCooldownTimer(float value);
   void setDashRefillCooldownTimer(float value);
   void refillDash();
+
   void onTransition();
 
   bool hasJumpBuffered() const;

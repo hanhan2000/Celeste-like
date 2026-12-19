@@ -1,6 +1,7 @@
 #include "engine/engine.h"
 
 #include "engine/asset/asset.h"
+#include "engine/audio/audio_manager.h"
 #include "engine/core/time.h"
 #include "engine/input/controller.h"
 #include "engine/render/paint.h"
@@ -29,6 +30,7 @@ Engine::Engine(EngineConfig config) : config(std::move(config)) {
   this->addService<AssetManager>(this->config.assetRoot);
   this->addService<InputController>();
   this->addService<Time>();
+  this->addService<AudioManager>(std::move(this->config.audioBackendFactory));
 }
 
 Engine::~Engine() { this->scene.reset(); }
@@ -41,9 +43,10 @@ int Engine::run() {
   RenderService *render = this->getService<RenderService>();
   InputController *input = this->getService<InputController>();
   Time *time = this->getService<Time>();
+  AudioManager *audio = this->getService<AudioManager>();
 
   if (window == nullptr || render == nullptr || input == nullptr ||
-      time == nullptr) {
+      time == nullptr || audio == nullptr) {
     this->services.shutdown();
     return 1;
   }
@@ -74,6 +77,8 @@ int Engine::run() {
 
     while (time->consumeFixedStep())
       this->scene->update(time->getFixedDelta());
+
+    audio->update();
 
     render->beginFrame();
 

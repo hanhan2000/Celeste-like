@@ -11,6 +11,7 @@ find_package(glfw3 REQUIRED)
 find_package(glad REQUIRED)
 find_package(stb REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(miniaudio REQUIRED)
 
 add_library(engine STATIC
   src/engine/engine.cpp
@@ -69,6 +70,22 @@ add_library(engine STATIC
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
 
+  src/engine/audio/audio_backend.h
+  src/engine/audio/audio_clip.cpp
+  src/engine/audio/audio_clip.h
+  src/engine/audio/audio_decoder.h
+  src/engine/audio/audio_manager.cpp
+  src/engine/audio/audio_manager.h
+  src/engine/audio/audio_output.h
+  src/engine/audio/audio_types.h
+  src/engine/audio/default_audio_backend.cpp
+  src/engine/audio/default_audio_backend.h
+  src/engine/audio/miniaudio_decoder.cpp
+  src/engine/audio/miniaudio_decoder.h
+  src/engine/audio/miniaudio_impl.cpp
+  src/engine/audio/miniaudio_output.cpp
+  src/engine/audio/miniaudio_output.h
+
   src/engine/animation/animation.cpp
   src/engine/animation/animation.h
   src/engine/animation/animation_machine.cpp
@@ -108,6 +125,10 @@ target_include_directories(engine PUBLIC
 
 target_compile_definitions(engine PRIVATE
   GLFW_INCLUDE_NONE
+  MA_NO_ENGINE
+  MA_NO_RESOURCE_MANAGER
+  MA_NO_ENCODING
+  MA_NO_GENERATION
 )
 
 target_link_libraries(engine PRIVATE
@@ -116,6 +137,7 @@ target_link_libraries(engine PRIVATE
   glad::glad
   stb::stb
   nlohmann_json::nlohmann_json
+  miniaudio::miniaudio
 )
 
 add_executable(Celeste-like
@@ -139,6 +161,7 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.h
 
   src/game/event/player_wall_slide.h
+  src/game/event/player_dash_particle.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h

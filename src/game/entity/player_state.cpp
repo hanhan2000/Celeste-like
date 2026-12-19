@@ -1,6 +1,10 @@
 #include "player_state.h"
 
+#include "engine/event/event_manager.h"
+#include "engine/scenes/scene.h"
 #include "game/entity/player_attribute.h"
+#include "game/event/player_dash_particle.h"
+#include "game/event/player_wall_slide.h"
 
 #include <algorithm>
 #include <cmath>
@@ -68,6 +72,15 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
     body->setMaxFallSpeed(maxFall);
     player.setWallSlideDir(static_cast<int>(facing));
+
+    if (player.getWallSlideTimer() > attribute.getWallSlideTime() * .65f) {
+      Scene *scene = player.getScene();
+      EventManager *events =
+          scene != nullptr ? scene->getService<EventManager>() : nullptr;
+      if (events != nullptr)
+        events->emit(
+            PlayerWallSlideEvent(player.getCenter(), player.getWallSlideDir()));
+    }
   }
 
   if (this->varJumpTimer > 0.0f && input.getJump()) {
@@ -89,6 +102,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 void PlayerDashState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
 
+  this->dashB = player.getDashes() == 2;
   player.consumeDash();
   player.setDashCooldownTimer(attribute.getDashCooldown());
   player.setDashRefillCooldownTimer(attribute.getDashRefillCooldown());
@@ -104,6 +118,7 @@ void PlayerDashState::enter(Player &player) {
   player.setAnimationBool("dashing", true);
 
   this->timeLeft = attribute.getDashTime();
+  this->particleTimer = 0.0f;
   this->resolved = false;
 }
 
@@ -122,6 +137,20 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
                                                         : Direction::LEFT);
 
     return nullptr;
+  }
+
+  this->particleTimer += dt;
+  if (this->particleTimer >= PlayerDashState::DASH_PARTICLE_INTERVAL) {
+    this->particleTimer -= PlayerDashState::DASH_PARTICLE_INTERVAL;
+
+    const Vec2 &velocity = player.getBody()->getVelocity();
+    Scene *scene = player.getScene();
+    EventManager *events =
+        scene != nullptr ? scene->getService<EventManager>() : nullptr;
+    if ((velocity.getX() != 0.0f || velocity.getY() != 0.0f) &&
+        events != nullptr)
+      events->emit(PlayerDashParticleEvent(player.getCenter(), this->direction,
+                                           this->dashB));
   }
 
   this->timeLeft -= dt;

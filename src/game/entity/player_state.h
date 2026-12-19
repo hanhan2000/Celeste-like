@@ -16,10 +16,14 @@ public:
 
 class PlayerDashState : public EntityState<Player> {
 private:
+  static constexpr float DASH_PARTICLE_INTERVAL = .02f;
+
   Vec2 direction;
 
   float timeLeft = 0.0f;
+  float particleTimer = 0.0f;
   bool resolved = false;
+  bool dashB = false;
 
   static Vec2 resolveDirection(Player &player);
 

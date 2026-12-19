@@ -53,5 +53,23 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   this->landDust.lifeMax = 0.8f;
   this->landDust.acceleration = Vec2{0.0f, -30.0f};
 
+  this->dashA = ParticleType{};
+  this->dashA.frames = {*particle};
+  this->dashA.color = Color::fromHex(0x44B7FF);
+  this->dashA.color2 = Color::fromHex(0x75C9FF);
+  this->dashA.colorMode = ParticleType::ColorMode::Blink;
+  this->dashA.fadeMode = ParticleType::FadeMode::Late;
+  this->dashA.lifeMin = 1.0f;
+  this->dashA.lifeMax = 1.8f;
+  this->dashA.size = 1.0f;
+  this->dashA.speedMin = 10.0f;
+  this->dashA.speedMax = 20.0f;
+  this->dashA.acceleration = Vec2{0.0f, 8.0f};
+  this->dashA.directionRange = 1.0471976f;
+
+  this->dashB = this->dashA;
+  this->dashB.color = Color::fromHex(0xAC3232);
+  this->dashB.color2 = Color::fromHex(0xE05959);
+
   return true;
 }

@@ -3,11 +3,13 @@
 #include "engine/event/entity_land.h"
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
+#include "game/event/player_dash_particle.h"
 #include "game/event/player_wall_slide.h"
 #include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
 
+#include <cmath>
 #include <numbers>
 #include <random>
 
@@ -31,6 +33,10 @@ ParticleListener::ParticleListener(ParticleManager &particles,
 void ParticleListener::subscribe(EventManager &events) {
   events.subscribe<EntityLandEvent>(
       [this](const EntityLandEvent &event) { this->onEntityLand(event); });
+  events.subscribe<PlayerDashParticleEvent>(
+      [this](const PlayerDashParticleEvent &event) {
+        this->onPlayerDashParticle(event);
+      });
   events.subscribe<PlayerWallSlideEvent>(
       [this](const PlayerWallSlideEvent &event) {
         this->onPlayerWallSlide(event);
@@ -54,6 +60,23 @@ void ParticleListener::onEntityLand(const EntityLandEvent &event) {
                                                position, direction,
                                                this->random));
   }
+}
+
+void ParticleListener::onPlayerDashParticle(
+    const PlayerDashParticleEvent &event) {
+  const ParticleType &type =
+      event.isDashB() ? this->presets.getDashB() : this->presets.getDashA();
+
+  std::uniform_real_distribution<float> spread(-2.0f, 2.0f);
+  const Vec2 position{event.getCenter().getX() + spread(this->random),
+                      event.getCenter().getY() + spread(this->random)};
+  const Vec2 &direction = event.getDirection();
+
+  this->particles.add(
+      static_cast<int>(GameDepth::ForegroundParticles),
+      SpriteParticle::create(type, position,
+                             std::atan2(direction.getY(), direction.getX()),
+                             this->random));
 }
 
 void ParticleListener::onPlayerWallSlide(const PlayerWallSlideEvent &event) {

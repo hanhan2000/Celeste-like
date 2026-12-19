@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/audio/audio_backend.h"
 #include "engine/core/viewport.h"
 #include "engine/scenes/scene.h"
 #include "engine/service/service_host.h"
@@ -13,6 +14,8 @@ struct EngineConfig {
   int windowHeight = 600;
   std::string assetRoot;
   ViewportConfig viewport;
+
+  AudioBackendFactory audioBackendFactory;
 };
 
 class Engine {

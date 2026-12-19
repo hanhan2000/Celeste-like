@@ -71,10 +71,16 @@ void SpriteParticle::draw(Paint &paint, int depth) {
   if (this->frame.isEmpty())
     return;
 
-  const float remaining = 1.0f - this->renderAge / this->lifetime;
+  const float remainingLife = this->lifetime - this->renderAge;
+  const float remaining = remainingLife / this->lifetime;
   float alpha = 1.0f;
   if (this->type->fadeMode == ParticleType::FadeMode::Late)
     alpha = std::min(1.0f, remaining / 0.25f);
+
+  Color color = this->type->color;
+  if (this->type->colorMode == ParticleType::ColorMode::Blink &&
+      std::fmod(remainingLife, .2f) <= .1f)
+    color = this->type->color2;
 
   float size = this->startSize;
   if (this->type->scaleOut) {
@@ -86,6 +92,6 @@ void SpriteParticle::draw(Paint &paint, int depth) {
              size);
   paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
              -this->frame.getSourceHeight() * 0.5f,
-             Color::WHITE.withAlpha(alpha), depth);
+             color.withAlpha(alpha), depth);
   paint.pop();
 }

@@ -10,7 +10,6 @@
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
-#include "game/event/player_wall_slide.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -189,7 +188,6 @@ void Player::onAttach() {
   if (assets == nullptr)
     return;
 
-  this->events = scene->getService<EventManager>();
   this->physics = scene->getService<Physics2D>();
 
   this->hair = std::make_unique<PlayerHair>(*assets);
@@ -426,13 +424,6 @@ void Player::bind(InputController &inputController) {
 void Player::update(float dt) {
   this->updateTimers(dt);
   this->stateMachine.update(*this, dt);
-
-  if (this->events != nullptr && this->wallSlideDir != 0 &&
-      this->wallSlideTimer >
-          this->getAttribute().getWallSlideTime() * .65f)
-    this->events->emit(
-        PlayerWallSlideEvent(this->getCenter(), this->wallSlideDir));
-
   this->updateAnimationParameters();
   this->animator.update(dt);
 }
@@ -458,10 +449,18 @@ void Player::lastUpdate(float dt) {
   }
 
   const float landingSpeed = this->body->getLandingSpeed();
-  if (landingSpeed <= 0.0f || this->events == nullptr)
+  if (landingSpeed <= 0.0f)
     return;
 
-  this->events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
+    return;
+
+  events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
 }
 
 void Player::present(float alpha) {
@@ -565,26 +564,15 @@ void Player::refillDash() {
 }
 
 void Player::onTransition() {
-  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
-  this->body->getVelocity() = Vec2{};
-  this->body->setGravityScale(1.0f);
-  this->body->setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
-
-  this->fastJump = false;
   this->jumpGraceTimer = 0.0f;
   this->jumpBufferTimer = 0.0f;
+  this->dashBufferTimer = 0.0f;
   this->resetWallSlideTimer();
   this->wallSlideDir = 0;
 
   this->refillDash();
-  this->dashCooldownTimer = 0.0f;
-  this->dashRefillCooldownTimer = 0.0f;
-  this->dashBufferTimer = 0.0f;
   this->input.consumeJumpPressed();
   this->input.consumeDashPressed();
-
-  this->updateAnimationParameters();
-  this->animator.update(0.0f);
 }
 
 bool Player::hasJumpBuffered() const { return this->jumpBufferTimer > 0.0f; }
