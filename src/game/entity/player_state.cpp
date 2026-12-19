@@ -9,6 +9,14 @@
 #include <algorithm>
 #include <cmath>
 
+namespace {
+
+float approach(float from, float to, float step) {
+  return from > to ? std::max(from - step, to) : std::min(from + step, to);
+}
+
+} // namespace
+
 std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
                                                                float dt) {
   PlayerInput &input = player.getInput();
@@ -24,26 +32,42 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     inputX -= 1.0f;
   if (input.getRight())
     inputX += 1.0f;
+  if (player.isClimbHopping())
+    inputX = 0.0f;
 
   if (inputX != 0.0f)
     player.setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
+
+  Vec2 &vel = body->getVelocity();
+  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+  const bool movingAway =
+      vel.getX() != 0.0f && (vel.getX() > 0.0f ? 1.0f : -1.0f) == -facing;
+
+  const int hopDir = player.getClimbHopDir();
+  if (hopDir != 0) {
+    if (vel.getY() > 0.0f)
+      player.clearClimbHopDir();
+    else if (!player.isBlocked({static_cast<float>(hopDir), 0.0f})) {
+      vel.setX(static_cast<float>(hopDir) * attribute.getClimbHopX());
+      player.clearClimbHopDir();
+    }
+  }
+
+  if (input.getGrab() && !player.isTired() && vel.getY() >= 0.0f &&
+      !movingAway && player.isBlocked({facing, 0.0f}))
+    return std::make_unique<PlayerClimbState>();
 
   if (player.hasDashBuffered() && player.canUseDash()) {
     player.consumeDashBuffer();
     return std::make_unique<PlayerDashState>();
   }
 
-  Vec2 &vel = body->getVelocity();
   const float mult = grounded ? 1.0f : .65f;
   const float max = attribute.getMoveSpeed();
   const float accel =
       (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
           ? 400.0f
           : 1000.0f;
-
-  auto approach = [](float from, float to, float step) {
-    return from > to ? std::max(from - step, to) : std::min(from + step, to);
-  };
 
   vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
 
@@ -60,8 +84,9 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     player.setAnimationTrigger("jump");
   }
 
-  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
-  if (!grounded && inputX == facing && !input.getDown() && vel.getY() >= 0.0f &&
+  const bool wallSlideInput =
+      inputX == facing || (inputX == 0.0f && input.getGrab());
+  if (!grounded && wallSlideInput && !input.getDown() && vel.getY() >= 0.0f &&
       player.getWallSlideTimer() > 0.0f && player.isBlocked({facing, 0.0f})) {
     const float amount = std::clamp(
         player.getWallSlideTimer() / attribute.getWallSlideTime(), 0.0f, 1.0f);
@@ -97,6 +122,123 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   }
 
   return nullptr;
+}
+
+bool PlayerClimbState::slipCheck(Player &player) const {
+  const Vec2 &position = player.getBody()->getPosition();
+  const Vec2 &size = player.getBody()->getCollider().getSize();
+  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+  const float x = facing > 0.0f ? position.getX() + size.getX()
+                                : position.getX() - 1.0f;
+  const float top = position.getY();
+
+  return !player.isSolidAt({x, top + 4.0f}) &&
+         !player.isSolidAt({x, top});
+}
+
+void PlayerClimbState::hop(Player &player) {
+  const PlayerAttribute &attribute = player.getAttribute();
+  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+  Vec2 &velocity = player.getBody()->getVelocity();
+
+  velocity.setX(0.0f);
+  velocity.setY(std::min(velocity.getY(), attribute.getClimbHopY()));
+  player.setClimbHop(static_cast<int>(facing), attribute.getClimbHopForceTime());
+}
+
+void PlayerClimbState::enter(Player &player) {
+  const PlayerAttribute &attribute = player.getAttribute();
+  Body2D *body = player.getBody();
+
+  body->setGravityScale(0.0f);
+
+  Vec2 &velocity = body->getVelocity();
+  velocity.setX(0.0f);
+  velocity.setY(velocity.getY() * attribute.getClimbGrabYMult());
+
+  player.resetWallSlideTimer();
+  player.setClimbing(true);
+  player.setClimbingUp(false);
+
+  this->noMoveTimer = attribute.getClimbNoMoveTime();
+  this->lastClimbMove = 0;
+}
+
+std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
+                                                              float dt) {
+  const PlayerAttribute &attribute = player.getAttribute();
+  PlayerInput &input = player.getInput();
+  Body2D *body = player.getBody();
+  const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+
+  this->noMoveTimer -= dt;
+
+  if (player.hasDashBuffered() && player.canUseDash()) {
+    player.consumeDashBuffer();
+    return std::make_unique<PlayerDashState>();
+  }
+
+  if (!input.getGrab())
+    return std::make_unique<PlayerNormalState>();
+
+  if (!player.isBlocked({facing, 0.0f})) {
+    if (body->getVelocity().getY() < 0.0f)
+      this->hop(player);
+    return std::make_unique<PlayerNormalState>();
+  }
+
+  float target = 0.0f;
+  bool trySlip = this->noMoveTimer > 0.0f;
+
+  if (this->noMoveTimer <= 0.0f) {
+    if (input.getUp()) {
+      if (player.isBlocked({0.0f, -1.0f})) {
+        trySlip = true;
+      } else if (this->slipCheck(player)) {
+        this->hop(player);
+        return std::make_unique<PlayerNormalState>();
+      } else {
+        target = attribute.getClimbUpSpeed();
+      }
+    } else if (input.getDown()) {
+      if (!body->getGrounded())
+        target = attribute.getClimbDownSpeed();
+    } else {
+      trySlip = true;
+    }
+  }
+
+  if (trySlip && this->slipCheck(player))
+    target = attribute.getClimbSlipSpeed();
+
+  this->lastClimbMove = target < 0.0f ? -1 : (target > 0.0f ? 1 : 0);
+  player.setClimbingUp(this->lastClimbMove < 0);
+
+  Vec2 &velocity = body->getVelocity();
+  velocity.setY(
+      approach(velocity.getY(), target, attribute.getClimbAccel() * dt));
+
+  if (!input.getDown() && velocity.getY() > 0.0f &&
+      !player.isBlocked({facing, 1.0f}))
+    velocity.setY(0.0f);
+
+  if (this->noMoveTimer <= 0.0f) {
+    if (this->lastClimbMove < 0)
+      player.consumeStamina(attribute.getClimbUpCost() * dt);
+    else if (this->lastClimbMove == 0)
+      player.consumeStamina(attribute.getClimbStillCost() * dt);
+  }
+
+  if (player.getStamina() <= 0.0f)
+    return std::make_unique<PlayerNormalState>();
+
+  return nullptr;
+}
+
+void PlayerClimbState::exit(Player &player) {
+  player.getBody()->setGravityScale(1.0f);
+  player.setClimbing(false);
+  player.setClimbingUp(false);
 }
 
 void PlayerDashState::enter(Player &player) {

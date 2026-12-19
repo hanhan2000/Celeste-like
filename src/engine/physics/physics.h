@@ -66,6 +66,8 @@ public:
 
   bool isBlocked(const Body2D &body, const Vec2 &direction) const;
 
+  bool isSolidAt(const Vec2 &point) const;
+
   const std::vector<Contact2D> &getContacts() const;
 };
 

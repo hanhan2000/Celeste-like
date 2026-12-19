@@ -14,6 +14,24 @@ public:
                                               float dt) override;
 };
 
+class PlayerClimbState : public EntityState<Player> {
+private:
+  float noMoveTimer = 0.0f;
+  int lastClimbMove = 0;
+
+  bool slipCheck(Player &player) const;
+
+  void hop(Player &player);
+
+public:
+  void enter(Player &player) override;
+
+  std::unique_ptr<EntityState<Player>> update(Player &player,
+                                              float dt) override;
+
+  void exit(Player &player) override;
+};
+
 class PlayerDashState : public EntityState<Player> {
 private:
   static constexpr float DASH_PARTICLE_INTERVAL = .02f;

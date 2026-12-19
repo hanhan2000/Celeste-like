@@ -157,6 +157,33 @@ bool Physics2D::isBlocked(const Body2D &body, const Vec2 &direction) const {
   return this->sweepBody(body, direction * (PROBE_DISTANCE / length)).hit;
 }
 
+bool Physics2D::isSolidAt(const Vec2 &point) const {
+  auto contains = [&point](const Vec2 &topLeft, const Vec2 &size) {
+    return point.getX() >= topLeft.getX() &&
+           point.getX() < topLeft.getX() + size.getX() &&
+           point.getY() >= topLeft.getY() &&
+           point.getY() < topLeft.getY() + size.getY();
+  };
+
+  for (const StaticBody &staticBody : this->staticBodies) {
+    for (const RectShape2D &shape : staticBody.shapes) {
+      if (contains(shape.topLeft, shape.size))
+        return true;
+    }
+  }
+
+  for (const Body2D *body : this->bodies) {
+    if (!body->getSolid())
+      continue;
+
+    const Collider2D &collider = body->getCollider();
+    if (contains(body->getPosition() + collider.getOffset(), collider.getSize()))
+      return true;
+  }
+
+  return false;
+}
+
 void Physics2D::detectePairs() {
   for (size_t i = 0; i < this->bodies.size(); i++) {
     for (size_t j = i + 1; j < this->bodies.size(); j++) {

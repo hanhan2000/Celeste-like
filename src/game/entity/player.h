@@ -55,6 +55,20 @@ public:
   void draw(Paint &paint, int depth) const;
 };
 
+class PlayerFlash {
+private:
+  static constexpr float INTERVAL = .05f;
+  static constexpr Color TIRED_COLOR{1.0f, 0.0f, 0.0f, 1.0f};
+
+  float timer = 0.0f;
+  bool visible = false;
+
+public:
+  void update(float dt);
+
+  Color getColor(bool tired) const;
+};
+
 // 暂时定义到 Player.h 中，之后会迁移到 engine
 enum Direction {
   UP,
@@ -74,6 +88,7 @@ private:
   bool right = false;
   bool up = false;
   bool down = false;
+  bool grab = false;
   bool jump = false;
   bool jumpPressed = false;
   bool dashPressed = false;
@@ -90,6 +105,9 @@ public:
 
   bool getDown() const { return this->down; }
   void setDown(bool value) { this->down = value; }
+
+  bool getGrab() const { return this->grab; }
+  void setGrab(bool value) { this->grab = value; }
 
   bool getJump() const { return this->jump; }
   void setJump(bool value) { this->jump = value; }
@@ -129,6 +147,8 @@ private:
 
   std::unique_ptr<PlayerHair> hair;
 
+  PlayerFlash flash;
+
   Vec2 renderPosition;
 
   bool fastJump = false;
@@ -143,6 +163,12 @@ private:
 
   float wallSlideTimer = 0.0f;
   int wallSlideDir = 0; // -1 左墙，0 未扒墙，1 右墙
+
+  float stamina = 0.0f;
+  bool climbing = false;
+  bool climbingUp = false;
+  int climbHopDir = 0;
+  float climbHopTimer = 0.0f;
 
   void updateTimers(float dt);
 
@@ -172,6 +198,7 @@ public:
   void setAnimationTrigger(const std::string &name);
 
   bool isBlocked(const Vec2 &direction) const;
+  bool isSolidAt(const Vec2 &point) const;
 
   bool canUseDash() const;
   bool hasDashBuffered() const;
@@ -197,6 +224,22 @@ public:
 
   int getWallSlideDir() const { return this->wallSlideDir; }
   void setWallSlideDir(int direction) { this->wallSlideDir = direction; }
+
+  float getStamina() const { return this->stamina; }
+  void consumeStamina(float amount);
+  void refillStamina();
+  bool isTired() const;
+
+  void setClimbing(bool value) { this->climbing = value; }
+  void setClimbingUp(bool value) { this->climbingUp = value; }
+
+  void setClimbHop(int direction, float forceTime) {
+    this->climbHopDir = direction;
+    this->climbHopTimer = forceTime;
+  }
+  int getClimbHopDir() const { return this->climbHopDir; }
+  void clearClimbHopDir() { this->climbHopDir = 0; }
+  bool isClimbHopping() const { return this->climbHopTimer > 0.0f; }
 
   Direction getDirection() const;
   void setDirection(Direction direction);

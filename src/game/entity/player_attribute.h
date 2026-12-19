@@ -8,6 +8,20 @@ private:
   float wallSlideStartMax = 20.0f;
   float wallSlideTime = 1.2f;
 
+  float climbMaxStamina = 110.0f;
+  float climbUpCost = 100.0f / 2.2f;
+  float climbStillCost = 100.0f / 10.0f;
+  float climbTiredThreshold = 20.0f;
+  float climbUpSpeed = -45.0f;
+  float climbDownSpeed = 80.0f;
+  float climbAccel = 900.0f;
+  float climbGrabYMult = .2f;
+  float climbNoMoveTime = .1f;
+  float climbSlipSpeed = 30.0f;
+  float climbHopX = 100.0f;
+  float climbHopY = -120.0f;
+  float climbHopForceTime = .2f;
+
   int maxDashes = 1;
 
   float dashSpeed = 240.0f;
@@ -30,6 +44,20 @@ public:
   float getMaxFallSpeed() const { return this->maxFallSpeed; }
   float getWallSlideStartMax() const { return this->wallSlideStartMax; }
   float getWallSlideTime() const { return this->wallSlideTime; }
+
+  float getClimbMaxStamina() const { return this->climbMaxStamina; }
+  float getClimbUpCost() const { return this->climbUpCost; }
+  float getClimbStillCost() const { return this->climbStillCost; }
+  float getClimbTiredThreshold() const { return this->climbTiredThreshold; }
+  float getClimbUpSpeed() const { return this->climbUpSpeed; }
+  float getClimbDownSpeed() const { return this->climbDownSpeed; }
+  float getClimbAccel() const { return this->climbAccel; }
+  float getClimbGrabYMult() const { return this->climbGrabYMult; }
+  float getClimbNoMoveTime() const { return this->climbNoMoveTime; }
+  float getClimbSlipSpeed() const { return this->climbSlipSpeed; }
+  float getClimbHopX() const { return this->climbHopX; }
+  float getClimbHopY() const { return this->climbHopY; }
+  float getClimbHopForceTime() const { return this->climbHopForceTime; }
 
   int getMaxDashes() const { return this->maxDashes; }
 

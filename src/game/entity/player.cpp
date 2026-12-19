@@ -154,6 +154,22 @@ void PlayerHair::draw(Paint &paint, int depth) const {
   }
 }
 
+void PlayerFlash::update(float dt) {
+  this->timer += dt;
+  if (this->timer < PlayerFlash::INTERVAL)
+    return;
+
+  this->timer -= PlayerFlash::INTERVAL;
+  this->visible = !this->visible;
+}
+
+Color PlayerFlash::getColor(bool tired) const {
+  if (!tired || !this->visible)
+    return Color::WHITE;
+
+  return PlayerFlash::TIRED_COLOR;
+}
+
 Player::Player() {
   this->attribute = std::make_unique<PlayerAttribute>();
 
@@ -167,6 +183,7 @@ Player::Player() {
 
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
+  this->stamina = this->getAttribute().getClimbMaxStamina();
 
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
@@ -212,6 +229,8 @@ void Player::onAttach() {
       assets->get<PlayerAnimation>("animation/player/dash.json");
   PlayerAnimation *wallSlide =
       assets->get<PlayerAnimation>("animation/player/wallSlide.json");
+  PlayerAnimation *climbUp =
+      assets->get<PlayerAnimation>("animation/player/climbUp.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -223,6 +242,7 @@ void Player::onAttach() {
   this->animator.addState({"fallFast", fallFast});
   this->animator.addState({"dash", dash});
   this->animator.addState({"wallSlide", wallSlide});
+  this->animator.addState({"climbUp", climbUp});
 
   // dash 与起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
   this->animator.addTransition(
@@ -254,6 +274,49 @@ void Player::onAttach() {
   addWallSlideEntry("fallSlow");
   addWallSlideEntry("fallFast");
   addWallSlideEntry("dash");
+
+  auto addClimbUpEntry = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from, "climbUp", {{"climbingUp", AnimationConditionOp::BOOL_TRUE}}});
+  };
+  addClimbUpEntry("idle");
+  addClimbUpEntry("run");
+  addClimbUpEntry("push");
+  addClimbUpEntry("lookup");
+  addClimbUpEntry("jumpSlow");
+  addClimbUpEntry("jumpFast");
+  addClimbUpEntry("fallSlow");
+  addClimbUpEntry("fallFast");
+  addClimbUpEntry("dash");
+  addClimbUpEntry("wallSlide");
+
+  auto addClimbUpExit = [this](const std::string &to,
+                               std::vector<AnimationCondition> conditions) {
+    conditions.push_back({"climbingUp", AnimationConditionOp::BOOL_FALSE});
+    this->animator.addTransition({"climbUp", to, std::move(conditions)});
+  };
+  addClimbUpExit("wallSlide",
+                 {{"wallSliding", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("push", {{"pushing", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("run", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                         {"moving", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("lookup", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                            {"moving", AnimationConditionOp::BOOL_FALSE},
+                            {"lookUp", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("idle", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                          {"moving", AnimationConditionOp::BOOL_FALSE},
+                          {"lookUp", AnimationConditionOp::BOOL_FALSE}});
+  addClimbUpExit("fallFast", {{"falling", AnimationConditionOp::BOOL_TRUE},
+                              {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("fallSlow",
+                 {{"falling", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("jumpFast",
+                 {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                  {"falling", AnimationConditionOp::BOOL_FALSE},
+                  {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("jumpSlow",
+                 {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                  {"falling", AnimationConditionOp::BOOL_FALSE}});
 
   this->animator.addTransition(
       {"jumpSlow",
@@ -410,6 +473,10 @@ void Player::bind(InputController &inputController) {
   down.set(ActionType::PRESS, [this]() { this->input.setDown(true); })
       .set(ActionType::RELEASE, [this]() { this->input.setDown(false); });
 
+  Action grab;
+  grab.set(ActionType::PRESS, [this]() { this->input.setGrab(true); })
+      .set(ActionType::RELEASE, [this]() { this->input.setGrab(false); });
+
   Action dash;
   dash.set(ActionType::PRESS, [this]() { this->input.setDashPressed(true); });
 
@@ -417,12 +484,14 @@ void Player::bind(InputController &inputController) {
   inputController.getMapping().bind(KeyCode::KEY_LEFT, left);
   inputController.getMapping().bind(KeyCode::KEY_UP, up);
   inputController.getMapping().bind(KeyCode::KEY_DOWN, down);
+  inputController.getMapping().bind(KeyCode::KEY_Z, grab);
   inputController.getMapping().bind(KeyCode::KEY_C, jump);
   inputController.getMapping().bind(KeyCode::KEY_X, dash);
 }
 
 void Player::update(float dt) {
   this->updateTimers(dt);
+  this->flash.update(dt);
   this->stateMachine.update(*this, dt);
   this->updateAnimationParameters();
   this->animator.update(dt);
@@ -513,7 +582,8 @@ void Player::draw(Paint &paint) {
     paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
   }
 
-  paint.draw(subtexture, canvasX, canvasY, Color::WHITE, depth);
+  const Color color = this->flash.getColor(this->isTired());
+  paint.draw(subtexture, canvasX, canvasY, color, depth);
 
   if (flipX)
     paint.pop();
@@ -536,6 +606,13 @@ bool Player::isBlocked(const Vec2 &direction) const {
     return false;
 
   return this->physics->isBlocked(*this->body, direction);
+}
+
+bool Player::isSolidAt(const Vec2 &point) const {
+  if (this->physics == nullptr)
+    return false;
+
+  return this->physics->isSolidAt(point);
 }
 
 bool Player::canUseDash() const {
@@ -569,8 +646,11 @@ void Player::onTransition() {
   this->dashBufferTimer = 0.0f;
   this->resetWallSlideTimer();
   this->wallSlideDir = 0;
+  this->climbHopDir = 0;
+  this->climbHopTimer = 0.0f;
 
   this->refillDash();
+  this->refillStamina();
   this->input.consumeJumpPressed();
   this->input.consumeDashPressed();
 }
@@ -578,6 +658,21 @@ void Player::onTransition() {
 bool Player::hasJumpBuffered() const { return this->jumpBufferTimer > 0.0f; }
 
 void Player::consumeJumpBuffer() { this->jumpBufferTimer = 0.0f; }
+
+void Player::consumeStamina(float amount) {
+  if (amount <= 0.0f)
+    return;
+
+  this->stamina = std::max(0.0f, this->stamina - amount);
+}
+
+void Player::refillStamina() {
+  this->stamina = this->getAttribute().getClimbMaxStamina();
+}
+
+bool Player::isTired() const {
+  return this->stamina < this->getAttribute().getClimbTiredThreshold();
+}
 
 void Player::updateTimers(float dt) {
   const PlayerAttribute &attribute = this->getAttribute();
@@ -610,8 +705,14 @@ void Player::updateTimers(float dt) {
     this->wallSlideDir = 0;
   }
 
+  if (this->climbHopTimer > 0.0f)
+    this->climbHopTimer -= dt;
+
   if (this->body->getGrounded())
     this->resetWallSlideTimer();
+
+  if (this->body->getGrounded())
+    this->refillStamina();
 }
 
 void Player::resetWallSlideTimer() {
@@ -638,7 +739,8 @@ void Player::updateAnimationParameters() {
       grounded && inputX != 0.0f && this->isBlocked({inputX, 0.0f});
   const bool moving = inputX != 0.0f;
   const bool falling = !grounded && velocity.getY() >= 0.0f;
-  const bool wallSliding = !grounded && this->wallSlideDir != 0;
+  const bool wallSliding = (!grounded && this->wallSlideDir != 0) ||
+                           (this->climbing && !this->climbingUp);
 
   this->animator.setBool("moving", moving);
   this->animator.setBool("pushing", pushing);
@@ -646,6 +748,7 @@ void Player::updateAnimationParameters() {
   this->animator.setBool("grounded", grounded);
   this->animator.setBool("falling", falling);
   this->animator.setBool("fastJump", this->fastJump);
+  this->animator.setBool("climbingUp", this->climbingUp);
   this->animator.setBool("wallSliding", wallSliding);
 }
 
