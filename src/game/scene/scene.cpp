@@ -1,7 +1,6 @@
 #include "game/scene/scene.h"
 
 #include "engine/asset/asset.h"
-#include "engine/engine.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/controller.h"
 #include "engine/particle/particle_manager.h"

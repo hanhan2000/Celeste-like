@@ -21,10 +21,9 @@ void LevelTransition::update() {
   const Level &level = this->map.getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
 
-  this->camera.setBounds(static_cast<float>(asset.getX()),
-                         static_cast<float>(asset.getY()),
-                         static_cast<float>(asset.getWidth()),
-                         level.getCameraBoundsHeight());
+  this->camera.setBounds(
+      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
+      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
   this->camera.transition(this->map.getPlayer().getRenderFoot(),
                           level.getCameraOffset(),
                           LevelTransition::CAMERA_TRANSITION_DURATION);
