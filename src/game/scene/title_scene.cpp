@@ -2,7 +2,8 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/bitmap_font.h"
-#include "engine/asset/texture.h"
+#include "engine/audio/audio_clip.h"
+#include "engine/audio/audio_manager.h"
 #include "engine/engine.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
@@ -20,6 +21,11 @@ constexpr float MENU_X = 120.0f;
 constexpr float MENU_Y = 560.0f;
 constexpr float MENU_LINE_GAP = 16.0f;
 
+constexpr const char *MUSIC_PATH = "audio/music/menu/level_select.ogg";
+constexpr float MUSIC_VOLUME = 0.8f;
+constexpr float MUSIC_FADE_IN_SECONDS = 0.5f;
+constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
+
 constexpr int BACKGROUND_DEPTH = 2;
 constexpr int LOGO_DEPTH = 1;
 constexpr int MENU_DEPTH = 0;
@@ -34,6 +40,13 @@ TitleScene::TitleScene() {
   this->addService<TextureAtlas>("atlases/Gui0/index.json");
 
   this->menu.addItem("开始", [this] {
+    AudioManager *audio = this->getService<AudioManager>();
+
+    if (audio != nullptr) {
+      audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
+      this->musicHandle = INVALID_AUDIO_HANDLE;
+    }
+
     this->getEngine().changeScene(std::make_unique<GameScene>());
   });
   this->menu.addItem("选项", [] {});
@@ -62,6 +75,20 @@ void TitleScene::open() {
 
   this->logo = atlas->get("logo");
   this->menuFont = assets->get<BitmapFont>("fonts/chinese.json");
+
+  this->musicHandle = INVALID_AUDIO_HANDLE;
+
+  AudioManager *audio = this->getService<AudioManager>();
+  AudioClip *music = assets->get<AudioClip>(MUSIC_PATH);
+
+  if (audio != nullptr && music != nullptr)
+    this->musicHandle =
+        audio->play(*music, AudioPlayOptions{
+                                .volume = MUSIC_VOLUME,
+                                .pitch = 1.0f,
+                                .loop = true,
+                                .fadeInSeconds = MUSIC_FADE_IN_SECONDS,
+                            });
 
   Action up;
   up.set(ActionType::PRESS, [this] { this->menu.moveUp(); });
