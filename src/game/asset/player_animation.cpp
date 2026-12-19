@@ -41,6 +41,7 @@ bool PlayerAnimation::load(AssetManager &assetManager,
         assetManager.get<Texture>(j.at("source").get<std::string>());
     this->loop = j.at("loop").get<bool>();
 
+    int index = 0;
     for (const auto &element : j.at("frames")) {
       std::vector<float> rect = element.at("rect").get<std::vector<float>>();
 
@@ -73,7 +74,8 @@ bool PlayerAnimation::load(AssetManager &assetManager,
       subtexture.setOffsetY(-offsetY);
 
       this->frames.push_back(std::make_unique<PlayerFrame>(
-          in, out, subtexture, hairOffset[0], hairOffset[1], hairFrame));
+          index++, in, out, subtexture, hairOffset[0], hairOffset[1],
+          hairFrame));
     }
   } catch (const nlohmann::json::exception &e) {
     std::fprintf(stderr, "字段错误: %s\n", e.what());

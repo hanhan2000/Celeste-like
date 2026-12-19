@@ -48,6 +48,20 @@ bool Material::load(AssetManager &assetManager, const std::string &path) {
       this->baseColorTexture = assetManager.get<Texture>(texturePath);
     }
 
+    if (root.contains("textureOptions")) {
+      const auto &options = root.at("textureOptions");
+      if (options.contains("flipV"))
+        this->flipTextureV = options.at("flipV").get<bool>();
+      if (options.contains("srgb"))
+        this->textureSRGB = options.at("srgb").get<bool>();
+      if (options.contains("filter"))
+        this->linearFilter =
+            options.at("filter").get<std::string>() == "linear";
+      if (options.contains("wrap"))
+        this->repeatTexture =
+            options.at("wrap").get<std::string>() == "repeat";
+    }
+
     if (root.contains("renderState")) {
       const auto &state = root.at("renderState");
       if (state.contains("depthTest"))
@@ -75,10 +89,19 @@ void Material::bind() const {
                        this->baseColor.b, this->baseColor.a);
   this->shader.setInt("uHasBaseColorTexture",
                       this->baseColorTexture != nullptr ? 1 : 0);
+  this->shader.setInt("uFlipV", this->flipTextureV ? 1 : 0);
+  this->shader.setInt("uTextureSRGB", this->textureSRGB ? 1 : 0);
 
   if (this->baseColorTexture != nullptr) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, this->baseColorTexture->getId());
     this->shader.setInt("uBaseColorTexture", 0);
+    const GLint filter = this->linearFilter ? GL_LINEAR : GL_NEAREST;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+
+    const GLint wrap = this->repeatTexture ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
   }
 }

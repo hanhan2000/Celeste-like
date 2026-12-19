@@ -70,6 +70,12 @@ public:
   void drawString(const BitmapFont &font, const std::string &text, float x,
                   float y, const Color &color = Color::WHITE, int depth = 0);
 
+  void drawRotated(const Subtexture &subtexture, float centerX, float centerY,
+                   float angle, const Color &color = Color::WHITE,
+                   int depth = 0);
+
+  float measureString(const BitmapFont &font, const std::string &text) const;
+
   void drawRegion(unsigned int texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,
                   const Color &color = Color::WHITE, int depth = 0);

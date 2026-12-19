@@ -230,6 +230,7 @@ add_executable(Celeste-like
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
   src/game/event/player_jump.h
+  src/game/event/player_footstep.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
 
@@ -263,6 +264,8 @@ add_executable(Celeste-like
   src/game/map/level.h
   src/game/map/map.cpp
   src/game/map/map.h
+  src/game/map/surface.cpp
+  src/game/map/surface.h
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h

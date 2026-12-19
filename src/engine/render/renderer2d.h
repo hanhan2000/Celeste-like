@@ -69,6 +69,11 @@ public:
                   float vEnd, const Color &color = Color::WHITE,
                   int depth = 0);
 
+  void drawRegionRotated(unsigned int texture, float centerX, float centerY,
+                         float width, float height, float angle,
+                         float uStart, float vStart, float uEnd, float vEnd,
+                         const Color &color = Color::WHITE, int depth = 0);
+
   void drawLine(float x1, float y1, float x2, float y2, float width,
                 const Color &color = Color::WHITE, int depth = 0);
 };

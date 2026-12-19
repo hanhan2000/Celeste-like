@@ -153,6 +153,51 @@ void Canvas2D::drawString(const BitmapFont &font, const std::string &text,
   }
 }
 
+void Canvas2D::drawRotated(const Subtexture &subtexture, float centerX,
+                           float centerY, float angle, const Color &color,
+                           int depth) {
+  Texture *texture = subtexture.getTexture();
+  if (texture == nullptr)
+    return;
+
+  const float texWidth = static_cast<float>(texture->getWidth());
+  const float texHeight = static_cast<float>(texture->getHeight());
+  const float uStart = subtexture.getX() / texWidth;
+  const float vStart = subtexture.getY() / texHeight;
+  const float uEnd = (subtexture.getX() + subtexture.getWidth()) / texWidth;
+  const float vEnd = (subtexture.getY() + subtexture.getHeight()) / texHeight;
+  const float width = subtexture.getWidth() * this->current.scaleX;
+  const float height = subtexture.getHeight() * this->current.scaleY;
+  const Color tint = color.withAlpha(color.a * this->current.alpha);
+  const float imageCenterX =
+      centerX + subtexture.getOffsetX() + subtexture.getWidth() * 0.5f -
+      subtexture.getSourceWidth() * 0.5f;
+  const float imageCenterY =
+      centerY + subtexture.getOffsetY() + subtexture.getHeight() * 0.5f -
+      subtexture.getSourceHeight() * 0.5f;
+  this->renderer.drawRegionRotated(
+      texture->getId(), this->toScreenX(imageCenterX),
+      this->toScreenY(imageCenterY), width, height, angle, uStart, vStart,
+      uEnd, vEnd, tint, depth);
+}
+
+float Canvas2D::measureString(const BitmapFont &font,
+                              const std::string &text) const {
+  float width = 0.0f;
+  std::size_t index = 0;
+
+  while (index < text.size()) {
+    const std::uint32_t codepoint = decodeUtf8(text, index);
+    const BitmapFont::Glyph *glyph = font.getGlyph(codepoint);
+    if (glyph == nullptr)
+      continue;
+
+    width += glyph->advance;
+  }
+
+  return width;
+}
+
 void Canvas2D::drawRegion(unsigned int texture, float x, float y, float width,
                           float height, float u0, float v0, float u1, float v1,
                           const Color &color, int depth) {

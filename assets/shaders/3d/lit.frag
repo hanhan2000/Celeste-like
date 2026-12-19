@@ -7,6 +7,8 @@ in vec2 vUV;
 uniform vec4 uBaseColor;
 uniform sampler2D uBaseColorTexture;
 uniform int uHasBaseColorTexture;
+uniform int uFlipV;
+uniform int uTextureSRGB;
 
 uniform vec3 uCameraPosition;
 uniform vec3 uLightDirection;
@@ -48,8 +50,19 @@ float computeShadow(vec3 normal, vec3 lightDirection) {
 
 void main() {
   vec3 albedo = uBaseColor.rgb;
-  if (uHasBaseColorTexture != 0)
-    albedo *= texture(uBaseColorTexture, vUV).rgb;
+  float textureAlpha = 1.0;
+  if (uHasBaseColorTexture != 0) {
+    vec2 uv = vUV;
+    if (uFlipV != 0)
+      uv.y = 1.0 - uv.y;
+
+    vec4 sampled = texture(uBaseColorTexture, uv);
+    if (uTextureSRGB != 0)
+      sampled.rgb = pow(sampled.rgb, vec3(2.2));
+
+    albedo *= sampled.rgb;
+    textureAlpha = sampled.a;
+  }
 
   vec3 N = normalize(vNormal);
   vec3 L = normalize(-uLightDirection);
@@ -67,5 +80,5 @@ void main() {
       albedo * (uAmbientColor + uLightColor * ndl * shadow) +
       uLightColor * specular * shadow;
 
-  FragColor = vec4(color, uBaseColor.a);
+  FragColor = vec4(color, uBaseColor.a * textureAlpha);
 }

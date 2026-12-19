@@ -1,0 +1,17 @@
+{
+  "vertex": "shaders/3d/unlit.vert",
+  "fragment": "shaders/3d/unlit.frag",
+  "baseColor": [1.0, 1.0, 1.0, 1.0],
+  "texture": "textures/buildings_0.png",
+  "textureOptions": {
+    "flipV": true,
+    "srgb": true,
+    "filter": "linear"
+  },
+  "renderState": {
+    "depthTest": true,
+    "depthWrite": true,
+    "blend": false,
+    "cull": "back"
+  }
+}

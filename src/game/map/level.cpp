@@ -75,12 +75,17 @@ void createDecorators(const LevelAsset &asset, Scene &scene,
   }
 }
 
-bool isWorldCellSolid(const LevelAsset &asset,
-                      const std::vector<const LevelAsset *> &neighbors,
-                      int worldCol, int worldRow) {
+struct WorldCell {
+  bool covered = false;
+  char tile = '0';
+};
+
+WorldCell findWorldCell(const LevelAsset &asset,
+                        const std::vector<const LevelAsset *> &neighbors,
+                        int worldCol, int worldRow) {
   const float cellX = static_cast<float>(worldCol) * 8.0f;
   const float cellY = static_cast<float>(worldRow) * 8.0f;
-  bool covered = false;
+  WorldCell result;
 
   auto check = [&](const LevelAsset &source) {
     if (cellX < static_cast<float>(source.getX()) ||
@@ -89,23 +94,38 @@ bool isWorldCellSolid(const LevelAsset &asset,
         cellY >= static_cast<float>(source.getY() + source.getHeight()))
       return false;
 
-    covered = true;
+    result.covered = true;
 
     const int col =
         static_cast<int>((cellX - static_cast<float>(source.getX())) / 8.0f);
     const int row =
         static_cast<int>((cellY - static_cast<float>(source.getY())) / 8.0f);
-    return source.getCell(col, row) != '0';
+    const char tile = source.getCell(col, row);
+    if (tile == '0')
+      return false;
+
+    result.tile = tile;
+    return true;
   };
 
   if (check(asset))
-    return true;
+    return result;
 
   for (const LevelAsset *neighbor : neighbors)
     if (check(*neighbor))
-      return true;
+      return result;
 
-  return !covered;
+  return result;
+}
+
+bool isWorldCellSolid(const LevelAsset &asset,
+                      const std::vector<const LevelAsset *> &neighbors,
+                      int worldCol, int worldRow) {
+  const WorldCell cell = findWorldCell(asset, neighbors, worldCol, worldRow);
+  if (!cell.covered)
+    return true;
+
+  return cell.tile != '0';
 }
 
 struct StaticRect {
@@ -223,6 +243,33 @@ bool Level::isSolidAt(int worldX, int worldY) const {
       this->asset, this->terrainNeighbors,
       static_cast<int>(std::floor(static_cast<float>(worldX) / 8.0f)),
       static_cast<int>(std::floor(static_cast<float>(worldY) / 8.0f)));
+}
+
+SurfaceType Level::getSurfaceAt(const Vec2 &point) const {
+  const WorldCell cell = findWorldCell(
+      this->asset, this->terrainNeighbors,
+      static_cast<int>(std::floor(point.getX() / 8.0f)),
+      static_cast<int>(std::floor(point.getY() / 8.0f)));
+
+  if (!cell.covered || cell.tile == '0')
+    return SurfaceType::None;
+
+  return surfaceFromTile(cell.tile);
+}
+
+SurfaceType Level::getStepSurface(const Vec2 &foot, float halfWidth) const {
+  constexpr float STEP_PROBE_DEPTH = 4.0f;
+  const float y = foot.getY() + STEP_PROBE_DEPTH;
+
+  SurfaceType surface = this->getSurfaceAt({foot.getX(), y});
+  if (surface != SurfaceType::None)
+    return surface;
+
+  surface = this->getSurfaceAt({foot.getX() - halfWidth, y});
+  if (surface != SurfaceType::None)
+    return surface;
+
+  return this->getSurfaceAt({foot.getX() + halfWidth, y});
 }
 
 void Level::update(float dt, Player &player) {

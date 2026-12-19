@@ -4,6 +4,7 @@
 #include "game/asset/level_asset.h"
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/obstacle/obstacle.h"
+#include "game/map/surface.h"
 #include "game/scene/level_painter.h"
 
 #include <vector>
@@ -54,4 +55,8 @@ public:
   bool isSolid(int col, int row) const;
 
   bool isSolidAt(int worldX, int worldY) const;
+
+  SurfaceType getSurfaceAt(const Vec2 &point) const;
+
+  SurfaceType getStepSurface(const Vec2 &foot, float halfWidth) const;
 };

@@ -10,6 +10,7 @@
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
+#include "game/event/player_footstep.h"
 #include "game/render/depth.h"
 #include "game/physics_layers.h"
 
@@ -519,6 +520,7 @@ void Player::lastUpdate(float dt) {
                     pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
 
     this->hair->update(dt, head, facing > 0.0f);
+    this->updateFootsteps(*frame);
   }
 
   const float landingSpeed = this->controller.getLandingSpeed();
@@ -534,6 +536,31 @@ void Player::lastUpdate(float dt) {
     return;
 
   events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
+}
+
+void Player::updateFootsteps(const PlayerFrame &frame) {
+  if (&frame == this->previousFrame)
+    return;
+
+  this->previousFrame = &frame;
+
+  const std::string &state = this->animator.getCurrentState();
+  const int index = frame.getIndex();
+  const bool stepFrame =
+      (state == "run" && (index == 0 || index == 6)) ||
+      (state == "push" && (index == 8 || index == 15));
+
+  if (!stepFrame || !this->controller.isGrounded())
+    return;
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+  if (events == nullptr)
+    return;
+
+  const float halfWidth = this->body->getBoundsSize().getX() * 0.5f;
+  events->emit(PlayerFootstepEvent(this->getFoot(), halfWidth));
 }
 
 void Player::present(float alpha) {

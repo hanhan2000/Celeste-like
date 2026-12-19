@@ -15,6 +15,7 @@
 
 class AssetManager;
 class InputController;
+class PlayerFrame;
 class PhysicsWorld2D;
 
 class PlayerHair {
@@ -148,6 +149,8 @@ private:
 
   AnimationStateMachine animator;
 
+  const PlayerFrame *previousFrame = nullptr;
+
   std::unique_ptr<PlayerHair> hair;
 
   PlayerFlash flash;
@@ -178,6 +181,8 @@ private:
   void updateTimers(float dt);
 
   void updateAnimationParameters();
+
+  void updateFootsteps(const PlayerFrame &frame);
 
 public:
   ~Player() override {}

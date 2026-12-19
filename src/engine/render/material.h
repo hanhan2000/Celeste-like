@@ -15,6 +15,10 @@ private:
   RenderState state;
   Color baseColor{Color::WHITE};
   Texture *baseColorTexture = nullptr;
+  bool flipTextureV = false;
+  bool textureSRGB = false;
+  bool linearFilter = false;
+  bool repeatTexture = false;
 
 public:
   Material() = default;

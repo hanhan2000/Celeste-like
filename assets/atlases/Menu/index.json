@@ -1,0 +1,52 @@
+{
+  "directory": "Menu",
+  "width": 512,
+  "height": 512,
+  "layout": "single",
+  "subs": [
+    {
+      "name": "menu/start",
+      "x": 0,
+      "y": 0,
+      "w": 258,
+      "h": 225,
+      "frame_w": 256,
+      "frame_h": 223,
+      "offset_x": 1,
+      "offset_y": 1
+    },
+    {
+      "name": "menu/options",
+      "x": 259,
+      "y": 0,
+      "w": 151,
+      "h": 151,
+      "frame_w": 164,
+      "frame_h": 164,
+      "offset_x": -6,
+      "offset_y": -6
+    },
+    {
+      "name": "menu/credits",
+      "x": 0,
+      "y": 226,
+      "w": 157,
+      "h": 150,
+      "frame_w": 164,
+      "frame_h": 164,
+      "offset_x": -4,
+      "offset_y": -7
+    },
+    {
+      "name": "menu/exit",
+      "x": 158,
+      "y": 226,
+      "w": 125,
+      "h": 136,
+      "frame_w": 164,
+      "frame_h": 164,
+      "offset_x": -19,
+      "offset_y": -14
+    }
+  ]
+}

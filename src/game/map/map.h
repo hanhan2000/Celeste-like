@@ -44,4 +44,6 @@ public:
   Player &getPlayer();
 
   Level &getCurrentLevel();
+
+  const Level &getCurrentLevel() const;
 };

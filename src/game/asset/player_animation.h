@@ -12,6 +12,8 @@
  */
 class PlayerFrame : public Frame {
 private:
+  int index = 0;
+
   float hairOffsetX = 0.0f;
   float hairOffsetY = 0.0f;
 
@@ -20,10 +22,12 @@ private:
 public:
   ~PlayerFrame() override = default;
 
-  PlayerFrame(float in, float out, Subtexture subtexture, float hairOffsetX,
-              float hairOffsetY, int hairFrame)
-      : Frame(in, out, subtexture), hairOffsetX(hairOffsetX),
+  PlayerFrame(int index, float in, float out, Subtexture subtexture,
+              float hairOffsetX, float hairOffsetY, int hairFrame)
+      : Frame(in, out, subtexture), index(index), hairOffsetX(hairOffsetX),
         hairOffsetY(hairOffsetY), hairFrame(hairFrame) {}
+
+  int getIndex() const { return this->index; }
 
   float getHairOffsetX() const { return this->hairOffsetX; }
 

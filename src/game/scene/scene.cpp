@@ -5,7 +5,6 @@
 #include "engine/event/event_manager.h"
 #include "engine/input/controller.h"
 #include "engine/particle/particle_manager.h"
-#include "engine/physics/world2d.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/listener/particle_listener.h"
@@ -15,7 +14,6 @@
 #include "game/particle/particle_presets.h"
 #include "game/scene/particle_canvas_item.h"
 
-#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -62,9 +60,6 @@ void GameScene::open() {
       std::make_unique<ParticleListener>(*particles, *presets, this->random);
   this->particleListener->subscribe(*events);
 
-  this->soundListener = std::make_unique<SoundListener>(*audio, *assets);
-  this->soundListener->subscribe(*events);
-
   MapAsset *mapAsset = assets->get<MapAsset>("map/0-Intro.bin");
   if (mapAsset == nullptr)
     return;
@@ -81,6 +76,10 @@ void GameScene::open() {
   this->particleCanvasItem->attach(this->getRenderSpace());
 
   this->map = std::make_unique<Map>(*mapAsset, *this);
+
+  this->soundListener = std::make_unique<SoundListener>(
+      *audio, *assets, *this->map, this->random);
+  this->soundListener->subscribe(*events);
 
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();

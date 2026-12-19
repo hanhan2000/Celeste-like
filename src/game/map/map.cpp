@@ -272,3 +272,5 @@ bool Map::isSwitchingLevel() const { return this->levelSwitching; }
 Player &Map::getPlayer() { return this->player; }
 
 Level &Map::getCurrentLevel() { return *this->activeLevel; }
+
+const Level &Map::getCurrentLevel() const { return *this->activeLevel; }

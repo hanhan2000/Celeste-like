@@ -197,6 +197,38 @@ void Renderer2D::drawRegion(unsigned int texture, float x, float y, float width,
                  color, depth);
 }
 
+void Renderer2D::drawRegionRotated(unsigned int texture, float centerX,
+                                   float centerY, float width, float height,
+                                   float angle, float uStart, float vStart,
+                                   float uEnd, float vEnd, const Color &color,
+                                   int depth) {
+  this->pushBatch(texture, depth);
+
+  const uint32_t base = static_cast<uint32_t>(this->vertices.size());
+  const float halfWidth = width * 0.5f;
+  const float halfHeight = height * 0.5f;
+  const float cosine = std::cos(angle);
+  const float sine = std::sin(angle);
+  const float xs[4] = {-halfWidth, halfWidth, halfWidth, -halfWidth};
+  const float ys[4] = {-halfHeight, -halfHeight, halfHeight, halfHeight};
+  const float us[4] = {uStart, uEnd, uEnd, uStart};
+  const float vs[4] = {vStart, vStart, vEnd, vEnd};
+
+  for (int i = 0; i < 4; i++) {
+    const float x = centerX + xs[i] * cosine - ys[i] * sine;
+    const float y = centerY + xs[i] * sine + ys[i] * cosine;
+    this->vertices.push_back({x, y, us[i], vs[i], color.r, color.g, color.b,
+                              color.a});
+  }
+
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 1);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 0);
+  this->indices.push_back(base + 2);
+  this->indices.push_back(base + 3);
+}
+
 void Renderer2D::drawLine(float x1, float y1, float x2, float y2, float width,
                           const Color &color, int depth) {
   const float dx = x2 - x1;
