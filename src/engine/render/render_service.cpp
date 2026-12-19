@@ -150,7 +150,7 @@ void RenderService::render(RenderSpace &space, const RenderFrame &frame) {
   this->activePipeline->execute(context);
 }
 
-void RenderService::endFrame() {
+void RenderService::endFrame(float sceneFadeAlpha) {
   if (this->window == nullptr || this->viewport == nullptr)
     return;
 
@@ -177,5 +177,11 @@ void RenderService::endFrame() {
 
   this->renderer2D.begin(frameBufferWidth, frameBufferHeight);
   this->renderer2D.drawFrame(*finalTarget, x, y, width, height);
+  if (sceneFadeAlpha > 0.0f) {
+    this->renderer2D.drawRect(0.0f, 0.0f,
+                              static_cast<float>(frameBufferWidth),
+                              static_cast<float>(frameBufferHeight),
+                              Color::fromHex(0x000000, sceneFadeAlpha));
+  }
   this->renderer2D.flush();
 }

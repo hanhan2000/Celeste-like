@@ -5,6 +5,7 @@
 #include "game/entity/player_attribute.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_dash_particle.h"
+#include "game/event/player_duck.h"
 #include "game/event/player_jump.h"
 #include "game/event/player_wall_slide.h"
 
@@ -29,7 +30,9 @@ void jump(Player &player, float inputX) {
   velocity.setX(velocity.getX() + attribute.getJumpHBoost() * inputX);
   velocity.setY(-attribute.getJumpSpeed());
 
-  player.setAnimationTrigger("jump");
+  player.setScale({.6f, 1.4f});
+  if (!player.isDucking())
+    player.setAnimationTrigger("jump");
 }
 
 void wallJump(Player &player, int direction, float inputX) {
@@ -47,6 +50,7 @@ void wallJump(Player &player, int direction, float inputX) {
   if (inputX != 0.0f)
     player.forceMove(direction, attribute.getWallJumpForceTime());
 
+  player.setScale({.6f, 1.4f});
   player.setAnimationTrigger("jump");
 }
 
@@ -82,6 +86,11 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());
 
+  // 撞头后结束可变跳，避免按住跳跃继续贴顶悬浮
+  if (player.getController().didHitCeiling() &&
+      player.getVarJumpTimer() < .15f)
+    player.setVarJumpTimer(0.0f);
+
   float inputX = 0.0f;
 
   if (input.getLeft())
@@ -91,8 +100,15 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   if (player.isForcingMove())
     inputX = static_cast<float>(player.getForceMoveDir());
 
-  if (inputX != 0.0f)
-    player.setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
+  if (inputX != 0.0f) {
+    const Direction direction =
+        inputX > 0.0f ? Direction::RIGHT : Direction::LEFT;
+
+    if (player.isDucking() && player.getDirection() != direction)
+      player.setScale({.8f, 1.2f});
+
+    player.setDirection(direction);
+  }
 
   Vec2 &vel = player.getController().getVelocity();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
@@ -109,8 +125,8 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     }
   }
 
-  if (input.getGrab() && !player.isTired() && vel.getY() >= 0.0f &&
-      !movingAway && player.isBlocked({facing, 0.0f}))
+  if (input.getGrab() && !player.isDucking() && !player.isTired() &&
+      vel.getY() >= 0.0f && !movingAway && player.isBlocked({facing, 0.0f}))
     return std::make_unique<PlayerClimbState>();
 
   if (player.hasDashBuffered() && player.canUseDash()) {
@@ -118,14 +134,38 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     return std::make_unique<PlayerDashState>();
   }
 
-  const float mult = grounded ? 1.0f : .65f;
-  const float max = attribute.getMoveSpeed();
-  const float accel =
-      (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
-          ? 400.0f
-          : 1000.0f;
+  if (player.isDucking()) {
+    if (!grounded) {
+      if (vel.getY() > 0.0f && player.getJumpGraceTimer() <= 0.0f &&
+          player.canUnduck())
+        player.setDucking(false);
+    } else if (!input.getDown() && player.canUnduck()) {
+      player.setDucking(false);
+      player.setScale({.8f, 1.2f});
 
-  vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
+      if (events != nullptr)
+        events->emit(PlayerDuckEvent(PlayerDuckType::Stand));
+    }
+  } else if (grounded && input.getDown() && vel.getY() >= 0.0f) {
+    player.setDucking(true);
+    player.setScale({1.4f, .6f});
+
+    if (events != nullptr)
+      events->emit(PlayerDuckEvent(PlayerDuckType::Duck));
+  }
+
+  if (player.isDucking() && grounded) {
+    vel.setX(approach(vel.getX(), 0.0f, attribute.getDuckFriction() * dt));
+  } else {
+    const float mult = grounded ? 1.0f : .65f;
+    const float max = attribute.getMoveSpeed();
+    const float accel =
+        (std::fabs(vel.getX()) > max && (vel.getX() > 0 ? 1 : -1) == inputX)
+            ? 400.0f
+            : 1000.0f;
+
+    vel.setX(approach(vel.getX(), max * inputX, accel * mult * dt));
+  }
 
   if (player.hasJumpBuffered() &&
       (grounded || player.getJumpGraceTimer() > 0.0f)) {
@@ -136,7 +176,11 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   } else if (player.hasJumpBuffered()) {
     const int wallDirection = resolveWallJumpDirection(player);
 
-    if (wallDirection != 0) {
+    if (wallDirection != 0 &&
+        (!player.isDucking() || player.canUnduck())) {
+      if (player.isDucking())
+        player.setDucking(false);
+
       const bool facingWall =
           (wallDirection < 0 && player.getDirection() == Direction::RIGHT) ||
           (wallDirection > 0 && player.getDirection() == Direction::LEFT);
@@ -165,7 +209,11 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   const bool wallSlideInput =
       inputX == facing || (inputX == 0.0f && input.getGrab());
   if (!grounded && wallSlideInput && !input.getDown() && vel.getY() >= 0.0f &&
-      player.getWallSlideTimer() > 0.0f && player.isBlocked({facing, 0.0f})) {
+      player.getWallSlideTimer() > 0.0f && player.isBlocked({facing, 0.0f}) &&
+      player.canUnduck()) {
+    if (player.isDucking())
+      player.setDucking(false);
+
     const float amount = std::clamp(
         player.getWallSlideTimer() / attribute.getWallSlideTime(), 0.0f, 1.0f);
     const float maxFall =
@@ -185,6 +233,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   if (player.getVarJumpTimer() > 0.0f && input.getJump()) {
     player.setVarJumpTimer(player.getVarJumpTimer() - dt);
     player.getController().setGravityScale(0.0f);
+    vel.setY(std::min(vel.getY(), -attribute.getJumpSpeed()));
   } else {
     player.setVarJumpTimer(0.0f);
 
@@ -344,6 +393,10 @@ void PlayerClimbState::exit(Player &player) {
 
 void PlayerDashState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
+
+  if (!player.getController().isGrounded() && player.isDucking() &&
+      player.canUnduck())
+    player.setDucking(false);
 
   this->dashB = player.getDashes() == 2;
   player.consumeDash();

@@ -1,26 +1,11 @@
 #include "game/asset/texture_atlas.h"
 
-#include "engine/service/service_host.h"
-
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <utility>
-
-TextureAtlas::TextureAtlas(std::string indexPath)
-    : indexPath(std::move(indexPath)) {}
-
-bool TextureAtlas::initialize(ServiceHost &host) {
-  AssetManager *assets = host.require<AssetManager>();
-  if (assets == nullptr)
-    return false;
-
-  return this->load(*assets, this->indexPath);
-}
-
-void TextureAtlas::shutdown() { this->frames.clear(); }
 
 std::string TextureAtlas::normalize(std::string_view name) {
   std::string result(name);
@@ -36,7 +21,7 @@ bool TextureAtlas::load(AssetManager &assetManager,
                         const std::string &indexPath) {
   this->frames.clear();
 
-  std::ifstream file(assetManager.getPath(indexPath));
+  std::ifstream file(indexPath);
   if (!file.is_open()) {
     std::fprintf(stderr, "无法打开图集索引: %s\n", indexPath.c_str());
     return false;
@@ -53,8 +38,15 @@ bool TextureAtlas::load(AssetManager &assetManager,
   const std::string sheetPath = std::filesystem::path(indexPath)
                                     .replace_filename("sheet.png")
                                     .generic_string();
-  Texture *texture = assetManager.get<Texture>(sheetPath);
-  if (texture == nullptr)
+  std::string sheetKey = sheetPath;
+  const std::string &assetRoot = assetManager.getRoot();
+  if (sheetKey.size() > assetRoot.size() &&
+      sheetKey.compare(0, assetRoot.size(), assetRoot) == 0 &&
+      sheetKey[assetRoot.size()] == '/')
+    sheetKey = sheetKey.substr(assetRoot.size() + 1);
+
+  this->texture = assetManager.acquire<Texture>(sheetKey);
+  if (this->texture == nullptr)
     return false;
 
   try {
@@ -79,7 +71,8 @@ bool TextureAtlas::load(AssetManager &assetManager,
       const float offsetY =
           sub.contains("offset_y") ? sub.at("offset_y").get<float>() : 0.0f;
 
-      Subtexture frame(texture, frameWidth, frameHeight, width, height, x, y);
+      Subtexture frame(this->texture.get(), frameWidth, frameHeight, width,
+                       height, x, y);
       frame.setOffsetX(-offsetX);
       frame.setOffsetY(-offsetY);
 

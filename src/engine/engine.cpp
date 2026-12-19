@@ -3,7 +3,7 @@
 #include "engine/asset/asset.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/core/time.h"
-#include "engine/input/controller.h"
+#include "engine/input/input_router.h"
 #include "engine/render/render_frame.h"
 #include "engine/render/render_service.h"
 #include "engine/window/window.h"
@@ -21,17 +21,30 @@ double nowSeconds() {
 
 } // namespace
 
-Engine::Engine(EngineConfig config) : config(std::move(config)) {
+Engine::Engine(EngineConfig config)
+    : config(std::move(config)), sceneManager(*this) {
   this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
                            this->config.title);
   this->addService<RenderService>(this->config.assetRoot);
   this->addService<AssetManager>(this->config.assetRoot);
-  this->addService<InputController>();
+  this->addService<InputRouter>();
   this->addService<Time>();
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));
 }
 
-Engine::~Engine() { this->scene.reset(); }
+Engine::~Engine() = default;
+
+InputRouter &Engine::getInputRouter() {
+  return *this->getService<InputRouter>();
+}
+
+RenderService &Engine::getRenderService() {
+  return *this->getService<RenderService>();
+}
+
+AssetManager &Engine::getAssetManager() {
+  return *this->getService<AssetManager>();
+}
 
 int Engine::run() {
   if (!this->services.initialize())
@@ -39,7 +52,7 @@ int Engine::run() {
 
   Window *window = this->getService<Window>();
   RenderService *render = this->getService<RenderService>();
-  InputController *input = this->getService<InputController>();
+  InputRouter *input = this->getService<InputRouter>();
   Time *time = this->getService<Time>();
   AudioManager *audio = this->getService<AudioManager>();
 
@@ -51,13 +64,8 @@ int Engine::run() {
 
   this->onStartup();
 
-  if (this->scene == nullptr) {
+  if (this->sceneManager.getActiveScene() == nullptr) {
     std::fprintf(stderr, "当前场景为空\n");
-    this->services.shutdown();
-    return 1;
-  }
-
-  if (!this->activateScene(std::move(this->scene))) {
     this->services.shutdown();
     return 1;
   }
@@ -70,100 +78,48 @@ int Engine::run() {
     window->pollEvents();
     input->update();
 
-    if (!this->applyPendingScene()) {
-      exitCode = 1;
-      break;
-    }
-
     time->tick(nowSeconds());
 
     while (time->consumeFixedStep()) {
+      Scene *scene = this->sceneManager.getActiveScene();
+      if (scene == nullptr)
+        continue;
+
       const double delta = time->getFixedDelta();
-      this->scene->update(delta);
-      if (this->pendingScene != nullptr)
-        break;
-
-      this->scene->getPhysicsSpace().step(static_cast<float>(delta));
-      this->scene->postPhysics(delta);
-      if (this->pendingScene != nullptr)
-        break;
-    }
-
-    if (!this->applyPendingScene()) {
-      exitCode = 1;
-      break;
+      scene->update(delta);
+      scene->getPhysicsSpace().step(static_cast<float>(delta));
+      scene->postPhysics(delta);
     }
 
     audio->update();
 
+    const RenderFrame frame{time->getDelta(), time->getAlpha()};
+
+    this->sceneManager.update(frame.frameDelta);
+
+    Scene *scene = this->sceneManager.getActiveScene();
+
     render->beginFrame();
 
-    RenderFrame frame{time->getDelta(), time->getAlpha()};
+    if (scene != nullptr) {
+      scene->present(frame);
+      render->render(scene->getRenderSpace(), frame);
+    }
 
-    this->scene->present(frame);
-    render->render(this->scene->getRenderSpace(), frame);
-
-    render->endFrame();
+    render->endFrame(this->sceneManager.getSceneFadeAlpha());
 
     window->swapBuffers();
   }
 
-  this->scene.reset();
+  this->sceneManager.stop();
   this->onShutdown();
   this->services.shutdown();
 
   return exitCode;
 }
 
-Scene *Engine::getScene() { return this->scene.get(); }
-
-void Engine::setScene(std::unique_ptr<Scene> scene) {
-  this->scene = std::move(scene);
-}
-
-void Engine::changeScene(std::unique_ptr<Scene> scene) {
-  this->pendingScene = std::move(scene);
-}
-
 void Engine::quit() {
   Window *window = this->getService<Window>();
   if (window != nullptr)
     window->requestClose();
-}
-
-bool Engine::activateScene(std::unique_ptr<Scene> scene) {
-  if (scene == nullptr)
-    return false;
-
-  RenderService *render = this->getService<RenderService>();
-  if (render == nullptr)
-    return false;
-
-  if (!render->setViewportConfig(scene->getViewportConfig()))
-    return false;
-
-  render->setPipeline(scene->getRenderPipelineType());
-
-  this->scene = std::move(scene);
-  this->scene->engine = this;
-  this->scene->services.setParent(&this->services);
-
-  if (!this->scene->initializeServices()) {
-    this->scene.reset();
-    return false;
-  }
-
-  this->scene->open();
-  return true;
-}
-
-bool Engine::applyPendingScene() {
-  if (this->pendingScene == nullptr)
-    return true;
-
-  InputController *input = this->getService<InputController>();
-  if (input != nullptr)
-    input->getMapping().clear();
-
-  return this->activateScene(std::move(this->pendingScene));
 }

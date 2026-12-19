@@ -1,28 +1,28 @@
 #include "game/entity/player.h"
 
 #include "engine/asset/asset.h"
+#include "engine/asset/asset_scope.h"
 #include "engine/event/entity_land.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
-#include "engine/input/controller.h"
+#include "engine/input/input_context.h"
 #include "engine/physics/world2d.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/player_footstep.h"
-#include "game/render/depth.h"
 #include "game/physics_layers.h"
+#include "game/render/depth.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
 
-PlayerHair::PlayerHair(AssetManager &assetManager) {
-  this->hairTexture = assetManager.get<Texture>("entity/player/hair/hair0.png");
-  this->bangsTexture =
-      assetManager.get<Texture>("entity/player/hair/bangs0.png");
+PlayerHair::PlayerHair(AssetScope &assets) {
+  this->hairTexture = assets.load<Texture>("entity/player/hair/hair0.png");
+  this->bangsTexture = assets.load<Texture>("entity/player/hair/bangs0.png");
 }
 
 void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
@@ -124,7 +124,8 @@ void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   }
 }
 
-void PlayerHair::draw(Canvas2D &canvas, int depth) const {
+void PlayerHair::draw(Canvas2D &canvas, int depth,
+                      float horizontalScale) const {
   if (!this->initialized)
     return;
 
@@ -138,7 +139,8 @@ void PlayerHair::draw(Canvas2D &canvas, int depth) const {
             ? 1.0f
             : .25f + (1.0f - static_cast<float>(i) / this->NODE_COUNT) * .75f;
 
-    const float width = texture->getWidth() * scale;
+    const float width =
+        texture->getWidth() * scale * std::fabs(horizontalScale);
     const float height = texture->getHeight() * scale;
     const Vec2 &node = this->displayNodes[i];
     const bool flip = i == 0 && !this->facingRight;
@@ -175,7 +177,7 @@ Color PlayerFlash::getColor(bool tired) const {
 Player::Player() {
   this->attribute = std::make_unique<PlayerAttribute>();
 
-  this->body->addBoxCollider({8.0f, 11.0f});
+  this->body->addBoxCollider({Player::BODY_WIDTH, Player::BODY_HEIGHT});
   this->body->setMode(BodyMode::Kinematic);
   this->body->getFilter() =
       CollisionFilter{LayerPlayer, LayerWorld | LayerObstacle};
@@ -208,36 +210,36 @@ void Player::onAttach() {
   this->physics = &world;
   this->controller.attach(world, *this->body);
 
-  AssetManager *assets = scene->getService<AssetManager>();
-  if (assets == nullptr)
-    return;
+  AssetScope &assets = scene->getAssets();
 
-  this->hair = std::make_unique<PlayerHair>(*assets);
+  this->hair = std::make_unique<PlayerHair>(assets);
 
   PlayerAnimation *idle =
-      assets->get<PlayerAnimation>("animation/player/idle.json");
+      assets.load<PlayerAnimation>("animation/player/idle.json");
   PlayerAnimation *lookup =
-      assets->get<PlayerAnimation>("animation/player/lookup.json");
+      assets.load<PlayerAnimation>("animation/player/lookup.json");
   PlayerAnimation *run =
-      assets->get<PlayerAnimation>("animation/player/runFast.json");
+      assets.load<PlayerAnimation>("animation/player/runFast.json");
   PlayerAnimation *push =
-      assets->get<PlayerAnimation>("animation/player/push.json");
+      assets.load<PlayerAnimation>("animation/player/push.json");
   PlayerAnimation *jumpSlow =
-      assets->get<PlayerAnimation>("animation/player/jumpSlow.json");
+      assets.load<PlayerAnimation>("animation/player/jumpSlow.json");
   PlayerAnimation *jumpFast =
-      assets->get<PlayerAnimation>("animation/player/jumpFast.json");
+      assets.load<PlayerAnimation>("animation/player/jumpFast.json");
   PlayerAnimation *fallSlow =
-      assets->get<PlayerAnimation>("animation/player/fallSlow.json");
+      assets.load<PlayerAnimation>("animation/player/fallSlow.json");
   PlayerAnimation *fallFast =
-      assets->get<PlayerAnimation>("animation/player/fallFast.json");
+      assets.load<PlayerAnimation>("animation/player/fallFast.json");
   PlayerAnimation *dash =
-      assets->get<PlayerAnimation>("animation/player/dash.json");
+      assets.load<PlayerAnimation>("animation/player/dash.json");
   PlayerAnimation *wallSlide =
-      assets->get<PlayerAnimation>("animation/player/wallSlide.json");
+      assets.load<PlayerAnimation>("animation/player/wallSlide.json");
   PlayerAnimation *climbUp =
-      assets->get<PlayerAnimation>("animation/player/climbUp.json");
+      assets.load<PlayerAnimation>("animation/player/climbUp.json");
   PlayerAnimation *dangling =
-      assets->get<PlayerAnimation>("animation/player/dangling.json");
+      assets.load<PlayerAnimation>("animation/player/dangling.json");
+  PlayerAnimation *duck =
+      assets.load<PlayerAnimation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -251,6 +253,7 @@ void Player::onAttach() {
   this->animator.addState({"wallSlide", wallSlide});
   this->animator.addState({"climbUp", climbUp});
   this->animator.addState({"dangling", dangling});
+  this->animator.addState({"duck", duck});
 
   // dash 与起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
   this->animator.addTransition(
@@ -265,6 +268,22 @@ void Player::onAttach() {
        "jumpSlow",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
+
+  auto addDuckEntry = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from, "duck", {{"ducking", AnimationConditionOp::BOOL_TRUE}}});
+  };
+  addDuckEntry("idle");
+  addDuckEntry("lookup");
+  addDuckEntry("run");
+  addDuckEntry("push");
+  addDuckEntry("jumpSlow");
+  addDuckEntry("jumpFast");
+  addDuckEntry("fallSlow");
+  addDuckEntry("fallFast");
+  addDuckEntry("wallSlide");
+  addDuckEntry("climbUp");
+  addDuckEntry("dangling");
 
   // 抓墙静止且下半身前方无墙时切到 dangling；必须优先于通用下落转换
   auto addDanglingEntry = [this](const std::string &from) {
@@ -335,15 +354,32 @@ void Player::onAttach() {
                           {"lookUp", AnimationConditionOp::BOOL_FALSE}});
   addClimbUpExit("fallFast", {{"falling", AnimationConditionOp::BOOL_TRUE},
                               {"fastJump", AnimationConditionOp::BOOL_TRUE}});
-  addClimbUpExit("fallSlow",
-                 {{"falling", AnimationConditionOp::BOOL_TRUE}});
-  addClimbUpExit("jumpFast",
-                 {{"grounded", AnimationConditionOp::BOOL_FALSE},
-                  {"falling", AnimationConditionOp::BOOL_FALSE},
-                  {"fastJump", AnimationConditionOp::BOOL_TRUE}});
-  addClimbUpExit("jumpSlow",
-                 {{"grounded", AnimationConditionOp::BOOL_FALSE},
-                  {"falling", AnimationConditionOp::BOOL_FALSE}});
+  addClimbUpExit("fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("jumpFast", {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                              {"falling", AnimationConditionOp::BOOL_FALSE},
+                              {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addClimbUpExit("jumpSlow", {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                              {"falling", AnimationConditionOp::BOOL_FALSE}});
+
+  auto addDuckExit = [this](const std::string &to,
+                            std::vector<AnimationCondition> conditions) {
+    conditions.push_back({"ducking", AnimationConditionOp::BOOL_FALSE});
+    this->animator.addTransition({"duck", to, std::move(conditions)});
+  };
+
+  addDuckExit("wallSlide", {{"wallSliding", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("fallFast", {{"falling", AnimationConditionOp::BOOL_TRUE},
+                           {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("push", {{"pushing", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("run", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                      {"moving", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("lookup", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                         {"moving", AnimationConditionOp::BOOL_FALSE},
+                         {"lookUp", AnimationConditionOp::BOOL_TRUE}});
+  addDuckExit("idle", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                       {"moving", AnimationConditionOp::BOOL_FALSE},
+                       {"lookUp", AnimationConditionOp::BOOL_FALSE}});
 
   this->animator.addTransition(
       {"jumpSlow",
@@ -480,6 +516,12 @@ void Player::onAttach() {
         {"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
 
+  this->animator.addTransition(
+      {"dash",
+       "duck",
+       {{"dashing", AnimationConditionOp::BOOL_FALSE},
+        {"ducking", AnimationConditionOp::BOOL_TRUE}}});
+
   auto addDashExit = [this](const std::string &to,
                             std::vector<AnimationCondition> conditions) {
     conditions.push_back({"dashing", AnimationConditionOp::BOOL_FALSE});
@@ -507,7 +549,7 @@ void Player::onAttach() {
   this->animator.setInitialState("idle");
 }
 
-void Player::bind(InputController &inputController) {
+void Player::bind(InputContext &inputContext) {
   Action right;
   right.set(ActionType::PRESS, [this]() { this->input.setRight(true); })
       .set(ActionType::RELEASE, [this]() { this->input.setRight(false); });
@@ -540,21 +582,33 @@ void Player::bind(InputController &inputController) {
   Action dash;
   dash.set(ActionType::PRESS, [this]() { this->input.setDashPressed(true); });
 
-  inputController.getMapping().bind(KeyCode::KEY_RIGHT, right);
-  inputController.getMapping().bind(KeyCode::KEY_LEFT, left);
-  inputController.getMapping().bind(KeyCode::KEY_UP, up);
-  inputController.getMapping().bind(KeyCode::KEY_DOWN, down);
-  inputController.getMapping().bind(KeyCode::KEY_Z, grab);
-  inputController.getMapping().bind(KeyCode::KEY_C, jump);
-  inputController.getMapping().bind(KeyCode::KEY_X, dash);
+  inputContext.getMapping().bind(KeyCode::KEY_RIGHT, right);
+  inputContext.getMapping().bind(KeyCode::KEY_LEFT, left);
+  inputContext.getMapping().bind(KeyCode::KEY_UP, up);
+  inputContext.getMapping().bind(KeyCode::KEY_DOWN, down);
+  inputContext.getMapping().bind(KeyCode::KEY_Z, grab);
+  inputContext.getMapping().bind(KeyCode::KEY_C, jump);
+  inputContext.getMapping().bind(KeyCode::KEY_X, dash);
 }
 
 void Player::update(float dt) {
   this->updateTimers(dt);
   this->flash.update(dt);
   this->stateMachine.update(*this, dt);
+  this->updateScale(dt);
   this->updateAnimationParameters();
   this->animator.update(dt);
+}
+
+void Player::updateScale(float dt) {
+  const float step = Player::SCALE_RECOVERY * dt;
+
+  this->scale.setX(this->scale.getX() > 1.0f
+                       ? std::max(1.0f, this->scale.getX() - step)
+                       : std::min(1.0f, this->scale.getX() + step));
+  this->scale.setY(this->scale.getY() > 1.0f
+                       ? std::max(1.0f, this->scale.getY() - step)
+                       : std::min(1.0f, this->scale.getY() + step));
 }
 
 void Player::lastUpdate(float dt) {
@@ -566,13 +620,14 @@ void Player::lastUpdate(float dt) {
   if (base != nullptr) {
     const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-    const Vec2 &pos = this->body->getPosition();
+    const Vec2 pos = this->body->getBounds().min;
     const Vec2 size = this->body->getBoundsSize();
     const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
 
     const Vec2 head{pos.getX() + size.getX() * .5f +
                         frame->getHairOffsetX() * facing,
-                    pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
+                    pos.getY() + size.getY() - 9.0f * this->scale.getY() +
+                        frame->getHairOffsetY()};
 
     this->hair->update(dt, head, facing > 0.0f);
     this->updateFootsteps(*frame);
@@ -601,9 +656,8 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
 
   const std::string &state = this->animator.getCurrentState();
   const int index = frame.getIndex();
-  const bool stepFrame =
-      (state == "run" && (index == 0 || index == 6)) ||
-      (state == "push" && (index == 8 || index == 15));
+  const bool stepFrame = (state == "run" && (index == 0 || index == 6)) ||
+                         (state == "push" && (index == 8 || index == 15));
 
   if (!stepFrame || !this->controller.isGrounded())
     return;
@@ -619,7 +673,9 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
 }
 
 void Player::present(float alpha) {
-  this->renderPosition = this->body->getRenderPosition(alpha);
+  const AABB2D bounds = this->body->getBounds();
+  this->renderPosition = this->body->getRenderPosition(alpha) +
+                         (bounds.min - this->body->getPosition());
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
@@ -631,8 +687,8 @@ void Player::present(float alpha) {
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
   const Vec2 head{this->renderPosition.getX() + size.getX() * .5f +
                       frame->getHairOffsetX() * facing,
-                  this->renderPosition.getY() + size.getY() - 9.0f +
-                      frame->getHairOffsetY()};
+                  this->renderPosition.getY() + size.getY() -
+                      9.0f * this->scale.getY() + frame->getHairOffsetY()};
 
   this->hair->present(alpha, head, facing > 0.0f);
 }
@@ -649,7 +705,7 @@ void Player::draw(Canvas2D &canvas) {
 
   const int depth = static_cast<int>(GameDepth::Player);
 
-  this->hair->draw(canvas, depth);
+  this->hair->draw(canvas, depth, std::fabs(this->scale.getX()));
 
   Subtexture subtexture = frame->getSubtexture();
 
@@ -658,17 +714,22 @@ void Player::draw(Canvas2D &canvas) {
   const float canvasY =
       pos.getY() + (size.getY() - subtexture.getSourceHeight());
 
-  const bool flipX = this->direction == Direction::LEFT;
-  if (flipX) {
+  const float scaleX =
+      (this->direction == Direction::LEFT ? -1.0f : 1.0f) * this->scale.getX();
+  const float scaleY = this->scale.getY();
+
+  if (scaleX != 1.0f || scaleY != 1.0f) {
     const float centerX =
         std::floor(canvasX + subtexture.getSourceWidth() * .5f);
-    canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+    const float anchorY = canvasY + subtexture.getSourceHeight();
+    canvas.push(centerX * (1.0f - scaleX), anchorY * (1.0f - scaleY), scaleX,
+                scaleY);
   }
 
   const Color color = this->flash.getColor(this->isTired());
   canvas.draw(subtexture, canvasX, canvasY, color, depth);
 
-  if (flipX)
+  if (scaleX != 1.0f || scaleY != 1.0f)
     canvas.pop();
 }
 
@@ -700,8 +761,8 @@ bool Player::isBlocked(const Vec2 &direction, float distance) const {
   filter.exclude = this->body.get();
 
   ShapeCastHit2D hit;
-  return this->physics->sweepBody(
-      *this->body, direction * (distance / length), hit, filter);
+  return this->physics->sweepBody(*this->body, direction * (distance / length),
+                                  hit, filter);
 }
 
 bool Player::isBlockedAtOffset(const Vec2 &offset) const {
@@ -719,8 +780,7 @@ bool Player::isBlockedAtOffset(const Vec2 &offset) const {
     if (collider.getShape() == nullptr)
       continue;
 
-    const Transform2D transform =
-        collider.getWorldTransform(bodyTransform);
+    const Transform2D transform = collider.getWorldTransform(bodyTransform);
     if (!this->physics->overlap(*collider.getShape(), transform, filter)
              .empty())
       return true;
@@ -734,6 +794,43 @@ bool Player::isSolidAt(const Vec2 &point) const {
     return false;
 
   return this->physics->isSolidAt(point);
+}
+
+void Player::setDucking(bool value) {
+  if (this->ducking == value)
+    return;
+
+  this->ducking = value;
+  const float height =
+      this->ducking ? Player::DUCK_BODY_HEIGHT : Player::BODY_HEIGHT;
+
+  this->body->clearColliders();
+  this->body->addBoxCollider({Player::BODY_WIDTH, height},
+                             {0.0f, Player::BODY_HEIGHT - height});
+}
+
+bool Player::canUnduck() const {
+  if (!this->ducking)
+    return true;
+
+  if (this->physics == nullptr)
+    return false;
+
+  // 只检查下蹲碰撞体上方多出的头部空间，避免把脚底或贴着的墙误判为阻挡
+  const float halfWidth = Player::BODY_WIDTH * .5f - Player::UNDUCK_CHECK_INSET;
+  const float halfHeight =
+      (Player::BODY_HEIGHT - Player::DUCK_BODY_HEIGHT) * .5f -
+      Player::UNDUCK_CHECK_INSET;
+  const BoxShape2D shape{Vec2{halfWidth, halfHeight}};
+  const Vec2 center{this->body->getPosition().getX() + Player::BODY_WIDTH * .5f,
+                    this->body->getPosition().getY() +
+                        (Player::BODY_HEIGHT - Player::DUCK_BODY_HEIGHT) * .5f};
+
+  QueryFilter2D filter;
+  filter.mask = this->body->getFilter().mask;
+  filter.exclude = this->body.get();
+
+  return this->physics->overlap(shape, Transform2D(center), filter).empty();
 }
 
 bool Player::canUseDash() const {
@@ -820,7 +917,8 @@ void Player::updateTimers(float dt) {
 
   if (this->dashRefillCooldownTimer > 0.0f)
     this->dashRefillCooldownTimer -= dt;
-  else if (this->controller.isGrounded() && this->dashes < attribute.getMaxDashes())
+  else if (this->controller.isGrounded() &&
+           this->dashes < attribute.getMaxDashes())
     this->dashes = attribute.getMaxDashes();
 
   if (this->wallSlideDir != 0) {
@@ -858,33 +956,30 @@ void Player::updateAnimationParameters() {
 
   const float inputX = (this->input.getRight() ? 1.0f : 0.0f) -
                        (this->input.getLeft() ? 1.0f : 0.0f);
-  const float facing =
-      this->direction == Direction::LEFT ? -1.0f : 1.0f;
+  const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
   const bool animationGrounded = grounded && !this->climbing;
   const bool pushing =
-      animationGrounded && inputX != 0.0f &&
-      this->isBlocked({inputX, 0.0f});
+      animationGrounded && inputX != 0.0f && this->isBlocked({inputX, 0.0f});
   const bool moving = inputX != 0.0f;
   const bool falling = !grounded && velocity.getY() >= 0.0f;
-  const bool climbingUp =
-      this->climbing && this->climbMove < 0;
-  const bool dangling =
-      this->climbing && this->climbMove == 0 &&
-      !this->isBlockedAtOffset({facing, 6.0f});
-  const bool wallSliding = (!grounded && this->wallSlideDir != 0) ||
-                           (this->climbing && this->climbMove >= 0 &&
-                            !dangling);
+  const bool climbingUp = this->climbing && this->climbMove < 0;
+  const bool dangling = this->climbing && this->climbMove == 0 &&
+                        !this->isBlockedAtOffset({facing, 6.0f});
+  const bool wallSliding =
+      (!grounded && this->wallSlideDir != 0) ||
+      (this->climbing && this->climbMove >= 0 && !dangling);
 
   this->animator.setBool("moving", moving);
   this->animator.setBool("pushing", pushing);
-  this->animator.setBool(
-      "lookUp", animationGrounded && this->input.getUp() && !pushing);
+  this->animator.setBool("lookUp",
+                         animationGrounded && this->input.getUp() && !pushing);
   this->animator.setBool("grounded", animationGrounded);
   this->animator.setBool("falling", falling);
   this->animator.setBool("fastJump", this->fastJump);
   this->animator.setBool("climbingUp", climbingUp);
   this->animator.setBool("dangling", dangling);
   this->animator.setBool("wallSliding", wallSliding);
+  this->animator.setBool("ducking", this->ducking);
 }
 
 Direction Player::getDirection() const { return this->direction; }
@@ -894,17 +989,16 @@ void Player::setDirection(Direction direction) { this->direction = direction; }
 PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
-  const Vec2 &pos = this->body->getPosition();
-  const Vec2 size = this->body->getBoundsSize();
+  const AABB2D bounds = this->body->getBounds();
 
-  return {pos.getX() + size.getX() * .5f, pos.getY() + size.getY() * .5f};
+  return {(bounds.min.getX() + bounds.max.getX()) * .5f,
+          (bounds.min.getY() + bounds.max.getY()) * .5f};
 }
 
 Vec2 Player::getFoot() const {
-  const Vec2 &position = this->body->getPosition();
-  const Vec2 size = this->body->getBoundsSize();
+  const AABB2D bounds = this->body->getBounds();
 
-  return {position.getX() + size.getX() * 0.5f, position.getY() + size.getY()};
+  return {(bounds.min.getX() + bounds.max.getX()) * .5f, bounds.max.getY()};
 }
 
 Vec2 Player::getRenderFoot() const {

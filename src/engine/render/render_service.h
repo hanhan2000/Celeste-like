@@ -42,5 +42,5 @@ public:
 
   void beginFrame();
   void render(RenderSpace &space, const RenderFrame &frame);
-  void endFrame();
+  void endFrame(float sceneFadeAlpha = 0.0f);
 };

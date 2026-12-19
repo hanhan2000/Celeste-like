@@ -3,6 +3,7 @@
 #include "engine/asset/asset.h"
 #include "engine/asset/texture.h"
 
+#include <memory>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -17,6 +18,7 @@ public:
   };
 
 private:
+  std::shared_ptr<Texture> texture;
   std::unordered_map<uint32_t, Glyph> glyphs;
   float lineHeight = 0.0f;
 

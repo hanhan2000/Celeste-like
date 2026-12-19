@@ -9,6 +9,7 @@ class AudioManager;
 class EventManager;
 class Map;
 class PlayerDashEvent;
+class PlayerDuckEvent;
 class PlayerFootstepEvent;
 class PlayerJumpEvent;
 
@@ -29,10 +30,13 @@ private:
   AudioClip *dashPinkRight = nullptr;
   std::vector<AudioClip *> footstepDirt;
   std::vector<AudioClip *> footstepSnow;
+  std::vector<AudioClip *> duckSounds;
+  std::vector<AudioClip *> standSounds;
 
   AudioClip *load(AssetManager &assets, const char *path);
 
   void onPlayerDash(const PlayerDashEvent &event);
+  void onPlayerDuck(const PlayerDuckEvent &event);
   void onPlayerFootstep(const PlayerFootstepEvent &event);
   void onPlayerJump(const PlayerJumpEvent &event);
 

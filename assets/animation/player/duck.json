@@ -1,0 +1,36 @@
+{
+  "id": "duck",
+  "loop": true,
+  "origin": [
+    16,
+    32
+  ],
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [
+        87,
+        300,
+        13,
+        8
+      ],
+      "offset": [
+        -8,
+        -24
+      ],
+      "size": [
+        32,
+        32
+      ],
+      "hair": {
+        "offset": [
+          0,
+          3
+        ],
+        "frame": 0
+      },
+      "in": 0.0,
+      "out": 0.1
+    }
+  ]
+}

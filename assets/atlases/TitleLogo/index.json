@@ -1,0 +1,44 @@
+{
+  "directory": "TitleLogo",
+  "width": 2048,
+  "height": 1280,
+  "layout": "single",
+  "subs": [
+    {
+      "name": "title/logo",
+      "data": "Gui0.data",
+      "x": 0,
+      "y": 0,
+      "w": 1116,
+      "h": 898,
+      "offset_x": -394,
+      "offset_y": -81,
+      "frame_w": 1920,
+      "frame_h": 1080
+    },
+    {
+      "name": "title/wordmark",
+      "data": "Gui0.data",
+      "x": 0,
+      "y": 902,
+      "w": 1457,
+      "h": 282,
+      "offset_x": -5,
+      "offset_y": -14,
+      "frame_w": 1468,
+      "frame_h": 311
+    },
+    {
+      "name": "keyboard/c",
+      "data": "Gui0.data",
+      "x": 0,
+      "y": 1200,
+      "w": 64,
+      "h": 64,
+      "offset_x": -8,
+      "offset_y": -8,
+      "frame_w": 80,
+      "frame_h": 80
+    }
+  ]
+}

@@ -19,6 +19,8 @@ private:
   std::function<void()> onRelease;
 
 public:
+  bool isPressed() const { return this->pressed; }
+
   Action &set(ActionType type, std::function<void()> handle) {
     switch (type) {
     case HOLD:

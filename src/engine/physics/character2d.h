@@ -20,6 +20,7 @@ private:
   bool grounded = false;
   bool wasGrounded = false;
   float landingSpeed = 0.0f;
+  bool hitCeiling = false; // 最近一次物理步是否向上撞到天花板
 
   float floorSnapDistance = 0.01f;
   int maxSlides = 4;
@@ -43,6 +44,7 @@ public:
   void setGrounded(bool grounded) { this->grounded = grounded; }
   bool isGrounded() const { return this->grounded; }
   bool wasOnFloor() const { return this->wasGrounded; }
+  bool didHitCeiling() const { return this->hitCeiling; }
   float getLandingSpeed() const { return this->landingSpeed; }
 
   bool isBlocked(const Vec2 &direction);

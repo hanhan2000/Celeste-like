@@ -1,5 +1,6 @@
 #include "game/scene/level_painter.h"
 
+#include "engine/asset/asset_scope.h"
 #include "game/render/depth.h"
 
 #include <cmath>
@@ -8,17 +9,17 @@
 #include <string>
 #include <utility>
 
-bool LevelPainter::load(AssetManager &assetManager, const LevelAsset &level,
+bool LevelPainter::load(AssetScope &assets, const LevelAsset &level,
                         const TextureAtlas &atlas) {
   this->level = &level;
   this->elapsed = 0.0f;
 
   Autotiler foreground;
-  if (!foreground.load(assetManager, "tilesets/tilesets.json", "foreground"))
+  if (!foreground.load(assets, "tilesets/tilesets.json", "foreground"))
     return false;
 
   Autotiler background;
-  if (!background.load(assetManager, "tilesets/tilesets.json", "background"))
+  if (!background.load(assets, "tilesets/tilesets.json", "background"))
     return false;
 
   this->foregroundTiles = foreground.generate(level, level.getSolidCells());

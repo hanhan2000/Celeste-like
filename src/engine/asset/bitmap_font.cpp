@@ -19,8 +19,8 @@ bool BitmapFont::load(AssetManager &assetManager, const std::string &path) {
 
   try {
     const std::string page = root.at("pages").at(0).get<std::string>();
-    Texture *texture = assetManager.get<Texture>(page);
-    if (texture == nullptr)
+    this->texture = assetManager.acquire<Texture>(page);
+    if (this->texture == nullptr)
       return false;
 
     this->lineHeight = root.at("lineHeight").get<float>();
@@ -31,7 +31,8 @@ bool BitmapFont::load(AssetManager &assetManager, const std::string &path) {
       const float width = item.at("width").get<float>();
       const float height = item.at("height").get<float>();
 
-      Subtexture subtexture(texture, width, height, width, height, x, y);
+      Subtexture subtexture(this->texture.get(), width, height, width, height,
+                            x, y);
       subtexture.setOffsetX(item.at("xoffset").get<float>());
       subtexture.setOffsetY(item.at("yoffset").get<float>());
 

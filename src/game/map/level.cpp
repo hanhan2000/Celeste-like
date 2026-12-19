@@ -1,6 +1,7 @@
 #include "game/map/level.h"
 
 #include "engine/asset/asset.h"
+#include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
 #include "engine/scenes/scene.h"
 #include "game/asset/texture_atlas.h"
@@ -178,15 +179,15 @@ std::vector<StaticRect> buildStaticShapes(
 
 Level::Level(const LevelAsset &asset, Scene &scene)
     : asset(asset), scene(scene) {
-  AssetManager *assets = scene.getService<AssetManager>();
-  TextureAtlas *atlas = scene.getService<TextureAtlas>();
-  if (assets == nullptr || atlas == nullptr)
+  TextureAtlas *atlas =
+      scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
+  if (atlas == nullptr)
     return;
 
   createObstacles(this->asset, scene, this->obstacles);
   createDecorators(this->asset, scene, *atlas, this->decorators);
 
-  if (!this->levelPainter.load(*assets, this->asset, *atlas))
+  if (!this->levelPainter.load(scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
   this->levelPainter.attach(scene.getRenderSpace());

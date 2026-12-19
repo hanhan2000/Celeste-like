@@ -15,10 +15,8 @@ bool AssetManager::initialize(ServiceHost &host) {
 }
 
 void AssetManager::shutdown() {
-  for (auto &entry : this->assets)
-    delete entry.second;
-
   this->assets.clear();
+  this->scopedAssets.clear();
   this->failed.clear();
 }
 

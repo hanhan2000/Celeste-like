@@ -6,6 +6,7 @@
 #include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
 #include "game/event/player_dash.h"
+#include "game/event/player_duck.h"
 #include "game/event/player_footstep.h"
 #include "game/event/player_jump.h"
 #include "game/map/level.h"
@@ -51,6 +52,16 @@ constexpr const char *FOOTSTEP_SNOW_PATHS[] = {
     "audio/sfx/player/footstep_snow_06.ogg",
     "audio/sfx/player/footstep_snow_07.ogg",
 };
+constexpr const char *DUCK_PATHS[] = {
+    "audio/sfx/player/duck_01.ogg",
+    "audio/sfx/player/duck_02.ogg",
+    "audio/sfx/player/duck_03.ogg",
+};
+constexpr const char *STAND_PATHS[] = {
+    "audio/sfx/player/stand_01.ogg",
+    "audio/sfx/player/stand_02.ogg",
+    "audio/sfx/player/stand_03.ogg",
+};
 
 } // namespace
 
@@ -78,6 +89,18 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
     if (clip != nullptr)
       this->footstepSnow.push_back(clip);
   }
+
+  for (const char *path : DUCK_PATHS) {
+    AudioClip *clip = this->load(assets, path);
+    if (clip != nullptr)
+      this->duckSounds.push_back(clip);
+  }
+
+  for (const char *path : STAND_PATHS) {
+    AudioClip *clip = this->load(assets, path);
+    if (clip != nullptr)
+      this->standSounds.push_back(clip);
+  }
 }
 
 AudioClip *SoundListener::load(AssetManager &assets, const char *path) {
@@ -93,6 +116,8 @@ void SoundListener::subscribe(EventManager &events) {
       [this](const PlayerJumpEvent &event) { this->onPlayerJump(event); });
   events.subscribe<PlayerDashEvent>(
       [this](const PlayerDashEvent &event) { this->onPlayerDash(event); });
+  events.subscribe<PlayerDuckEvent>(
+      [this](const PlayerDuckEvent &event) { this->onPlayerDuck(event); });
   events.subscribe<PlayerFootstepEvent>(
       [this](const PlayerFootstepEvent &event) {
         this->onPlayerFootstep(event);
@@ -113,6 +138,18 @@ void SoundListener::onPlayerDash(const PlayerDashEvent &event) {
   if (clip == nullptr)
     return;
 
+  this->audio.play(*clip, AudioPlayOptions{.volume = PLAYER_SFX_VOLUME});
+}
+
+void SoundListener::onPlayerDuck(const PlayerDuckEvent &event) {
+  const std::vector<AudioClip *> *clips =
+      event.getType() == PlayerDuckType::Duck ? &this->duckSounds
+                                              : &this->standSounds;
+  if (clips->empty())
+    return;
+
+  std::uniform_int_distribution<std::size_t> distribution(0, clips->size() - 1);
+  AudioClip *clip = (*clips)[distribution(this->random)];
   this->audio.play(*clip, AudioPlayOptions{.volume = PLAYER_SFX_VOLUME});
 }
 

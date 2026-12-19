@@ -45,7 +45,7 @@ bool Material::load(AssetManager &assetManager, const std::string &path) {
 
     if (root.contains("texture")) {
       const std::string texturePath = root.at("texture").get<std::string>();
-      this->baseColorTexture = assetManager.get<Texture>(texturePath);
+      this->baseColorTexture = assetManager.acquire<Texture>(texturePath);
     }
 
     if (root.contains("textureOptions")) {

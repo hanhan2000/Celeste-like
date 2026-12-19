@@ -10,8 +10,10 @@
 #include <random>
 
 class Map;
+class ParticlePresets;
 class ParticleListener;
 class ParticleCanvasItem;
+class SceneContext;
 class SoundListener;
 
 class GameScene : public Scene {
@@ -24,6 +26,7 @@ private:
 
   std::mt19937 random{0};
 
+  std::unique_ptr<ParticlePresets> particlePresets;
   std::unique_ptr<ParticleListener> particleListener;
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
@@ -38,7 +41,11 @@ public:
     return RenderPipelineType::Canvas2D;
   }
 
-  void open() override;
+  bool onLoad(SceneContext &context) override;
+
+  void onEnter() override;
+
+  void onExit() override;
 
   void update(double dt) override;
 

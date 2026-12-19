@@ -12,7 +12,8 @@ private:
 public:
   MountainCamera();
 
-  void startOrbit();
+  void snapToTitle();
+  void snapToMenu();
   void update(float dt);
 
   RenderView getView(float aspect) const;

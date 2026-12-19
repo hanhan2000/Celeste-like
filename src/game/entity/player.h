@@ -13,8 +13,8 @@
 #include <memory>
 #include <string>
 
-class AssetManager;
-class InputController;
+class AssetScope;
+class InputContext;
 class PlayerFrame;
 class PhysicsWorld2D;
 
@@ -46,7 +46,7 @@ private:
   bool colorInitialized = false;
 
 public:
-  explicit PlayerHair(AssetManager &assetManager);
+  explicit PlayerHair(AssetScope &assets);
 
   void update(float dt, const Vec2 &head, bool facingRight);
 
@@ -54,7 +54,7 @@ public:
 
   void present(float alpha, const Vec2 &head, bool facingRight);
 
-  void draw(Canvas2D &canvas, int depth) const;
+  void draw(Canvas2D &canvas, int depth, float horizontalScale) const;
 };
 
 class PlayerFlash {
@@ -137,6 +137,12 @@ public:
 
 class Player : public PhysicsEntity2D {
 private:
+  static constexpr float BODY_WIDTH = 8.0f;
+  static constexpr float BODY_HEIGHT = 11.0f;
+  static constexpr float DUCK_BODY_HEIGHT = 6.0f;
+  static constexpr float UNDUCK_CHECK_INSET = .01f;
+  static constexpr float SCALE_RECOVERY = 1.75f;
+
   PhysicsWorld2D *physics = nullptr;
 
   CharacterController2D controller;
@@ -157,6 +163,8 @@ private:
 
   Vec2 renderPosition;
 
+  Vec2 scale{1.0f, 1.0f};
+
   bool fastJump = false;
 
   float jumpGraceTimer = 0.0f;
@@ -173,12 +181,15 @@ private:
 
   float stamina = 0.0f;
   bool climbing = false;
+  bool ducking = false;
   int climbMove = 0; // -1 向上，0 静止，1 向下
   int climbHopDir = 0;
   int forceMoveDir = 0;
   float forceMoveTimer = 0.0f;
 
   void updateTimers(float dt);
+
+  void updateScale(float dt);
 
   void updateAnimationParameters();
 
@@ -196,7 +207,7 @@ public:
 
   void onAttach() override;
 
-  void bind(InputController &inputController);
+  void bind(InputContext &inputContext);
 
   void update(float dt) override;
   void lastUpdate(float dt);
@@ -212,6 +223,11 @@ public:
   bool isBlocked(const Vec2 &direction) const;
   bool isBlocked(const Vec2 &direction, float distance) const;
   bool isSolidAt(const Vec2 &point) const;
+
+  bool isDucking() const { return this->ducking; }
+  void setDucking(bool value);
+  bool canUnduck() const;
+  void setScale(const Vec2 &value) { this->scale = value; }
 
   CharacterController2D &getController() { return this->controller; }
   const CharacterController2D &getController() const {

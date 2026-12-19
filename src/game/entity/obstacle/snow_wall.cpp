@@ -1,8 +1,8 @@
 #include "game/entity/obstacle/snow_wall.h"
 
-#include "engine/render/canvas2d.h"
-#include "engine/asset/asset.h"
+#include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
+#include "engine/render/canvas2d.h"
 #include "engine/scenes/scene.h"
 #include "game/entity/player.h"
 #include "game/event/snow_wall_fall.h"
@@ -16,7 +16,7 @@
 
 SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
                    float height)
-  : start(start), end(end) {
+    : start(start), end(end) {
   this->body->addBoxCollider({width, height});
   this->body->setMode(BodyMode::Kinematic);
   this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
@@ -35,12 +35,9 @@ void SnowWall::onAttach() {
   if (scene == nullptr)
     return;
 
-  AssetManager *assets = scene->getService<AssetManager>();
-  if (assets == nullptr)
-    return;
-
   Autotiler autotiler;
-  if (!autotiler.load(*assets, "tilesets/tilesets.json", "foreground")) {
+  if (!autotiler.load(scene->getAssets(), "tilesets/tilesets.json",
+                      "foreground")) {
     std::fprintf(stderr, "SnowWall tileset 加载失败\n");
     return;
   }

@@ -10,6 +10,8 @@
 #include <unordered_map>
 #include <vector>
 
+class AssetScope;
+
 class Autotiler {
 public:
   struct TileMap {
@@ -46,7 +48,7 @@ private:
                        bool clamp) const;
 
 public:
-  bool load(AssetManager &assetManager, const std::string &path,
+  bool load(AssetScope &assets, const std::string &path,
             const std::string &kind = "foreground");
 
   TileMap generate(const LevelAsset &level,

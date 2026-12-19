@@ -67,7 +67,9 @@ bool SimpleAnimation::load(AssetManager &assetManager,
 
   try {
     this->texture =
-        assetManager.get<Texture>(j.at("source").get<std::string>());
+        assetManager.acquire<Texture>(j.at("source").get<std::string>());
+    if (this->texture == nullptr)
+      return false;
     this->loop = j.at("loop").get<bool>();
 
     for (const auto &element : j.at("frames")) {
@@ -91,8 +93,8 @@ bool SimpleAnimation::load(AssetManager &assetManager,
       float in = element.at("in").get<float>();
       float out = element.at("out").get<float>();
 
-      Subtexture subtexture(texture, sourceWidth, sourceHeight, width, height,
-                            x, y);
+      Subtexture subtexture(this->texture.get(), sourceWidth, sourceHeight,
+                            width, height, x, y);
       subtexture.setOffsetX(-offsetX);
       subtexture.setOffsetY(-offsetY);
 

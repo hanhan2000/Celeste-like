@@ -1,9 +1,10 @@
 #include "game/scene/scene.h"
 
 #include "engine/asset/asset.h"
+#include "engine/asset/asset_scope.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/event/event_manager.h"
-#include "engine/input/controller.h"
+#include "engine/scenes/scene_context.h"
 #include "engine/particle/particle_manager.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
@@ -18,8 +19,6 @@
 #include <memory>
 
 GameScene::GameScene() {
-  this->addService<TextureAtlas>("atlases/Gameplay0/index.json");
-  this->addService<ParticlePresets>();
   this->addService<EventManager>();
   this->addService<ParticleManager>();
 }
@@ -40,29 +39,36 @@ ViewportConfig GameScene::getViewportConfig() const {
   };
 }
 
-void GameScene::open() {
+bool GameScene::onLoad(SceneContext &context) {
   AssetManager *assets = this->getService<AssetManager>();
-  InputController *input = this->getService<InputController>();
   ParticleManager *particles = this->getService<ParticleManager>();
-  ParticlePresets *presets = this->getService<ParticlePresets>();
-  TextureAtlas *atlas = this->getService<TextureAtlas>();
   EventManager *events = this->getService<EventManager>();
   AudioManager *audio = this->getService<AudioManager>();
 
-  if (assets == nullptr || input == nullptr || particles == nullptr ||
-      presets == nullptr || atlas == nullptr || events == nullptr ||
+  if (assets == nullptr || particles == nullptr || events == nullptr ||
       audio == nullptr)
-    return;
+    return false;
+
+  TextureAtlas *atlas =
+      context.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
+  if (atlas == nullptr)
+    return false;
+
+  this->particlePresets = std::make_unique<ParticlePresets>();
+  if (!this->particlePresets->load(*atlas))
+    return false;
 
   particles->clear();
 
   this->particleListener =
-      std::make_unique<ParticleListener>(*particles, *presets, this->random);
+      std::make_unique<ParticleListener>(*particles, *this->particlePresets,
+                                         this->random);
   this->particleListener->subscribe(*events);
 
-  MapAsset *mapAsset = assets->get<MapAsset>("map/0-Intro.bin");
+  MapAsset *mapAsset =
+      context.getAssets().load<MapAsset>("map/0-Intro.bin");
   if (mapAsset == nullptr)
-    return;
+    return false;
 
   if (!this->backdropPainter.load(mapAsset->getStyleBackgrounds(),
                                   mapAsset->getStyleForegrounds(), *atlas))
@@ -94,8 +100,13 @@ void GameScene::open() {
   this->levelTransition =
       std::make_unique<LevelTransition>(*this->map, this->camera);
 
-  this->map->getPlayer().bind(*input);
+  this->map->getPlayer().bind(context.getInput());
+  return true;
 }
+
+void GameScene::onEnter() {}
+
+void GameScene::onExit() {}
 
 void GameScene::update(double dt) {
   if (this->map == nullptr)

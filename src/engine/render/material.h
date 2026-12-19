@@ -6,6 +6,8 @@
 #include "engine/render/render_state.h"
 #include "engine/render/shader.h"
 
+#include <memory>
+
 class Material : public Asset {
 public:
   static constexpr const char *TYPE_NAME = "material";
@@ -14,7 +16,7 @@ private:
   Shader shader;
   RenderState state;
   Color baseColor{Color::WHITE};
-  Texture *baseColorTexture = nullptr;
+  std::shared_ptr<Texture> baseColorTexture;
   bool flipTextureV = false;
   bool textureSRGB = false;
   bool linearFilter = false;

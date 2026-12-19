@@ -7,6 +7,7 @@ private:
   float maxFallSpeed = 160.0f;
   float wallSlideStartMax = 20.0f;
   float wallSlideTime = 1.2f;
+  float duckFriction = 500.0f;
 
   float climbMaxStamina = 110.0f;
   float climbUpCost = 100.0f / 2.2f;
@@ -53,6 +54,7 @@ public:
   float getMaxFallSpeed() const { return this->maxFallSpeed; }
   float getWallSlideStartMax() const { return this->wallSlideStartMax; }
   float getWallSlideTime() const { return this->wallSlideTime; }
+  float getDuckFriction() const { return this->duckFriction; }
 
   float getClimbMaxStamina() const { return this->climbMaxStamina; }
   float getClimbUpCost() const { return this->climbUpCost; }

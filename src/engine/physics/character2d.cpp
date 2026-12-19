@@ -45,6 +45,9 @@ bool CharacterController2D::isBlocked(const Vec2 &direction) {
 void CharacterController2D::step(float dt) {
   if (this->world == nullptr || this->body == nullptr)
     return;
+
+  this->hitCeiling = false;
+
   if (this->body->getMode() != BodyMode::Kinematic || !this->body->isEnabled())
     return;
 
@@ -85,6 +88,8 @@ void CharacterController2D::step(float dt) {
         this->landingSpeed = this->velocity.getY();
       this->grounded = true;
     }
+    if (this->velocity.getY() < 0.0f)
+      this->hitCeiling = true;
     this->velocity.setY(0.0f);
   } else {
     this->body->setPosition(this->body->getPosition() + vertical);

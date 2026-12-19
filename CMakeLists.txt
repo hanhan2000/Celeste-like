@@ -127,6 +127,7 @@ add_library(engine STATIC
 
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
+  src/engine/asset/asset_scope.h
   src/engine/asset/bitmap_font.cpp
   src/engine/asset/bitmap_font.h
   src/engine/asset/texture.cpp
@@ -173,15 +174,25 @@ add_library(engine STATIC
 
   src/engine/input/action.h
   src/engine/input/key_code.h
-  src/engine/input/controller.cpp
-  src/engine/input/controller.h
+  src/engine/input/input_context.h
+  src/engine/input/input_router.cpp
+  src/engine/input/input_router.h
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
   src/engine/ui/menu.cpp
   src/engine/ui/menu.h
+  src/engine/ui/screen_fade.cpp
+  src/engine/ui/screen_fade.h
+  src/engine/ui/screen.h
+  src/engine/ui/screen_context.h
+  src/engine/ui/screen_stack.cpp
+  src/engine/ui/screen_stack.h
 
   src/engine/scenes/scene.h
+  src/engine/scenes/scene_context.h
+  src/engine/scenes/scene_manager.cpp
+  src/engine/scenes/scene_manager.h
 )
 
 target_include_directories(engine PUBLIC
@@ -230,6 +241,7 @@ add_executable(Celeste-like
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
   src/game/event/player_jump.h
+  src/game/event/player_duck.h
   src/game/event/player_footstep.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
@@ -277,8 +289,14 @@ add_executable(Celeste-like
   src/game/scene/particle_canvas_item.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
-  src/game/scene/title_scene.cpp
-  src/game/scene/title_scene.h
+  src/game/scene/title/logo_screen.cpp
+  src/game/scene/title/logo_screen.h
+  src/game/scene/title/menu_screen.cpp
+  src/game/scene/title/menu_screen.h
+  src/game/scene/title/title_backdrop.cpp
+  src/game/scene/title/title_backdrop.h
+  src/game/scene/title/title_scene.cpp
+  src/game/scene/title/title_scene.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

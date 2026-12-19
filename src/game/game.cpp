@@ -1,6 +1,6 @@
 #include "game.h"
 
-#include "game/scene/title_scene.h"
+#include "game/scene/title/title_scene.h"
 
 #include <memory>
 
@@ -19,4 +19,7 @@ EngineConfig makeConfig() {
 
 Game::Game() : Engine(makeConfig()) {}
 
-void Game::onStartup() { this->setScene(std::make_unique<TitleScene>()); }
+void Game::onStartup() {
+  this->getSceneManager().start(
+      [] { return std::make_unique<TitleScene>(); });
+}

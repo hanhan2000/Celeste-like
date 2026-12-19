@@ -46,7 +46,7 @@ public:
 
 class SimpleAnimation : public Animation {
 private:
-  Texture *texture = nullptr;
+  std::shared_ptr<Texture> texture;
 
 public:
   SimpleAnimation() = default;

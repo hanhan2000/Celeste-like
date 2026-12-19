@@ -1,4 +1,5 @@
 #include "game/asset/autotiler.h"
+#include "engine/asset/asset_scope.h"
 #include "engine/asset/texture.h"
 
 #include <algorithm>
@@ -12,9 +13,9 @@
 #include <unordered_map>
 #include <vector>
 
-bool Autotiler::load(AssetManager &assetManager, const std::string &path,
+bool Autotiler::load(AssetScope &assets, const std::string &path,
                      const std::string &kind) {
-  std::ifstream file(assetManager.getPath(path));
+  std::ifstream file(assets.getManager().getPath(path));
   if (!file.is_open())
     return false;
 
@@ -65,7 +66,7 @@ bool Autotiler::load(AssetManager &assetManager, const std::string &path,
         sets = &it->second.sets;
     }
 
-    Texture *texture = assetManager.get<Texture>(
+    Texture *texture = assets.load<Texture>(
         "tilesets/" + kind + "_" + raw.id + "_" + raw.texture + ".png");
     if (texture == nullptr)
       continue;

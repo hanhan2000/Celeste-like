@@ -22,6 +22,7 @@ public:
   void moveUp();
   void moveDown();
   void confirm();
+  void resetSelection() { this->selected = 0; }
 
   std::size_t getSelectedIndex() const { return this->selected; }
 

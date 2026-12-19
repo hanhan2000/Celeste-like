@@ -7,6 +7,8 @@
 #include "engine/animation/animation.h"
 #include "engine/asset/texture.h"
 
+#include <memory>
+
 /**
  * 继承 Frame，用于实现 Player 特定动画帧(如头发)
  */
@@ -38,7 +40,7 @@ public:
 
 class PlayerAnimation : public Animation {
 private:
-  Texture *texture = nullptr;
+  std::shared_ptr<Texture> texture;
 
 public:
   bool load(AssetManager &assetManager, const std::string &path) override;

@@ -9,6 +9,8 @@
 
 #include <vector>
 
+class AssetScope;
+
 class LevelPainter : public CanvasItem {
 private:
   struct Scenery {
@@ -55,7 +57,7 @@ private:
                   float originX, float originY, int depth) const;
 
 public:
-  bool load(AssetManager &assetManager, const LevelAsset &level,
+  bool load(AssetScope &assets, const LevelAsset &level,
             const TextureAtlas &atlas);
 
   void update(double dt);

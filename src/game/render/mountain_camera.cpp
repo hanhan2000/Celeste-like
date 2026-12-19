@@ -25,12 +25,21 @@ MountainCamera::MountainCamera() {
   this->camera.setPlanes(NEAR_PLANE, FAR_PLANE);
 }
 
-void MountainCamera::startOrbit() {
-  if (this->orbiting)
-    return;
+void MountainCamera::snapToTitle() {
+  this->camera.setPosition(TITLE_POSITION);
+  this->camera.setTarget(LOOK_AT);
+  this->orbiting = false;
+}
 
+void MountainCamera::snapToMenu() {
   const Vec3 &position = this->camera.getPosition();
   this->orbitAngle = std::atan2(position.z, position.x);
+  this->camera.setPosition({
+      std::cos(this->orbitAngle) * ORBIT_RADIUS,
+      ORBIT_HEIGHT,
+      std::sin(this->orbitAngle) * ORBIT_RADIUS,
+  });
+  this->camera.setTarget(LOOK_AT);
   this->orbiting = true;
 }
 

@@ -38,7 +38,9 @@ bool PlayerAnimation::load(AssetManager &assetManager,
 
   try {
     this->texture =
-        assetManager.get<Texture>(j.at("source").get<std::string>());
+        assetManager.acquire<Texture>(j.at("source").get<std::string>());
+    if (this->texture == nullptr)
+      return false;
     this->loop = j.at("loop").get<bool>();
 
     int index = 0;
@@ -68,8 +70,8 @@ bool PlayerAnimation::load(AssetManager &assetManager,
           hair.at("offset").get<std::vector<float>>();
       int hairFrame = hair.at("frame").get<int>();
 
-      Subtexture subtexture(texture, sourceWidth, sourceHeight, width, height,
-                            x, y);
+      Subtexture subtexture(this->texture.get(), sourceWidth, sourceHeight,
+                            width, height, x, y);
       subtexture.setOffsetX(-offsetX);
       subtexture.setOffsetY(-offsetY);
 

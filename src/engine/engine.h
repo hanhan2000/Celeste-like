@@ -1,11 +1,14 @@
 #pragma once
 
 #include "engine/audio/audio_backend.h"
-#include "engine/scenes/scene.h"
+#include "engine/scenes/scene_manager.h"
 #include "engine/service/service_host.h"
 
-#include <memory>
 #include <string>
+
+class AssetManager;
+class InputRouter;
+class RenderService;
 
 struct EngineConfig {
   std::string title = "Engine";
@@ -22,11 +25,7 @@ private:
 
   ServiceHost services;
 
-  std::unique_ptr<Scene> scene;
-  std::unique_ptr<Scene> pendingScene;
-
-  bool activateScene(std::unique_ptr<Scene> scene);
-  bool applyPendingScene();
+  SceneManager sceneManager;
 
 public:
   explicit Engine(EngineConfig config);
@@ -37,24 +36,25 @@ public:
 
   int run();
 
-  Scene *getScene();
+  SceneManager &getSceneManager() { return this->sceneManager; }
 
-  void changeScene(std::unique_ptr<Scene> scene);
+  ServiceHost &getServices() { return this->services; }
+
+  InputRouter &getInputRouter();
+
+  RenderService &getRenderService();
+
+  AssetManager &getAssetManager();
+
   void quit();
 
-  template <typename T>
-  T *getService() {
-    return this->services.get<T>();
-  }
+  template <typename T> T *getService() { return this->services.get<T>(); }
 
 protected:
   virtual void onStartup() {}
   virtual void onShutdown() {}
 
-  void setScene(std::unique_ptr<Scene> scene);
-
-  template <typename T, typename... Args>
-  T &addService(Args &&...args) {
+  template <typename T, typename... Args> T &addService(Args &&...args) {
     return this->services.add<T>(std::forward<Args>(args)...);
   }
 };
