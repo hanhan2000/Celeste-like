@@ -10,8 +10,8 @@
 #include <memory>
 #include <random>
 
-class EntityLandEvent;
 class Map;
+class ParticleListener;
 
 class GameScene : public Scene {
 private:
@@ -23,7 +23,7 @@ private:
 
   std::mt19937 random{0};
 
-  void onEntityLand(const EntityLandEvent &event);
+  std::unique_ptr<ParticleListener> particleListener;
 
 public:
   GameScene();
