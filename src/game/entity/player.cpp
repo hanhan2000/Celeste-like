@@ -735,8 +735,10 @@ void Player::updateAnimationParameters() {
 
   const float inputX = (this->input.getRight() ? 1.0f : 0.0f) -
                        (this->input.getLeft() ? 1.0f : 0.0f);
+  const bool animationGrounded = grounded && !this->climbing;
   const bool pushing =
-      grounded && inputX != 0.0f && this->isBlocked({inputX, 0.0f});
+      animationGrounded && inputX != 0.0f &&
+      this->isBlocked({inputX, 0.0f});
   const bool moving = inputX != 0.0f;
   const bool falling = !grounded && velocity.getY() >= 0.0f;
   const bool wallSliding = (!grounded && this->wallSlideDir != 0) ||
@@ -744,8 +746,9 @@ void Player::updateAnimationParameters() {
 
   this->animator.setBool("moving", moving);
   this->animator.setBool("pushing", pushing);
-  this->animator.setBool("lookUp", grounded && this->input.getUp() && !pushing);
-  this->animator.setBool("grounded", grounded);
+  this->animator.setBool(
+      "lookUp", animationGrounded && this->input.getUp() && !pushing);
+  this->animator.setBool("grounded", animationGrounded);
   this->animator.setBool("falling", falling);
   this->animator.setBool("fastJump", this->fastJump);
   this->animator.setBool("climbingUp", this->climbingUp);
