@@ -227,6 +227,7 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.h
 
   src/game/event/player_wall_slide.h
+  src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
   src/game/event/player_jump.h
   src/game/event/snow_wall_fall.h
@@ -238,6 +239,8 @@ add_executable(Celeste-like
   src/game/listener/sound_listener.h
 
   src/game/render/depth.h
+  src/game/render/mountain_camera.cpp
+  src/game/render/mountain_camera.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_presets.cpp

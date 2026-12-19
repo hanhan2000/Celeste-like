@@ -9,6 +9,9 @@
 #include "engine/input/controller.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/canvas_item.h"
+#include "engine/render/material.h"
+#include "engine/render/mesh.h"
+#include "engine/render/render_space.h"
 #include "game/asset/texture_atlas.h"
 #include "game/scene/scene.h"
 
@@ -28,11 +31,16 @@ constexpr float MUSIC_VOLUME = 0.8f;
 constexpr float MUSIC_FADE_IN_SECONDS = 0.5f;
 constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
 
-constexpr int BACKGROUND_DEPTH = 2;
+constexpr const char *MOUNTAIN_MESH_PATH = "models/mountain.obj";
+constexpr const char *MOUNTAIN_MATERIAL_PATH = "materials/mountain.json";
+
+const Vec3 MOUNTAIN_LIGHT_DIRECTION{-0.35f, -0.75f, -0.55f};
+const Vec3 MOUNTAIN_LIGHT_COLOR{0.95f, 0.97f, 1.0f};
+const Vec3 MOUNTAIN_AMBIENT_LIGHT{0.28f, 0.32f, 0.42f};
+
 constexpr int LOGO_DEPTH = 1;
 constexpr int MENU_DEPTH = 0;
 
-const Color BACKGROUND_COLOR = Color{0.05f, 0.10f, 0.18f, 1.0f};
 const Color MENU_COLOR = Color{0.55f, 0.60f, 0.70f, 1.0f};
 const Color SELECTED_COLOR = Color::WHITE;
 
@@ -46,9 +54,6 @@ public:
   explicit TitleCanvasItem(TitleScene &scene) : scene(scene) {}
 
   void draw(Canvas2D &canvas) override {
-    canvas.drawRect(0.0f, 0.0f, VIEW_WIDTH, VIEW_HEIGHT, BACKGROUND_COLOR,
-                    BACKGROUND_DEPTH);
-
     if (this->scene.logo != nullptr)
       canvas.draw(*this->scene.logo, 0.0f, 0.0f, Color::WHITE, LOGO_DEPTH);
 
@@ -113,6 +118,25 @@ void TitleScene::open() {
   this->canvasItem = std::make_unique<TitleCanvasItem>(*this);
   this->canvasItem->attach(this->getRenderSpace());
 
+  Mesh *mountainMesh = assets->get<Mesh>(MOUNTAIN_MESH_PATH);
+  Material *mountainMaterial =
+      assets->get<Material>(MOUNTAIN_MATERIAL_PATH);
+
+  if (mountainMesh != nullptr && mountainMaterial != nullptr) {
+    this->mountainInstance.setMesh(mountainMesh);
+    this->mountainInstance.setMaterial(mountainMaterial);
+    this->mountainInstance.setCastShadow(false);
+    this->mountainInstance.attach(this->getRenderSpace());
+  }
+
+  this->mountainCamera.startOrbit();
+
+  this->mountainLight.setDirection(MOUNTAIN_LIGHT_DIRECTION);
+  this->mountainLight.setColor(MOUNTAIN_LIGHT_COLOR);
+  this->mountainLight.attach(this->getRenderSpace());
+
+  this->getRenderSpace().setAmbientLight(MOUNTAIN_AMBIENT_LIGHT);
+
   this->musicHandle = INVALID_AUDIO_HANDLE;
 
   AudioManager *audio = this->getService<AudioManager>();
@@ -143,4 +167,9 @@ void TitleScene::open() {
 
 void TitleScene::update(double) {}
 
-void TitleScene::present(const RenderFrame &) {}
+void TitleScene::present(const RenderFrame &frame) {
+  this->mountainCamera.update(frame.frameDelta);
+
+  this->getRenderSpace().setView3D(
+      this->mountainCamera.getView(VIEW_WIDTH / VIEW_HEIGHT));
+}

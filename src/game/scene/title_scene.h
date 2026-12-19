@@ -1,8 +1,11 @@
 #pragma once
 
 #include "engine/audio/audio_types.h"
+#include "engine/render/lighting.h"
+#include "engine/render/mesh_instance.h"
 #include "engine/scenes/scene.h"
 #include "engine/ui/menu.h"
+#include "game/render/mountain_camera.h"
 
 #include <memory>
 
@@ -23,6 +26,10 @@ private:
   // 后续拆成多个菜单场景时，再上移到引擎级的音乐服务。
   AudioHandle musicHandle = INVALID_AUDIO_HANDLE;
 
+  MountainCamera mountainCamera;
+  DirectionalLight mountainLight;
+  MeshInstance mountainInstance;
+
   std::unique_ptr<TitleCanvasItem> canvasItem;
 
 public:
@@ -32,7 +39,7 @@ public:
   ViewportConfig getViewportConfig() const override;
 
   RenderPipelineType getRenderPipelineType() const override {
-    return RenderPipelineType::Canvas2D;
+    return RenderPipelineType::Forward3D;
   }
 
   void open() override;
