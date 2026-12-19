@@ -1,0 +1,94 @@
+#include "game/listener/particle_listener.h"
+
+#include "engine/event/entity_land.h"
+#include "engine/event/event_manager.h"
+#include "engine/particle/particle_manager.h"
+#include "game/event/player_dash_particle.h"
+#include "game/event/player_wall_slide.h"
+#include "game/particle/particle_presets.h"
+#include "game/particle/sprite_particle.h"
+#include "game/render/depth.h"
+
+#include <cmath>
+#include <numbers>
+#include <random>
+
+namespace {
+
+constexpr float LAND_DUST_MIN_SPEED = 80.0f;
+constexpr int LAND_DUST_COUNT = 8;
+constexpr float LAND_DUST_SPREAD = 4.0f;
+
+constexpr float WALL_SLIDE_DUST_OFFSET_X = 5.0f;
+constexpr float WALL_SLIDE_DUST_OFFSET_Y = 4.0f;
+constexpr float WALL_SLIDE_DUST_SPREAD = 4.0f;
+
+} // namespace
+
+ParticleListener::ParticleListener(ParticleManager &particles,
+                                   ParticlePresets &presets,
+                                   std::mt19937 &random)
+    : particles(particles), presets(presets), random(random) {}
+
+void ParticleListener::subscribe(EventManager &events) {
+  events.subscribe<EntityLandEvent>(
+      [this](const EntityLandEvent &event) { this->onEntityLand(event); });
+  events.subscribe<PlayerDashParticleEvent>(
+      [this](const PlayerDashParticleEvent &event) {
+        this->onPlayerDashParticle(event);
+      });
+  events.subscribe<PlayerWallSlideEvent>(
+      [this](const PlayerWallSlideEvent &event) {
+        this->onPlayerWallSlide(event);
+      });
+}
+
+void ParticleListener::onEntityLand(const EntityLandEvent &event) {
+  if (event.getSpeed() < LAND_DUST_MIN_SPEED)
+    return;
+
+  const Vec2 &foot = event.getFoot();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spread(-LAND_DUST_SPREAD,
+                                               LAND_DUST_SPREAD);
+
+  for (int i = 0; i < LAND_DUST_COUNT; i++) {
+    const Vec2 position{foot.getX() + spread(this->random), foot.getY()};
+
+    this->particles.add(static_cast<int>(GameDepth::FrontParticles),
+                        SpriteParticle::create(this->presets.getDust(),
+                                               position, direction,
+                                               this->random));
+  }
+}
+
+void ParticleListener::onPlayerDashParticle(
+    const PlayerDashParticleEvent &event) {
+  const ParticleType &type =
+      event.isDashB() ? this->presets.getDashB() : this->presets.getDashA();
+
+  std::uniform_real_distribution<float> spread(-2.0f, 2.0f);
+  const Vec2 position{event.getCenter().getX() + spread(this->random),
+                      event.getCenter().getY() + spread(this->random)};
+  const Vec2 &direction = event.getDirection();
+
+  this->particles.add(
+      static_cast<int>(GameDepth::ForegroundParticles),
+      SpriteParticle::create(type, position,
+                             std::atan2(direction.getY(), direction.getX()),
+                             this->random));
+}
+
+void ParticleListener::onPlayerWallSlide(const PlayerWallSlideEvent &event) {
+  const float wallDir = static_cast<float>(event.getWallDir());
+  const Vec2 at = event.getCenter() + Vec2{wallDir * WALL_SLIDE_DUST_OFFSET_X,
+                                           WALL_SLIDE_DUST_OFFSET_Y};
+  std::uniform_real_distribution<float> spread(-WALL_SLIDE_DUST_SPREAD,
+                                               WALL_SLIDE_DUST_SPREAD);
+  const Vec2 position{at.getX() + spread(this->random), at.getY()};
+
+  this->particles.add(static_cast<int>(GameDepth::FrontParticles),
+                      SpriteParticle::create(this->presets.getDust(), position,
+                                             -std::numbers::pi_v<float> * 0.5f,
+                                             this->random));
+}

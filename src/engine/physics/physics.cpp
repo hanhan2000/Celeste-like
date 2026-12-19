@@ -1,6 +1,9 @@
 #include "physics.h"
 #include "engine/physics/body.h"
 #include "engine/physics/vec.h"
+
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 void Physics2D::step(float dt) {
@@ -12,12 +15,22 @@ void Physics2D::step(float dt) {
   this->clearFlag(dt);
   this->integrate(dt);
   this->moveBodies(dt);
+  this->detectGround();
   this->detectePairs();
 }
 
+void Physics2D::shutdown() {
+  this->bodies.clear();
+  this->contacts.clear();
+  this->staticBodies.clear();
+  this->nextStaticBodyHandle = 1;
+}
+
 void Physics2D::clearFlag(float dt) {
-  for (auto *body : this->bodies)
+  for (auto *body : this->bodies) {
     body->setGrounded(false);
+    body->setLandingSpeed(0.0f);
+  }
 }
 
 void Physics2D::integrate(float dt) {
@@ -26,10 +39,17 @@ void Physics2D::integrate(float dt) {
       continue;
 
     Vec2 &vel = body->getVelocity();
-    vel += this->gravity * (body->getGravityScale() * dt);
+    const float gravityScale = body->getGravityScale();
+    const float step = this->gravity.getY() * gravityScale * dt;
+    const float maxFallSpeed = body->getMaxFallSpeed();
 
-    if (vel.getY() > 160.0f)
-      vel.setY(160.0f);
+    // 终速是逼近目标而非硬截断，保留 dash 结束时的向下动量
+    if (vel.getY() < maxFallSpeed)
+      vel.setY(std::min(vel.getY() + step, maxFallSpeed));
+    else if (vel.getY() > maxFallSpeed)
+      vel.setY(std::max(vel.getY() - step, maxFallSpeed));
+
+    vel.setX(vel.getX() + this->gravity.getX() * gravityScale * dt);
   }
 }
 
@@ -40,52 +60,101 @@ void Physics2D::moveBodies(float dt) {
 
     Vec2 &pos = body->getPosition();
     Vec2 &vel = body->getVelocity();
+    const Collider2D &collider = body->getCollider();
 
-    const float oldX = pos.getX();
-    pos.setX(oldX + vel.getX() * dt);
+    const Vec2 horizontal{vel.getX() * dt, 0.0f};
+    const SweepHit2D xHit = this->sweepBody(*body, horizontal);
 
-    if (this->collidesAt(*body, pos)) {
-      pos.setX(oldX);
+    if (xHit.hit) {
+      pos.setX(xHit.topLeft.getX() - collider.getOffset().getX());
       vel.setX(0.0f);
+    } else {
+      pos.setX(pos.getX() + horizontal.getX());
     }
 
-    const float oldY = pos.getY();
-    pos.setY(oldY + vel.getY() * dt);
+    const Vec2 vertical{0.0f, vel.getY() * dt};
+    const SweepHit2D yHit = this->sweepBody(*body, vertical);
 
-    if (this->collidesAt(*body, pos)) {
-      pos.setY(oldY);
+    if (yHit.hit) {
+      pos.setY(yHit.topLeft.getY() - collider.getOffset().getY());
 
-      if (vel.getY() > 0.0f)
+      if (vel.getY() > 0.0f) {
         body->setGrounded(true);
 
+        if (!body->getWasGrounded())
+          body->setLandingSpeed(vel.getY());
+      }
+
       vel.setY(0);
+    } else {
+      pos.setY(pos.getY() + vertical.getY());
     }
   }
 }
 
-bool Physics2D::collidesAt(const Body2D &body, const Vec2 &position) const {
+void Physics2D::detectGround() {
+  for (auto *body : this->bodies) {
+    if (body->getMode() != BodyMode::DYNAMIC)
+      continue;
+
+    if (body->getGrounded() || body->getVelocity().getY() < 0.0f)
+      continue;
+
+    if (this->isBlocked(*body, {0.0f, 1.0f}))
+      body->setGrounded(true);
+  }
+}
+
+SweepHit2D Physics2D::sweepBody(const Body2D &body,
+                                const Vec2 &motion) const {
+  SweepHit2D result;
+
   const Collider2D &collider = body.getCollider();
-  const Vec2 topLeft = position + collider.getOffset();
+  const Vec2 topLeft = body.getPosition() + collider.getOffset();
   const Vec2 &size = collider.getSize();
 
-  if (body.getCollidesTerrian() && this->terrian != nullptr &&
-      this->terrian->isSolidRect(topLeft.getX(), topLeft.getY(), size.getX(),
-                                 size.getY()))
-    return true;
+  auto consider = [&result](const SweepHit2D &hit) {
+    if (!hit.hit)
+      return;
+
+    if (result.hit && hit.time >= result.time)
+      return;
+
+    result = hit;
+  };
+
+  if (body.getCollidesTerrian()) {
+    for (const StaticBody &staticBody : this->staticBodies) {
+      for (const RectShape2D &shape : staticBody.shapes)
+        consider(sweepAABB(topLeft, size, motion, shape.topLeft, shape.size));
+    }
+  }
 
   if (!body.getSolid())
-    return false;
+    return result;
 
   for (const Body2D *other : this->bodies) {
     if (other == &body || !other->getSolid())
       continue;
 
-    if (Collider2D::overlaps(collider, position, other->getCollider(),
-                             other->getPosition()))
-      return true;
+    const Collider2D &otherCollider = other->getCollider();
+    const Vec2 otherTopLeft =
+        other->getPosition() + otherCollider.getOffset();
+
+    consider(sweepAABB(topLeft, size, motion, otherTopLeft,
+                       otherCollider.getSize()));
   }
 
-  return false;
+  return result;
+}
+
+bool Physics2D::isBlocked(const Body2D &body, const Vec2 &direction) const {
+  const float length = direction.length();
+  if (length <= 0.0f)
+    return false;
+
+  constexpr float PROBE_DISTANCE = 0.01f;
+  return this->sweepBody(body, direction * (PROBE_DISTANCE / length)).hit;
 }
 
 void Physics2D::detectePairs() {
@@ -122,13 +191,29 @@ void Physics2D::removeBody(Body2D *body) {
   }
 }
 
-bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
-  return Collider2D::overlaps(a.getCollider(), a.getPosition(),
-                              b.getCollider(), b.getPosition());
+Physics2D::StaticBodyHandle Physics2D::createStaticBody(
+    std::vector<RectShape2D> shapes) {
+  const StaticBodyHandle handle = this->nextStaticBodyHandle++;
+
+  this->staticBodies.push_back({handle, std::move(shapes)});
+
+  return handle;
 }
 
-void Physics2D::setTerrian(const Terrian2D *terrian) {
-  this->terrian = terrian;
+void Physics2D::destroyStaticBody(StaticBodyHandle handle) {
+  for (auto it = this->staticBodies.begin(); it != this->staticBodies.end();
+       ++it) {
+    if (it->handle != handle)
+      continue;
+
+    this->staticBodies.erase(it);
+    return;
+  }
+}
+
+bool Physics2D::overlaps(const Body2D &a, const Body2D &b) {
+  return Collider2D::overlaps(a.getCollider(), a.getPosition(), b.getCollider(),
+                              b.getPosition());
 }
 
 const std::vector<Contact2D> &Physics2D::getContacts() const {

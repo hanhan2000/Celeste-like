@@ -30,6 +30,5 @@ void Lamp::draw(Paint &paint) {
   const int depth = static_cast<int>(GameDepth::Lamp);
   paint.draw(this->frame,
              this->getX() - this->frame.getSourceWidth() * 0.5f,
-             this->getY() - this->frame.getSourceHeight(), 1.0f, 1.0f, 1.0f,
-             1.0f, depth);
+             this->getY() - this->frame.getSourceHeight(), Color::WHITE, depth);
 }

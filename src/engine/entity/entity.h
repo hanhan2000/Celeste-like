@@ -7,12 +7,19 @@
 
 #include <memory>
 
+class Scene;
+
 class Entity2D {
+private:
+  Scene *scene = nullptr;
+
 protected:
   Transform2D transform;
 
 public:
   virtual ~Entity2D();
+
+  virtual void onAttach() {}
 
   virtual float getX() const;
   virtual void setX(float x);
@@ -27,6 +34,11 @@ public:
   Transform2D &getTransform();
 
   const Transform2D &getTransform() const;
+
+  Scene *getScene() const { return this->scene; }
+
+private:
+  friend class Scene;
 };
 
 class PhysicsEntity2D : public Entity2D {
@@ -38,8 +50,8 @@ protected:
 public:
   PhysicsEntity2D();
 
-  Attribute &getAttribute();
-  const Attribute &getAttribute() const;
+  virtual Attribute &getAttribute();
+  virtual const Attribute &getAttribute() const;
 
   float getX() const override;
   void setX(float x) override;
@@ -50,4 +62,4 @@ public:
   Body2D *getBody();
 };
 
-class Entiity3D {};
+class Entity3D {};

@@ -20,6 +20,7 @@ SpriteParticle::SpriteParticle(const ParticleType &type,
                                const Vec2 &velocity, float size, float lifetime)
     : type(&type), frame(frame), startSize(size) {
   this->position = position;
+  this->previousPosition = position;
   this->velocity = velocity;
   this->lifetime = lifetime;
 }
@@ -49,6 +50,9 @@ std::unique_ptr<SpriteParticle> SpriteParticle::create(const ParticleType &type,
 }
 
 void SpriteParticle::update(float dt) {
+  this->previousPosition = this->position;
+  this->previousAge = this->age;
+
   this->age += dt;
 
   if (this->age >= this->lifetime) {
@@ -67,10 +71,16 @@ void SpriteParticle::draw(Paint &paint, int depth) {
   if (this->frame.isEmpty())
     return;
 
-  const float remaining = 1.0f - this->age / this->lifetime;
+  const float remainingLife = this->lifetime - this->renderAge;
+  const float remaining = remainingLife / this->lifetime;
   float alpha = 1.0f;
   if (this->type->fadeMode == ParticleType::FadeMode::Late)
     alpha = std::min(1.0f, remaining / 0.25f);
+
+  Color color = this->type->color;
+  if (this->type->colorMode == ParticleType::ColorMode::Blink &&
+      std::fmod(remainingLife, .2f) <= .1f)
+    color = this->type->color2;
 
   float size = this->startSize;
   if (this->type->scaleOut) {
@@ -78,9 +88,10 @@ void SpriteParticle::draw(Paint &paint, int depth) {
     size *= 1.0f - inverse * inverse * inverse;
   }
 
-  paint.push(this->position.getX(), this->position.getY(), size, size);
+  paint.push(this->renderPosition.getX(), this->renderPosition.getY(), size,
+             size);
   paint.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
-             -this->frame.getSourceHeight() * 0.5f, 1.0f, 1.0f, 1.0f, alpha,
-             depth);
+             -this->frame.getSourceHeight() * 0.5f,
+             color.withAlpha(alpha), depth);
   paint.pop();
 }

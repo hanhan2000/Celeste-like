@@ -7,16 +7,33 @@
 
 class PlayerNormalState : public EntityState<Player> {
 private:
-  // 与 Physics2D 的最大下落速度保持一致
-  static constexpr float MAX_FALL_SPEED = 160.0f;
-
-  bool fastJump = false;
-
   float varJumpTimer = 0.0f;
-  float jumpGraceTimer = 0.0f;
-  float jumpBufferTimer = 0.0f;
 
 public:
   std::unique_ptr<EntityState<Player>> update(Player &player,
                                               float dt) override;
+};
+
+class PlayerDashState : public EntityState<Player> {
+private:
+  static constexpr float DASH_PARTICLE_INTERVAL = .02f;
+
+  Vec2 direction;
+
+  float timeLeft = 0.0f;
+  float particleTimer = 0.0f;
+  bool resolved = false;
+  bool dashB = false;
+
+  static Vec2 resolveDirection(Player &player);
+
+  void finish(Player &player);
+
+public:
+  void enter(Player &player) override;
+
+  std::unique_ptr<EntityState<Player>> update(Player &player,
+                                              float dt) override;
+
+  void exit(Player &player) override;
 };

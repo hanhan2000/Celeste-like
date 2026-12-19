@@ -1,0 +1,13 @@
+#pragma once
+
+#include <cstdint>
+
+using AudioHandle = std::uint64_t;
+
+inline constexpr AudioHandle INVALID_AUDIO_HANDLE = 0;
+
+struct AudioPlayOptions {
+  float volume = 1.0f;
+  float pitch = 1.0f;
+  bool loop = false;
+};

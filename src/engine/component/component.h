@@ -17,7 +17,7 @@ protected:
   float x = 0.0f, y = 0.0f;
   float width = 0.0f, height = 0.0f;
 
-  float r = 0.0f, g = 0.0f, b = 0.0f, a = 0.0f;
+  Color color{0.0f, 0.0f, 0.0f, 0.0f};
 
 public:
   virtual ~Component() = default;

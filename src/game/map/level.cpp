@@ -1,18 +1,17 @@
 #include "game/map/level.h"
 
 #include "engine/asset/asset.h"
-#include "engine/particle/particle_manager.h"
 #include "engine/physics/physics.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
 #include "game/entity/obstacle/snow_wall.h"
 #include "game/entity/player.h"
-#include "game/particle/particle_types.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <utility>
 
 namespace {
 
@@ -21,10 +20,8 @@ constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
 
-void createObstacles(const LevelAsset &asset, AssetManager &assetManager,
-                     ParticleManager &particles,
-                     const ParticleTypes &particleTypes,
-                     std::vector<std::unique_ptr<Obstacle>> &obstacles) {
+void createObstacles(const LevelAsset &asset, Scene &scene,
+                     std::vector<Obstacle *> &obstacles) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name != "introCrusher")
       continue;
@@ -40,23 +37,24 @@ void createObstacles(const LevelAsset &asset, AssetManager &assetManager,
     const Vec2 end{static_cast<float>(asset.getX()) + entity.nodes[0].x,
                    static_cast<float>(asset.getY()) + entity.nodes[0].y};
 
-    auto obstacle =
-        std::make_unique<SnowWall>(assetManager, particles, particleTypes,
-                                   start, end, entity.width, entity.height);
+    auto &obstacle =
+        scene.createEntity<SnowWall>(start, end, entity.width, entity.height);
 
-    obstacles.push_back(std::move(obstacle));
+    obstacles.push_back(&obstacle);
   }
 }
 
-void createDecorators(const LevelAsset &asset, const TextureAtlas &textureAtlas,
-                      std::vector<std::unique_ptr<Decorator>> &decorators) {
+void createDecorators(const LevelAsset &asset, Scene &scene,
+                      const TextureAtlas &textureAtlas,
+                      std::vector<Decorator *> &decorators) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name == "lamp") {
       const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
                           static_cast<float>(asset.getY()) + entity.y};
 
-      decorators.push_back(std::make_unique<Lamp>(
-          position, entity.getBool("broken"), textureAtlas));
+      auto &lamp = scene.createEntity<Lamp>(position, entity.getBool("broken"),
+                                            textureAtlas);
+      decorators.push_back(&lamp);
       continue;
     }
 
@@ -71,8 +69,8 @@ void createDecorators(const LevelAsset &asset, const TextureAtlas &textureAtlas,
     const Vec2 to{static_cast<float>(asset.getX()) + entity.nodes[0].x,
                   static_cast<float>(asset.getY()) + entity.nodes[0].y};
 
-    decorators.push_back(
-        std::make_unique<Wire>(from, to, entity.getBool("above")));
+    auto &wire = scene.createEntity<Wire>(from, to, entity.getBool("above"));
+    decorators.push_back(&wire);
   }
 }
 
@@ -109,36 +107,93 @@ bool isWorldCellSolid(const LevelAsset &asset,
   return !covered;
 }
 
+std::vector<RectShape2D> buildStaticShapes(
+    const LevelAsset &asset,
+    const std::vector<const LevelAsset *> &neighbors) {
+  std::vector<RectShape2D> shapes;
+
+  int left = asset.getX() / 8;
+  int top = asset.getY() / 8;
+  int right = (asset.getX() + asset.getWidth()) / 8;
+  int bottom = (asset.getY() + asset.getHeight()) / 8;
+
+  for (const LevelAsset *neighbor : neighbors) {
+    if (neighbor == nullptr)
+      continue;
+
+    left = std::min(left, neighbor->getX() / 8);
+    top = std::min(top, neighbor->getY() / 8);
+    right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
+    bottom =
+        std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
+  }
+
+  // 当前规则：关卡覆盖区域之外视为实心，生成外圈一格碰撞。
+  left -= 1;
+  top -= 1;
+  right += 1;
+  bottom += 1;
+
+  for (int row = top; row < bottom; row++) {
+    for (int col = left; col < right; col++) {
+      if (!isWorldCellSolid(asset, neighbors, col, row))
+        continue;
+
+      shapes.push_back({{static_cast<float>(col) * 8.0f,
+                         static_cast<float>(row) * 8.0f},
+                        {8.0f, 8.0f}});
+    }
+  }
+
+  return shapes;
+}
+
 } // namespace
 
-Level::Level(const LevelAsset &asset, AssetManager &assetManager,
-             TextureAtlas &textureAtlas, ParticleManager &particles,
-             const ParticleTypes &particleTypes)
-    : asset(asset) {
-  createObstacles(this->asset, assetManager, particles, particleTypes,
-                  this->obstacles);
-  createDecorators(this->asset, textureAtlas, this->decorators);
+Level::Level(const LevelAsset &asset, Scene &scene)
+    : asset(asset), scene(scene) {
+  AssetManager *assets = scene.getService<AssetManager>();
+  TextureAtlas *atlas = scene.getService<TextureAtlas>();
+  if (assets == nullptr || atlas == nullptr)
+    return;
 
-  if (!this->levelPainter.load(assetManager, this->asset, textureAtlas))
+  createObstacles(this->asset, scene, this->obstacles);
+  createDecorators(this->asset, scene, *atlas, this->decorators);
+
+  if (!this->levelPainter.load(*assets, this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 }
 
-void Level::activate(Physics2D &physics) {
+void Level::activate() {
   if (this->active)
     return;
 
+  Physics2D *physics = this->scene.getService<Physics2D>();
+  if (physics == nullptr)
+    return;
+
+  this->staticBody = physics->createStaticBody(
+      buildStaticShapes(this->asset, this->terrainNeighbors));
+
   for (auto &obstacle : this->obstacles)
-    physics.addBody(obstacle->getBody());
+    physics->addBody(obstacle->getBody());
 
   this->active = true;
 }
 
-void Level::deactivate(Physics2D &physics) {
+void Level::deactivate() {
   if (!this->active)
     return;
 
+  Physics2D *physics = this->scene.getService<Physics2D>();
+  if (physics == nullptr)
+    return;
+
+  physics->destroyStaticBody(this->staticBody);
+  this->staticBody = 0;
+
   for (auto &obstacle : this->obstacles)
-    physics.removeBody(obstacle->getBody());
+    physics->removeBody(obstacle->getBody());
 
   this->active = false;
 }
@@ -160,25 +215,6 @@ bool Level::isSolidAt(int worldX, int worldY) const {
       this->asset, this->terrainNeighbors,
       static_cast<int>(std::floor(static_cast<float>(worldX) / 8.0f)),
       static_cast<int>(std::floor(static_cast<float>(worldY) / 8.0f)));
-}
-
-bool Level::isSolidRect(float x, float y, float width, float height) const {
-  const int left = static_cast<int>(std::floor(x / 8.0f));
-  const int right = static_cast<int>(std::floor((x + width - 1.0f) / 8.0f));
-
-  const int top = static_cast<int>(std::floor(y / 8.0f));
-  const int bottom = static_cast<int>(std::floor((y + height - 1.0f) / 8.0f));
-
-  for (int row = top; row <= bottom; row++) {
-    for (int col = left; col <= right; col++) {
-      if (!isWorldCellSolid(this->asset, this->terrainNeighbors, col, row))
-        continue;
-
-      return true;
-    }
-  }
-
-  return false;
 }
 
 void Level::update(float dt, Player &player) {
@@ -204,6 +240,14 @@ void Level::render(Paint &paint) {
 
   for (auto &obstacle : this->obstacles)
     obstacle->draw(paint);
+}
+
+void Level::present(float alpha) {
+  for (auto &obstacle : this->obstacles)
+    obstacle->present(alpha);
+
+  for (auto &decorator : this->decorators)
+    decorator->present(alpha);
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/service/service.h"
+
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -16,7 +18,7 @@ public:
   virtual bool load(AssetManager &assetManager, const std::string &path) = 0;
 };
 
-class AssetManager {
+class AssetManager : public Service {
 private:
   const std::string root;
 
@@ -25,10 +27,13 @@ private:
 
 public:
   AssetManager(const std::string &root);
-  ~AssetManager();
+  ~AssetManager() override;
 
   AssetManager(const AssetManager &) = delete;
   AssetManager &operator=(const AssetManager &) = delete;
+
+  bool initialize(ServiceHost &host) override;
+  void shutdown() override;
 
   template <typename T> T *get(const std::string key) {
     static_assert(std::is_base_of_v<Asset, T>, "T 必须继承 Asset");

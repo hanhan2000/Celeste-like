@@ -1,13 +1,21 @@
 #include "game/entity/player.h"
 
+#include "engine/asset/asset.h"
+#include "engine/event/entity_land.h"
+#include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/controller.h"
+#include "engine/physics/physics.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/player_animation.h"
+#include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 PlayerHair::PlayerHair(AssetManager &assetManager) {
   this->hairTexture = assetManager.get<Texture>("entity/player/hair/hair0.png");
@@ -56,28 +64,67 @@ void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
   }
 }
 
-void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
-                      bool facingRight, int depth) const {
+void PlayerHair::updateColor(float dt, int dashes, int maxDashes) {
+  if (!this->colorInitialized) {
+    this->colorInitialized = true;
+    this->lastDashes = dashes;
+
+    if (dashes == 0 && dashes < maxDashes)
+      this->color = PlayerHair::USED_COLOR;
+    else if (dashes == 2)
+      this->color = PlayerHair::TWO_DASH_COLOR;
+    else
+      this->color = PlayerHair::NORMAL_COLOR;
+    return;
+  }
+
+  if (dashes == 0 && dashes < maxDashes) {
+    const float amount = std::min(1.0f, 6.0f * dt);
+    this->color = this->color.lerp(PlayerHair::USED_COLOR, amount);
+  } else {
+    if (this->lastDashes != dashes) {
+      this->color = PlayerHair::FLASH_COLOR;
+      this->flashTimer = PlayerHair::FLASH_TIME;
+    } else if (this->flashTimer > 0.0f) {
+      this->color = PlayerHair::FLASH_COLOR;
+      this->flashTimer -= dt;
+    } else if (dashes == 2) {
+      this->color = PlayerHair::TWO_DASH_COLOR;
+    } else {
+      this->color = PlayerHair::NORMAL_COLOR;
+    }
+  }
+
+  this->lastDashes = dashes;
+}
+
+void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   if (!this->initialized)
     return;
 
-  Vec2 displayNodes[this->NODE_COUNT];
-  displayNodes[0] = head;
+  this->facingRight = facingRight;
+  this->displayNodes[0] = head;
 
   for (int i = 1; i < this->NODE_COUNT; i++) {
     const Vec2 &from = this->previousNode[i];
     const Vec2 &to = this->nodes[i];
 
-    displayNodes[i] = from + (to - from) * alpha;
+    this->displayNodes[i] = from + (to - from) * alpha;
 
-    const Vec2 delta = displayNodes[i] - displayNodes[i - 1];
+    const Vec2 delta = this->displayNodes[i] - this->displayNodes[i - 1];
     const float distance = delta.length();
 
     if (distance <= 3.0f)
       continue;
 
-    displayNodes[i] = displayNodes[i - 1] + delta * (3.0f / distance);
+    this->displayNodes[i] =
+        this->displayNodes[i - 1] + delta * (3.0f / distance);
   }
+}
+
+void PlayerHair::draw(Paint &paint, int depth) const {
+  if (!this->initialized)
+    return;
 
   for (int i = this->NODE_COUNT - 1; i >= 0; i--) {
     Texture *texture = i == 0 ? this->bangsTexture : this->hairTexture;
@@ -91,7 +138,7 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
 
     const float width = texture->getWidth() * scale;
     const float height = texture->getHeight() * scale;
-    const Vec2 &node = displayNodes[i];
+    const Vec2 &node = this->displayNodes[i];
     const bool flip = i == 0 && !this->facingRight;
 
     if (flip) {
@@ -100,49 +147,86 @@ void PlayerHair::draw(Paint &paint, float alpha, const Vec2 &head,
     }
 
     paint.draw(texture->getId(), node.getX() - width * .5f,
-               node.getY() - height * .5f, width, height, .675f, .196f, .196f,
-               1.0f, depth);
+               node.getY() - height * .5f, width, height, this->color, depth);
 
     if (flip)
       paint.pop();
   }
 }
 
-Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
-  this->hair = std::make_unique<PlayerHair>(assetManager);
+Player::Player() {
+  this->attribute = std::make_unique<PlayerAttribute>();
 
   this->body->getCollider().setSize({8.0f, 11.0f});
   this->body->setMode(BodyMode::DYNAMIC);
   this->body->setSolid(true);
+  this->body->setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
   this->body->setPosition({this->getX(), this->getY()});
 
-  this->attribute->setMoveSpeed(90.0f);
-  this->attribute->setJumpSpeed(105.0f);
+  this->renderPosition = this->body->getPosition();
+
+  this->dashes = this->getAttribute().getMaxDashes();
+  this->wallSlideTimer = this->getAttribute().getWallSlideTime();
+
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+}
+
+PlayerAttribute &Player::getAttribute() {
+  return static_cast<PlayerAttribute &>(PhysicsEntity2D::getAttribute());
+}
+
+const PlayerAttribute &Player::getAttribute() const {
+  return static_cast<const PlayerAttribute &>(PhysicsEntity2D::getAttribute());
+}
+
+void Player::onAttach() {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  AssetManager *assets = scene->getService<AssetManager>();
+  if (assets == nullptr)
+    return;
+
+  this->physics = scene->getService<Physics2D>();
+
+  this->hair = std::make_unique<PlayerHair>(*assets);
 
   PlayerAnimation *idle =
-      this->assetManager.get<PlayerAnimation>("animation/player/idle.json");
+      assets->get<PlayerAnimation>("animation/player/idle.json");
   PlayerAnimation *lookup =
-      this->assetManager.get<PlayerAnimation>("animation/player/lookup.json");
+      assets->get<PlayerAnimation>("animation/player/lookup.json");
   PlayerAnimation *run =
-      this->assetManager.get<PlayerAnimation>("animation/player/runFast.json");
+      assets->get<PlayerAnimation>("animation/player/runFast.json");
+  PlayerAnimation *push =
+      assets->get<PlayerAnimation>("animation/player/push.json");
   PlayerAnimation *jumpSlow =
-      this->assetManager.get<PlayerAnimation>("animation/player/jumpSlow.json");
+      assets->get<PlayerAnimation>("animation/player/jumpSlow.json");
   PlayerAnimation *jumpFast =
-      this->assetManager.get<PlayerAnimation>("animation/player/jumpFast.json");
+      assets->get<PlayerAnimation>("animation/player/jumpFast.json");
   PlayerAnimation *fallSlow =
-      this->assetManager.get<PlayerAnimation>("animation/player/fallSlow.json");
+      assets->get<PlayerAnimation>("animation/player/fallSlow.json");
   PlayerAnimation *fallFast =
-      this->assetManager.get<PlayerAnimation>("animation/player/fallFast.json");
+      assets->get<PlayerAnimation>("animation/player/fallFast.json");
+  PlayerAnimation *dash =
+      assets->get<PlayerAnimation>("animation/player/dash.json");
+  PlayerAnimation *wallSlide =
+      assets->get<PlayerAnimation>("animation/player/wallSlide.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
   this->animator.addState({"run", run});
+  this->animator.addState({"push", push});
   this->animator.addState({"jumpSlow", jumpSlow});
   this->animator.addState({"jumpFast", jumpFast});
   this->animator.addState({"fallSlow", fallSlow});
   this->animator.addState({"fallFast", fallFast});
+  this->animator.addState({"dash", dash});
+  this->animator.addState({"wallSlide", wallSlide});
 
-  // 起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
+  // dash 与起跳转换必须放在最前，避免被同帧移动/抬头转换抢先
+  this->animator.addTransition(
+      {"", "dash", {{"dash", AnimationConditionOp::TRIGGER}}});
   this->animator.addTransition(
       {"",
        "jumpFast",
@@ -153,6 +237,23 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
        "jumpSlow",
        {{"jump", AnimationConditionOp::TRIGGER},
         {"fastJump", AnimationConditionOp::BOOL_FALSE}}});
+
+  // 扒墙下滑优先于起跳/下落动画，但低于 dash 和起跳触发器
+  auto addWallSlideEntry = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from,
+         "wallSlide",
+         {{"wallSliding", AnimationConditionOp::BOOL_TRUE}}});
+  };
+  addWallSlideEntry("idle");
+  addWallSlideEntry("run");
+  addWallSlideEntry("push");
+  addWallSlideEntry("lookup");
+  addWallSlideEntry("jumpSlow");
+  addWallSlideEntry("jumpFast");
+  addWallSlideEntry("fallSlow");
+  addWallSlideEntry("fallFast");
+  addWallSlideEntry("dash");
 
   this->animator.addTransition(
       {"jumpSlow",
@@ -169,6 +270,8 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
        {{"fastJump", AnimationConditionOp::BOOL_TRUE}}});
 
   auto addLandingTransitions = [this](const std::string &from) {
+    this->animator.addTransition(
+        {from, "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
     this->animator.addTransition(
         {from,
          "run",
@@ -192,18 +295,26 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
   addLandingTransitions("jumpFast");
   addLandingTransitions("fallSlow");
   addLandingTransitions("fallFast");
+  addLandingTransitions("wallSlide");
+  this->animator.addTransition(
+      {"wallSlide",
+       "fallSlow",
+       {{"falling", AnimationConditionOp::BOOL_TRUE},
+        {"wallSliding", AnimationConditionOp::BOOL_FALSE}}});
 
   this->animator.addTransition(
       {"idle", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
-      {"run", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
-  this->animator.addTransition(
-      {"lookup", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
-
+      {"idle", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"idle", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"idle", "lookup", {{"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+
+  this->animator.addTransition(
+      {"run", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"run", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition({"run",
                                 "lookup",
                                 {{"moving", AnimationConditionOp::BOOL_FALSE},
@@ -213,6 +324,11 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
        "idle",
        {{"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+
+  this->animator.addTransition(
+      {"lookup", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"lookup", "push", {{"pushing", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
       {"lookup", "run", {{"moving", AnimationConditionOp::BOOL_TRUE}}});
   this->animator.addTransition(
@@ -220,9 +336,52 @@ Player::Player(AssetManager &assetManager) : assetManager(assetManager) {
        "idle",
        {{"moving", AnimationConditionOp::BOOL_FALSE},
         {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
-  this->animator.setInitialState("idle");
 
-  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+  this->animator.addTransition(
+      {"push", "fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"push",
+       "run",
+       {{"grounded", AnimationConditionOp::BOOL_TRUE},
+        {"moving", AnimationConditionOp::BOOL_TRUE},
+        {"pushing", AnimationConditionOp::BOOL_FALSE}}});
+  this->animator.addTransition({"push",
+                                "lookup",
+                                {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                                 {"moving", AnimationConditionOp::BOOL_FALSE},
+                                 {"lookUp", AnimationConditionOp::BOOL_TRUE}}});
+  this->animator.addTransition(
+      {"push",
+       "idle",
+       {{"grounded", AnimationConditionOp::BOOL_TRUE},
+        {"moving", AnimationConditionOp::BOOL_FALSE},
+        {"lookUp", AnimationConditionOp::BOOL_FALSE}}});
+
+  auto addDashExit = [this](const std::string &to,
+                            std::vector<AnimationCondition> conditions) {
+    conditions.push_back({"dashing", AnimationConditionOp::BOOL_FALSE});
+    this->animator.addTransition({"dash", to, std::move(conditions)});
+  };
+
+  addDashExit("push", {{"pushing", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("run", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                      {"moving", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("lookup", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                         {"moving", AnimationConditionOp::BOOL_FALSE},
+                         {"lookUp", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("idle", {{"grounded", AnimationConditionOp::BOOL_TRUE},
+                       {"moving", AnimationConditionOp::BOOL_FALSE},
+                       {"lookUp", AnimationConditionOp::BOOL_FALSE}});
+  addDashExit("fallFast", {{"falling", AnimationConditionOp::BOOL_TRUE},
+                           {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("fallSlow", {{"falling", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("jumpFast", {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                           {"falling", AnimationConditionOp::BOOL_FALSE},
+                           {"fastJump", AnimationConditionOp::BOOL_TRUE}});
+  addDashExit("jumpSlow", {{"grounded", AnimationConditionOp::BOOL_FALSE},
+                           {"falling", AnimationConditionOp::BOOL_FALSE}});
+
+  this->animator.setInitialState("idle");
 }
 
 void Player::bind(InputController &inputController) {
@@ -247,34 +406,83 @@ void Player::bind(InputController &inputController) {
            })
       .set(ActionType::RELEASE, [this]() { this->input.setJump(false); });
 
-  inputController.getMapping()->bind(KeyCode::KEY_RIGHT, right);
-  inputController.getMapping()->bind(KeyCode::KEY_LEFT, left);
-  inputController.getMapping()->bind(KeyCode::KEY_UP, up);
-  inputController.getMapping()->bind(KeyCode::KEY_C, jump);
+  Action down;
+  down.set(ActionType::PRESS, [this]() { this->input.setDown(true); })
+      .set(ActionType::RELEASE, [this]() { this->input.setDown(false); });
+
+  Action dash;
+  dash.set(ActionType::PRESS, [this]() { this->input.setDashPressed(true); });
+
+  inputController.getMapping().bind(KeyCode::KEY_RIGHT, right);
+  inputController.getMapping().bind(KeyCode::KEY_LEFT, left);
+  inputController.getMapping().bind(KeyCode::KEY_UP, up);
+  inputController.getMapping().bind(KeyCode::KEY_DOWN, down);
+  inputController.getMapping().bind(KeyCode::KEY_C, jump);
+  inputController.getMapping().bind(KeyCode::KEY_X, dash);
 }
 
 void Player::update(float dt) {
+  this->updateTimers(dt);
   this->stateMachine.update(*this, dt);
+  this->updateAnimationParameters();
   this->animator.update(dt);
 }
 
 void Player::lastUpdate(float dt) {
+  this->hair->updateColor(dt, this->dashes,
+                          this->getAttribute().getMaxDashes());
+
   const Frame *base = this->animator.getCurrentFrame();
 
+  if (base != nullptr) {
+    const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
+
+    const Vec2 &pos = this->body->getPosition();
+    const Vec2 &size = this->body->getCollider().getSize();
+    const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+
+    const Vec2 head{pos.getX() + size.getX() * .5f +
+                        frame->getHairOffsetX() * facing,
+                    pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
+
+    this->hair->update(dt, head, facing > 0.0f);
+  }
+
+  const float landingSpeed = this->body->getLandingSpeed();
+  if (landingSpeed <= 0.0f)
+    return;
+
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
+    return;
+
+  events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
+}
+
+void Player::present(float alpha) {
+  const Vec2 &previous = this->body->getPreviousPosition();
+  const Vec2 &position = this->body->getPosition();
+
+  this->renderPosition = previous + (position - previous) * alpha;
+
+  const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
     return;
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &pos = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
-
-  const Vec2 head{pos.getX() + size.getX() * .5f +
+  const Vec2 head{this->renderPosition.getX() + size.getX() * .5f +
                       frame->getHairOffsetX() * facing,
-                  pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
+                  this->renderPosition.getY() + size.getY() - 9.0f +
+                      frame->getHairOffsetY()};
 
-  this->hair->update(dt, head, facing > 0.0f);
+  this->hair->present(alpha, head, facing > 0.0f);
 }
 
 void Player::draw(Paint &paint) {
@@ -284,17 +492,12 @@ void Player::draw(Paint &paint) {
 
   const PlayerFrame *frame = static_cast<const PlayerFrame *>(base);
 
-  const Vec2 &pos = this->getBody()->getPosition();
+  const Vec2 &pos = this->renderPosition;
   const Vec2 &size = this->getBody()->getCollider().getSize();
-  const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
-
-  const Vec2 head = {pos.getX() + size.getX() * .5f +
-                         frame->getHairOffsetX() * facing,
-                     pos.getY() + size.getY() - 9.0f + frame->getHairOffsetY()};
 
   const int depth = static_cast<int>(GameDepth::Player);
 
-  this->hair->draw(paint, 1.0f, head, facing > 0.0f, depth);
+  this->hair->draw(paint, depth);
 
   Subtexture subtexture = frame->getSubtexture();
 
@@ -310,7 +513,7 @@ void Player::draw(Paint &paint) {
     paint.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
   }
 
-  paint.draw(subtexture, canvasX, canvasY, 1.0f, 1.0f, 1.0f, 1.0f, depth);
+  paint.draw(subtexture, canvasX, canvasY, Color::WHITE, depth);
 
   if (flipX)
     paint.pop();
@@ -326,6 +529,124 @@ void Player::setAnimationFloat(const std::string &name, float value) {
 
 void Player::setAnimationTrigger(const std::string &name) {
   this->animator.setTrigger(name);
+}
+
+bool Player::isBlocked(const Vec2 &direction) const {
+  if (this->physics == nullptr)
+    return false;
+
+  return this->physics->isBlocked(*this->body, direction);
+}
+
+bool Player::canUseDash() const {
+  return this->dashes > 0 && this->dashCooldownTimer <= 0.0f;
+}
+
+bool Player::hasDashBuffered() const { return this->dashBufferTimer > 0.0f; }
+
+void Player::consumeDashBuffer() { this->dashBufferTimer = 0.0f; }
+
+void Player::consumeDash() {
+  if (this->dashes > 0)
+    this->dashes--;
+}
+
+void Player::setDashCooldownTimer(float value) {
+  this->dashCooldownTimer = value;
+}
+
+void Player::setDashRefillCooldownTimer(float value) {
+  this->dashRefillCooldownTimer = value;
+}
+
+void Player::refillDash() {
+  this->dashes = this->getAttribute().getMaxDashes();
+}
+
+void Player::onTransition() {
+  this->jumpGraceTimer = 0.0f;
+  this->jumpBufferTimer = 0.0f;
+  this->dashBufferTimer = 0.0f;
+  this->resetWallSlideTimer();
+  this->wallSlideDir = 0;
+
+  this->refillDash();
+  this->input.consumeJumpPressed();
+  this->input.consumeDashPressed();
+}
+
+bool Player::hasJumpBuffered() const { return this->jumpBufferTimer > 0.0f; }
+
+void Player::consumeJumpBuffer() { this->jumpBufferTimer = 0.0f; }
+
+void Player::updateTimers(float dt) {
+  const PlayerAttribute &attribute = this->getAttribute();
+
+  if (this->input.consumeJumpPressed())
+    this->jumpBufferTimer = attribute.getJumpBufferTime();
+  else if (this->jumpBufferTimer > 0.0f)
+    this->jumpBufferTimer -= dt;
+
+  if (this->body->getGrounded())
+    this->jumpGraceTimer = attribute.getJumpGraceTime();
+  else if (this->jumpGraceTimer > 0.0f)
+    this->jumpGraceTimer -= dt;
+
+  if (this->input.consumeDashPressed())
+    this->dashBufferTimer = attribute.getDashBufferTime();
+  else if (this->dashBufferTimer > 0.0f)
+    this->dashBufferTimer -= dt;
+
+  if (this->dashCooldownTimer > 0.0f)
+    this->dashCooldownTimer -= dt;
+
+  if (this->dashRefillCooldownTimer > 0.0f)
+    this->dashRefillCooldownTimer -= dt;
+  else if (this->body->getGrounded() && this->dashes < attribute.getMaxDashes())
+    this->dashes = attribute.getMaxDashes();
+
+  if (this->wallSlideDir != 0) {
+    this->wallSlideTimer = std::max(0.0f, this->wallSlideTimer - dt);
+    this->wallSlideDir = 0;
+  }
+
+  if (this->body->getGrounded())
+    this->resetWallSlideTimer();
+}
+
+void Player::resetWallSlideTimer() {
+  this->wallSlideTimer = this->getAttribute().getWallSlideTime();
+}
+
+void Player::updateAnimationParameters() {
+  const PlayerAttribute &attribute = this->getAttribute();
+  const bool grounded = this->body->getGrounded();
+  const Vec2 &velocity = this->body->getVelocity();
+
+  if (grounded)
+    this->fastJump = false;
+
+  if (velocity.getY() < 0.0f &&
+      std::fabs(velocity.getX()) > attribute.getMoveSpeed())
+    this->fastJump = true;
+  else if (!grounded && velocity.getY() >= attribute.getMaxFallSpeed())
+    this->fastJump = true;
+
+  const float inputX = (this->input.getRight() ? 1.0f : 0.0f) -
+                       (this->input.getLeft() ? 1.0f : 0.0f);
+  const bool pushing =
+      grounded && inputX != 0.0f && this->isBlocked({inputX, 0.0f});
+  const bool moving = inputX != 0.0f;
+  const bool falling = !grounded && velocity.getY() >= 0.0f;
+  const bool wallSliding = !grounded && this->wallSlideDir != 0;
+
+  this->animator.setBool("moving", moving);
+  this->animator.setBool("pushing", pushing);
+  this->animator.setBool("lookUp", grounded && this->input.getUp() && !pushing);
+  this->animator.setBool("grounded", grounded);
+  this->animator.setBool("falling", falling);
+  this->animator.setBool("fastJump", this->fastJump);
+  this->animator.setBool("wallSliding", wallSliding);
 }
 
 Direction Player::getDirection() const { return this->direction; }
@@ -345,6 +666,12 @@ Vec2 Player::getFoot() const {
   const Vec2 &position = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
 
-  return {position.getX() + size.getX() * 0.5f,
-          position.getY() + size.getY()};
+  return {position.getX() + size.getX() * 0.5f, position.getY() + size.getY()};
+}
+
+Vec2 Player::getRenderFoot() const {
+  const Vec2 &size = this->body->getCollider().getSize();
+
+  return {this->renderPosition.getX() + size.getX() * 0.5f,
+          this->renderPosition.getY() + size.getY()};
 }

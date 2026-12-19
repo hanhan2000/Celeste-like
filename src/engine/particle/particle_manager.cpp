@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+void ParticleManager::shutdown() { this->clear(); }
+
 void ParticleManager::add(int depth, std::unique_ptr<Particle> particle) {
   if (particle == nullptr)
     return;
@@ -29,6 +31,12 @@ void ParticleManager::update(float dt) {
     else
       ++it;
   }
+}
+
+void ParticleManager::present(float alpha) {
+  for (auto &group : this->groups)
+    for (auto &particle : group.second)
+      particle->present(alpha);
 }
 
 void ParticleManager::draw(Paint &paint) {

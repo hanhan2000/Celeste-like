@@ -1,10 +1,8 @@
 #include "game/map/map.h"
 
-#include "engine/particle/particle_manager.h"
+#include "engine/scenes/scene.h"
 #include "game/asset/map_asset.h"
-#include "game/asset/texture_atlas.h"
 #include "game/map/level.h"
-#include "game/particle/particle_types.h"
 
 #include <cstddef>
 #include <memory>
@@ -80,16 +78,15 @@ void connectAdjacentLevels(std::vector<std::unique_ptr<Level>> &levels) {
   }
 }
 
-void setActiveLevel(Physics2D &physics, Level *&activeLevel, Level &level) {
+void setActiveLevel(Level *&activeLevel, Level &level) {
   if (activeLevel == &level)
     return;
 
   if (activeLevel != nullptr)
-    activeLevel->deactivate(physics);
+    activeLevel->deactivate();
 
   activeLevel = &level;
-  physics.setTerrian(activeLevel);
-  activeLevel->activate(physics);
+  activeLevel->activate();
 }
 
 Level *findAdjacentLevel(const std::vector<std::unique_ptr<Level>> &levels,
@@ -171,20 +168,18 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
 
 } // namespace
 
-Map::Map(const MapAsset &mapAsset, AssetManager &assetManager,
-         TextureAtlas &textureAtlas, ParticleManager &particles,
-         const ParticleTypes &particleTypes)
-    : player(assetManager) {
+Map::Map(const MapAsset &mapAsset, Scene &scene)
+    : scene(scene), physics(*scene.getService<Physics2D>()),
+      player(scene.createEntity<Player>()) {
   this->physics.addBody(this->player.getBody());
 
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
     this->levels[i] =
-        std::make_unique<Level>(mapAsset.getLevels().at(i), assetManager,
-                                textureAtlas, particles, particleTypes);
+        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene);
 
   connectAdjacentLevels(this->levels);
-  setActiveLevel(this->physics, this->activeLevel, *this->levels[1]);
+  setActiveLevel(this->activeLevel, *this->levels[1]);
 
   const std::optional<Vec2> spawn =
       findDefaultSpawnPoint(this->activeLevel->getAsset());
@@ -198,7 +193,9 @@ Map::Map(const MapAsset &mapAsset, AssetManager &assetManager,
 
 Map::~Map() {
   if (this->activeLevel != nullptr)
-    this->activeLevel->deactivate(this->physics);
+    this->activeLevel->deactivate();
+
+  this->physics.removeBody(this->player.getBody());
 }
 
 void Map::update(float dt) {
@@ -223,13 +220,15 @@ void Map::update(float dt) {
     Level *target = findExitTarget(this->levels, this->activeLevel,
                                    this->player.getCenter());
     if (target != nullptr) {
+      this->player.onTransition();
+
       Body2D *body = this->player.getBody();
 
       this->savedPlayerMode = body->getMode();
       this->savedPlayerGrounded = body->getGrounded();
       body->setMode(BodyMode::STATIC);
 
-      setActiveLevel(this->physics, this->activeLevel, *target);
+      setActiveLevel(this->activeLevel, *target);
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
     }
@@ -238,9 +237,12 @@ void Map::update(float dt) {
   }
 
   this->activeLevel->update(dt, this->player);
+  this->player.lastUpdate(dt);
+}
 
-  if (!this->levelSwitching)
-    this->player.lastUpdate(dt);
+void Map::present(float alpha) {
+  this->player.present(alpha);
+  this->activeLevel->present(alpha);
 }
 
 void Map::render(Paint &paint, const Vec2 &viewPosition, const Vec2 &viewSize) {

@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/asset/asset.h"
 #include "engine/physics/vec.h"
 #include "game/asset/autotiler.h"
 #include "game/entity/obstacle/obstacle.h"
@@ -8,7 +7,7 @@
 #include <random>
 
 class ParticleManager;
-class ParticleTypes;
+class ParticlePresets;
 
 class SnowWall : public Obstacle {
 private:
@@ -17,8 +16,8 @@ private:
   static constexpr float SHAKE_DURATION = 1.2f;
   static constexpr float FALL_DURATION = 0.5f;
 
-  ParticleManager &particles;
-  const ParticleTypes &particleTypes;
+  ParticleManager *particles = nullptr;
+  ParticlePresets *presets = nullptr;
 
   State state = State::Idle;
 
@@ -34,23 +33,31 @@ private:
   float fallTime = 0.0f;
   Vec2 lastFallPosition;
   Vec2 shakeOffset;
+  Vec2 renderPosition;
 
   std::mt19937 random{0};
   Autotiler::TileMap tiles;
 
   bool playerInTrigger(const Body2D &body) const;
+
   void startFalling();
+
   void emitFallParticles();
+
   void emitLandParticles();
 
 public:
-  SnowWall(AssetManager &assetManager, ParticleManager &particles,
-           const ParticleTypes &particleTypes, const Vec2 &start,
-           const Vec2 &end, float width, float height);
+  SnowWall(const Vec2 &start, const Vec2 &end, float width, float height);
+
+  void onAttach() override;
 
   void checkTrigger(Player &player) override;
+
   void trigger() override;
 
   void update(float dt) override;
+
+  void present(float alpha) override;
+
   void draw(Paint &paint) override;
 };

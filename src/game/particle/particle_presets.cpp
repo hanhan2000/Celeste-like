@@ -1,8 +1,17 @@
-#include "game/particle/particle_types.h"
+#include "game/particle/particle_presets.h"
 
+#include "engine/service/service_host.h"
 #include "game/asset/texture_atlas.h"
 
-bool ParticleTypes::load(const TextureAtlas &atlas) {
+bool ParticlePresets::initialize(ServiceHost &host) {
+  TextureAtlas *atlas = host.require<TextureAtlas>();
+  if (atlas == nullptr)
+    return false;
+
+  return this->load(*atlas);
+}
+
+bool ParticlePresets::load(const TextureAtlas &atlas) {
   const Subtexture *smoke0 = atlas.get("particles/smoke0");
   const Subtexture *smoke1 = atlas.get("particles/smoke1");
   const Subtexture *smoke2 = atlas.get("particles/smoke2");
@@ -43,6 +52,24 @@ bool ParticleTypes::load(const TextureAtlas &atlas) {
   this->landDust.lifeMin = 0.6f;
   this->landDust.lifeMax = 0.8f;
   this->landDust.acceleration = Vec2{0.0f, -30.0f};
+
+  this->dashA = ParticleType{};
+  this->dashA.frames = {*particle};
+  this->dashA.color = Color::fromHex(0x44B7FF);
+  this->dashA.color2 = Color::fromHex(0x75C9FF);
+  this->dashA.colorMode = ParticleType::ColorMode::Blink;
+  this->dashA.fadeMode = ParticleType::FadeMode::Late;
+  this->dashA.lifeMin = 1.0f;
+  this->dashA.lifeMax = 1.8f;
+  this->dashA.size = 1.0f;
+  this->dashA.speedMin = 10.0f;
+  this->dashA.speedMax = 20.0f;
+  this->dashA.acceleration = Vec2{0.0f, 8.0f};
+  this->dashA.directionRange = 1.0471976f;
+
+  this->dashB = this->dashA;
+  this->dashB.color = Color::fromHex(0xAC3232);
+  this->dashB.color2 = Color::fromHex(0xE05959);
 
   return true;
 }

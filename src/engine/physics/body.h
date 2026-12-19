@@ -3,6 +3,8 @@
 #include "engine/physics/collider.h"
 #include "engine/physics/vec.h"
 
+#include <limits>
+
 // 考虑是否采用其他方式描述
 enum BodyMode { STATIC, DYNAMIC, KINEMATIC };
 
@@ -19,7 +21,12 @@ private:
 
   float gravityScale = 1.0f;
 
+  float maxFallSpeed = std::numeric_limits<float>::infinity();
+
   bool grounded = false;
+  bool wasGrounded = false;
+
+  float landingSpeed = 0.0f;
 
   bool collidesTerrian = true;
 
@@ -41,11 +48,21 @@ public:
     this->gravityScale = gravityScale;
   }
 
+  float getMaxFallSpeed() const { return this->maxFallSpeed; }
+  void setMaxFallSpeed(float maxFallSpeed) {
+    this->maxFallSpeed = maxFallSpeed;
+  }
+
   Collider2D &getCollider() { return this->collider; }
   const Collider2D &getCollider() const { return this->collider; }
 
   bool getGrounded() { return this->grounded; }
   void setGrounded(bool isGrounded) { this->grounded = isGrounded; }
+
+  bool getWasGrounded() const { return this->wasGrounded; }
+
+  float getLandingSpeed() const { return this->landingSpeed; }
+  void setLandingSpeed(float speed) { this->landingSpeed = speed; }
 
   bool getCollidesTerrian() const { return this->collidesTerrian; }
   void setCollidesTerrian(bool collides) { this->collidesTerrian = collides; }
@@ -57,7 +74,10 @@ public:
   void setMode(BodyMode mode) { this->mode = mode; }
 
   const Vec2 &getPreviousPosition() const { return this->previousPosition; }
-  void beginStep() { this->previousPosition = this->position; }
+  void beginStep() {
+    this->previousPosition = this->position;
+    this->wasGrounded = this->grounded;
+  }
 };
 
 struct Contact2D {

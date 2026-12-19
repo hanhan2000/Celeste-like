@@ -1,32 +1,41 @@
 #pragma once
 
-#include <GLFW/glfw3.h>
+#include "engine/input/key_code.h"
+#include "engine/service/service.h"
 
-class Window {
+#include <memory>
+#include <string>
+
+class Window : public Service {
 private:
-  int width;
-  int height;
-  const char *title;
+  struct Impl;
 
-  GLFWwindow *window = nullptr;
+  std::unique_ptr<Impl> impl;
+
+  int width = 0;
+  int height = 0;
+  std::string title;
+
+  bool createWindow(int width, int height, const std::string &title);
+  void destroy();
 
 public:
-  Window() = default;
-  ~Window() { this->destroy(); }
+  Window(int width, int height, std::string title);
+  ~Window() override;
 
-  void createWindow(int width, int height, const char *title);
+  Window(const Window &) = delete;
+  Window &operator=(const Window &) = delete;
 
-  GLFWwindow *getHandle() { return this->window; }
+  bool initialize(ServiceHost &host) override;
+  void shutdown() override;
 
-  void getFrameBufferSize(int &width, int &height) {
-    glfwGetFramebufferSize(this->window, &width, &height);
-  }
-
-  bool shouldClose();
+  bool shouldClose() const;
 
   void pollEvents();
 
-  void destroy();
-
   void swapBuffers();
+
+  bool isKeyPressed(KeyCode key) const;
+
+  void getFrameBufferSize(int &width, int &height) const;
 };

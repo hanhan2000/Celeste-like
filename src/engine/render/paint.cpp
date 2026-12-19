@@ -40,20 +40,21 @@ void Paint::pop() {
 void Paint::setAlpah(float alpha) { this->current.alpha = alpha; }
 
 void Paint::draw(const unsigned int texture, float x, float y, float width,
-                 float height, float r, float g, float b, float a, int depth) {
+                 float height, const Color &color, int depth) {
   if (this->pixelSnap) {
     x = std::floor(x);
     y = std::floor(y);
   }
 
+  const Color tint = color.withAlpha(color.a * this->current.alpha);
+
   this->renderer.draw(texture, this->toScreenX(x), this->toScreenY(y),
                       width * this->current.scaleX,
-                      height * this->current.scaleY, r, g, b,
-                      a * this->current.alpha, depth);
+                      height * this->current.scaleY, tint, depth);
 }
 
-void Paint::draw(const Subtexture &subtexture, float x, float y, float r,
-                 float g, float b, float a, int depth) {
+void Paint::draw(const Subtexture &subtexture, float x, float y,
+                 const Color &color, int depth) {
   Texture *texture = subtexture.getTexture();
 
   if (texture == nullptr)
@@ -67,13 +68,13 @@ void Paint::draw(const Subtexture &subtexture, float x, float y, float r,
                    subtexture.getHeight(), subtexture.getX() / texWidth,
                    subtexture.getY() / texHeight,
                    (subtexture.getX() + subtexture.getWidth()) / texWidth,
-                   (subtexture.getY() + subtexture.getHeight()) / texHeight, r,
-                   g, b, a, depth);
+                   (subtexture.getY() + subtexture.getHeight()) / texHeight,
+                   color, depth);
 }
 
-void Paint::drawRect(float x, float y, float width, float height, float r,
-                     float g, float b, float a, int depth) {
-  this->draw(0, x, y, width, height, r, g, b, a, depth);
+void Paint::drawRect(float x, float y, float width, float height,
+                     const Color &color, int depth) {
+  this->draw(0, x, y, width, height, color, depth);
 }
 
 void Paint::drawString(const std::string &text, float x, float y, int depth) {
@@ -82,22 +83,25 @@ void Paint::drawString(const std::string &text, float x, float y, int depth) {
 
 void Paint::drawRegion(unsigned int texture, float x, float y, float width,
                        float height, float u0, float v0, float u1, float v1,
-                       float r, float g, float b, float a, int depth) {
+                       const Color &color, int depth) {
   if (this->pixelSnap) {
     x = std::floor(x);
     y = std::floor(y);
   }
 
+  const Color tint = color.withAlpha(color.a * this->current.alpha);
+
   this->renderer.drawRegion(texture, this->toScreenX(x), this->toScreenY(y),
                             width * this->current.scaleX,
-                            height * this->current.scaleY, u0, v0, u1, v1, r, g,
-                            b, a * this->current.alpha, depth);
+                            height * this->current.scaleY, u0, v0, u1, v1, tint,
+                            depth);
 }
 
 void Paint::drawLine(float x1, float y1, float x2, float y2, float width,
-                     float r, float g, float b, float a, int depth) {
+                     const Color &color, int depth) {
+  const Color tint = color.withAlpha(color.a * this->current.alpha);
+
   this->renderer.drawLine(this->toScreenX(x1), this->toScreenY(y1),
                           this->toScreenX(x2), this->toScreenY(y2),
-                          width * std::abs(this->current.scaleX), r, g, b,
-                          a * this->current.alpha, depth);
+                          width * std::abs(this->current.scaleX), tint, depth);
 }

@@ -6,6 +6,7 @@
 
 #include "engine/asset/texture.h"
 #include "engine/core/viewport.h"
+#include "engine/render/color.h"
 
 #include <string>
 #include <vector>
@@ -54,23 +55,20 @@ public:
   void setAlpah(float alpha);
 
   void draw(unsigned const int texture, float x, float y, float width,
-            float height, float r = 1.0f, float g = 1.0f, float b = 1.0f,
-            float a = 1.0f, int depth = 0);
+            float height, const Color &color = Color::WHITE, int depth = 0);
 
-  void draw(const Subtexture &subtexture, float x, float y, float r = 1.0f,
-            float g = 1.0f, float b = 1.0f, float a = 1.0f, int depth = 0);
+  void draw(const Subtexture &subtexture, float x, float y,
+            const Color &color = Color::WHITE, int depth = 0);
 
-  void drawRect(float x, float y, float width, float height, float r = 1.0f,
-                float g = 1.0f, float b = 1.0f, float a = 1.0f, int depth = 0);
+  void drawRect(float x, float y, float width, float height,
+                const Color &color = Color::WHITE, int depth = 0);
 
   void drawString(const std::string &text, float x, float y, int depth = 0);
 
   void drawRegion(unsigned int texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,
-                  float r = 1.0f, float g = 1.0f, float b = 1.0f,
-                  float a = 1.0f, int depth = 0);
+                  const Color &color = Color::WHITE, int depth = 0);
 
   void drawLine(float x1, float y1, float x2, float y2, float width,
-                float r = 1.0f, float g = 1.0f, float b = 1.0f, float a = 1.0f,
-                int depth = 0);
+                const Color &color = Color::WHITE, int depth = 0);
 };

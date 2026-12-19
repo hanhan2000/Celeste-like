@@ -75,8 +75,8 @@ void BackdropPainter::drawLayers(Paint &paint, const Camera2D &camera,
 
     for (float drawY = y; drawY < viewHeight; drawY += frameHeight) {
       for (float drawX = x; drawX < viewWidth; drawX += frameWidth) {
-        paint.draw(layer.frame, drawX, drawY, 1.0f, 1.0f, 1.0f, layer.alpha,
-                   depth);
+        paint.draw(layer.frame, drawX, drawY,
+                   Color::WHITE.withAlpha(layer.alpha), depth);
 
         if (!layer.loopX)
           break;

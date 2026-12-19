@@ -18,23 +18,29 @@ Wire::Wire(const Vec2 &from, const Vec2 &to, bool above)
   this->phaseY = distribution(random);
 }
 
-void Wire::update(float dt) { this->time += dt; }
+void Wire::update(float dt) {
+  this->previousTime = this->time;
+  this->time += dt;
+}
+
+void Wire::present(float alpha) {
+  this->renderTime =
+      this->previousTime + (this->time - this->previousTime) * alpha;
+}
 
 void Wire::draw(Paint &paint) {
   const Vec2 begin{this->getX(), this->getY()};
   const Vec2 end = begin + this->endOffset;
 
-  const float visualWind = (std::sin(this->time) + 1.0f) * 0.5f;
+  const float visualWind = (std::sin(this->renderTime) + 1.0f) * 0.5f;
   Vec2 control = (begin + end) * 0.5f + Vec2{0.0f, 24.0f};
-  control += Vec2{std::sin(this->phaseX + this->time * 2.0f),
-                  std::sin(this->phaseY + this->time * 2.8f)} *
+  control += Vec2{std::sin(this->phaseX + this->renderTime * 2.0f),
+                  std::sin(this->phaseY + this->renderTime * 2.8f)} *
              (8.0f * visualWind);
 
   const int depth = static_cast<int>(this->above ? GameDepth::WireAbove
                                                  : GameDepth::WireBelow);
-  constexpr float red = 0x59 / 255.0f;
-  constexpr float green = 0x58 / 255.0f;
-  constexpr float blue = 0x66 / 255.0f;
+  constexpr Color color = Color::fromHex(0x595866);
   constexpr int segments = 16;
 
   Vec2 previous = begin;
@@ -45,7 +51,7 @@ void Wire::draw(Paint &paint) {
                        control * (2.0f * inverse * t) + end * (t * t);
 
     paint.drawLine(previous.getX(), previous.getY(), point.getX(), point.getY(),
-                   1.0f, red, green, blue, 1.0f, depth);
+                   1.0f, color, depth);
     previous = point;
   }
 }

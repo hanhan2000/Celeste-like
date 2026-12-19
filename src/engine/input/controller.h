@@ -1,24 +1,26 @@
+#pragma once
+
 #include "engine/input/mapping.h"
+#include "engine/service/service.h"
 
-#include <GLFW/glfw3.h>
+class Window;
 
-class InputController {
+class InputController : public Service {
 private:
-  GLFWwindow *device;
+  Window *window = nullptr;
 
-  InputMapping *mapping;
+  InputMapping mapping;
 
 public:
   InputController() = default;
-  ~InputController() { delete this->mapping; }
-
-  InputController(GLFWwindow *device, InputMapping *mapping)
-      : device(device), mapping(mapping) {}
+  ~InputController() override = default;
 
   InputController(const InputController &) = delete;
   InputController &operator=(const InputController &) = delete;
 
-  InputMapping *getMapping() { return this->mapping; }
+  bool initialize(ServiceHost &host) override;
+
+  InputMapping &getMapping() { return this->mapping; }
 
   void update();
 };

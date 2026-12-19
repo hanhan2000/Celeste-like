@@ -11,9 +11,11 @@ find_package(glfw3 REQUIRED)
 find_package(glad REQUIRED)
 find_package(stb REQUIRED)
 find_package(nlohmann_json REQUIRED)
+find_package(miniaudio REQUIRED)
 
-add_executable(Celeste-like
-  src/main.cpp
+add_library(engine STATIC
+  src/engine/engine.cpp
+  src/engine/engine.h
 
   src/engine/window/window.cpp
   src/engine/window/window.h
@@ -28,10 +30,21 @@ add_executable(Celeste-like
   src/engine/core/camera_transition.cpp
   src/engine/core/camera_transition.h
 
+  src/engine/event/event.h
+  src/engine/event/entity_land.h
+  src/engine/event/event_manager.h
+
+  src/engine/service/service.h
+  src/engine/service/service_host.cpp
+  src/engine/service/service_host.h
+
   src/engine/render/shader.cpp
   src/engine/render/shader.h
+  src/engine/render/color.h
   src/engine/render/renderer.cpp
   src/engine/render/renderer.h
+  src/engine/render/render_service.cpp
+  src/engine/render/render_service.h
   src/engine/render/paint.cpp
   src/engine/render/paint.h
   src/engine/render/render_frame.h
@@ -40,11 +53,12 @@ add_executable(Celeste-like
 
   src/engine/physics/physics.cpp
   src/engine/physics/physics.h
+  src/engine/physics/sweep.cpp
+  src/engine/physics/sweep.h
   src/engine/physics/body.h
   src/engine/physics/collider.cpp
   src/engine/physics/collider.h
   src/engine/physics/shape.h
-  src/engine/physics/terrian.h
   src/engine/physics/vec.h
 
   src/engine/particle/particle.h
@@ -55,6 +69,22 @@ add_executable(Celeste-like
   src/engine/asset/asset.h
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
+
+  src/engine/audio/audio_backend.h
+  src/engine/audio/audio_clip.cpp
+  src/engine/audio/audio_clip.h
+  src/engine/audio/audio_decoder.h
+  src/engine/audio/audio_manager.cpp
+  src/engine/audio/audio_manager.h
+  src/engine/audio/audio_output.h
+  src/engine/audio/audio_types.h
+  src/engine/audio/default_audio_backend.cpp
+  src/engine/audio/default_audio_backend.h
+  src/engine/audio/miniaudio_decoder.cpp
+  src/engine/audio/miniaudio_decoder.h
+  src/engine/audio/miniaudio_impl.cpp
+  src/engine/audio/miniaudio_output.cpp
+  src/engine/audio/miniaudio_output.h
 
   src/engine/animation/animation.cpp
   src/engine/animation/animation.h
@@ -80,18 +110,45 @@ add_executable(Celeste-like
   src/engine/entity/state.h
 
   src/engine/input/action.h
+  src/engine/input/key_code.h
   src/engine/input/controller.cpp
   src/engine/input/controller.h
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
   src/engine/scenes/scene.h
+)
+
+target_include_directories(engine PUBLIC
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_definitions(engine PRIVATE
+  GLFW_INCLUDE_NONE
+  MA_NO_ENGINE
+  MA_NO_RESOURCE_MANAGER
+  MA_NO_ENCODING
+  MA_NO_GENERATION
+)
+
+target_link_libraries(engine PRIVATE
+  OpenGL::OpenGL
+  glfw
+  glad::glad
+  stb::stb
+  nlohmann_json::nlohmann_json
+  miniaudio::miniaudio
+)
+
+add_executable(Celeste-like
+  src/main.cpp
 
   src/game/game.cpp
   src/game/game.h
 
   src/game/entity/player.cpp
   src/game/entity/player.h
+  src/game/entity/player_attribute.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/decorator/decorator.h
@@ -103,11 +160,17 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
 
+  src/game/event/player_wall_slide.h
+  src/game/event/player_dash_particle.h
+
+  src/game/listener/particle_listener.cpp
+  src/game/listener/particle_listener.h
+
   src/game/render/depth.h
 
   src/game/particle/particle_type.h
-  src/game/particle/particle_types.cpp
-  src/game/particle/particle_types.h
+  src/game/particle/particle_presets.cpp
+  src/game/particle/particle_presets.h
   src/game/particle/sprite_particle.cpp
   src/game/particle/sprite_particle.h
 
@@ -137,21 +200,11 @@ add_executable(Celeste-like
   src/game/scene/scene.h
 )
 
-target_include_directories(Celeste-like PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
-
-# target_compile_options(Celeste-like PRIVATE -Wall -Wextra)
-
 target_compile_definitions(Celeste-like PRIVATE
   CELESTE_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
-  GLFW_INCLUDE_NONE
 )
 
 target_link_libraries(Celeste-like PRIVATE
-  OpenGL::OpenGL
-  glfw
-  glad::glad
-  stb::stb
+  engine
   nlohmann_json::nlohmann_json
 )

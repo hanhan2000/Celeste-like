@@ -1,8 +1,10 @@
 #include "game/entity/obstacle/snow_wall.h"
 
+#include "engine/asset/asset.h"
 #include "engine/particle/particle_manager.h"
+#include "engine/scenes/scene.h"
 #include "game/entity/player.h"
-#include "game/particle/particle_types.h"
+#include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
 
@@ -11,31 +13,44 @@
 #include <cstdio>
 #include <numbers>
 
-SnowWall::SnowWall(AssetManager &assetManager, ParticleManager &particles,
-                   const ParticleTypes &particleTypes, const Vec2 &start,
-                   const Vec2 &end, float width, float height)
-    : particles(particles), particleTypes(particleTypes), start(start),
-      end(end) {
+SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
+                   float height)
+    : start(start), end(end) {
   this->body->getCollider().setSize({width, height});
   this->body->setMode(BodyMode::KINEMATIC);
   this->body->setCollidesTerrian(false);
   this->body->setSolid(true);
   this->body->setPosition(this->start);
+  this->renderPosition = this->start;
 
   // 触发区域：雪墙横向占位，纵向从墙底到落点底部的地面
   this->triggerLeft = this->start.getX();
   this->triggerRight = this->end.getX() + width;
   this->triggerTop = this->start.getY() + height;
   this->triggerBottom = this->end.getY() + height;
+}
+
+void SnowWall::onAttach() {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  this->particles = scene->getService<ParticleManager>();
+  this->presets = scene->getService<ParticlePresets>();
+
+  AssetManager *assets = scene->getService<AssetManager>();
+  if (assets == nullptr)
+    return;
 
   Autotiler autotiler;
-  if (!autotiler.load(assetManager, "tilesets/tilesets.json", "foreground")) {
+  if (!autotiler.load(*assets, "tilesets/tilesets.json", "foreground")) {
     std::fprintf(stderr, "SnowWall tileset 加载失败\n");
     return;
   }
 
-  this->tiles = autotiler.generateBox('3', static_cast<int>(width / 8.0f),
-                                      static_cast<int>(height / 8.0f));
+  const Vec2 &size = this->body->getCollider().getSize();
+  this->tiles = autotiler.generateBox('3', static_cast<int>(size.getX() / 8.0f),
+                                      static_cast<int>(size.getY() / 8.0f));
 }
 
 bool SnowWall::playerInTrigger(const Body2D &body) const {
@@ -93,6 +108,9 @@ void SnowWall::startFalling() {
 }
 
 void SnowWall::emitFallParticles() {
+  if (this->particles == nullptr || this->presets == nullptr)
+    return;
+
   const Vec2 position = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
   const float direction = std::numbers::pi_v<float> * 0.5f;
@@ -104,22 +122,25 @@ void SnowWall::emitFallParticles() {
     for (int i = 0; i < 2; i++) {
       const Vec2 dustPosition{base.getX() + offset(this->random),
                               base.getY() + offset(this->random)};
-      this->particles.add(static_cast<int>(GameDepth::FrontParticles),
-                          SpriteParticle::create(this->particleTypes.getDust(),
-                                                 dustPosition, direction,
-                                                 this->random));
+      this->particles->add(static_cast<int>(GameDepth::FrontParticles),
+                           SpriteParticle::create(this->presets->getDust(),
+                                                  dustPosition, direction,
+                                                  this->random));
 
       const Vec2 fallPosition{base.getX() + offset(this->random),
                               base.getY() + offset(this->random)};
-      this->particles.add(
-          static_cast<int>(GameDepth::FrontParticles),
-          SpriteParticle::create(this->particleTypes.getFallDustB(),
-                                 fallPosition, direction, this->random));
+      this->particles->add(static_cast<int>(GameDepth::FrontParticles),
+                           SpriteParticle::create(this->presets->getFallDustB(),
+                                                  fallPosition, direction,
+                                                  this->random));
     }
   }
 }
 
 void SnowWall::emitLandParticles() {
+  if (this->particles == nullptr || this->presets == nullptr)
+    return;
+
   const Vec2 position = this->body->getPosition();
   const Vec2 &size = this->body->getCollider().getSize();
   const float bottom = position.getY() + size.getY();
@@ -131,19 +152,19 @@ void SnowWall::emitLandParticles() {
 
     const Vec2 dustPosition{base.getX() + offset(this->random),
                             base.getY() + offset(this->random)};
-    this->particles.add(static_cast<int>(GameDepth::ForegroundParticles),
-                        SpriteParticle::create(this->particleTypes.getDust(),
-                                               dustPosition, direction,
-                                               this->random));
+    this->particles->add(static_cast<int>(GameDepth::ForegroundParticles),
+                         SpriteParticle::create(this->presets->getDust(),
+                                                dustPosition, direction,
+                                                this->random));
 
     const float landDirection =
         x < size.getX() * 0.5f ? std::numbers::pi_v<float> : 0.0f;
     const Vec2 landPosition{base.getX() + offset(this->random),
                             base.getY() + offset(this->random)};
-    this->particles.add(
-        static_cast<int>(GameDepth::ForegroundParticles),
-        SpriteParticle::create(this->particleTypes.getLandDust(), landPosition,
-                               landDirection, this->random));
+    this->particles->add(static_cast<int>(GameDepth::ForegroundParticles),
+                         SpriteParticle::create(this->presets->getLandDust(),
+                                                landPosition, landDirection,
+                                                this->random));
   }
 }
 
@@ -198,7 +219,7 @@ void SnowWall::update(float dt) {
 }
 
 void SnowWall::draw(Paint &paint) {
-  const Vec2 &position = this->body->getPosition();
+  const Vec2 &position = this->renderPosition;
   const int depth = static_cast<int>(GameDepth::SnowWall);
 
   for (int row = 0; row < this->tiles.rows; row++) {
@@ -213,7 +234,14 @@ void SnowWall::draw(Paint &paint) {
                      static_cast<float>(col) * 8.0f,
                  position.getY() + this->shakeOffset.getY() +
                      static_cast<float>(row) * 8.0f,
-                 1.0f, 1.0f, 1.0f, 1.0f, depth);
+                 Color::WHITE, depth);
     }
   }
+}
+
+void SnowWall::present(float alpha) {
+  const Vec2 &previous = this->body->getPreviousPosition();
+  const Vec2 &position = this->body->getPosition();
+
+  this->renderPosition = previous + (position - previous) * alpha;
 }

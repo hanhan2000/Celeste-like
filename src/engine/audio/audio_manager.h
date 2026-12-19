@@ -1,0 +1,50 @@
+#pragma once
+
+#include "engine/audio/audio_backend.h"
+#include "engine/audio/audio_types.h"
+#include "engine/service/service.h"
+
+#include <memory>
+
+class AudioClip;
+
+class AudioManager : public Service {
+private:
+  AudioBackendFactory factory;
+
+  std::unique_ptr<AudioBackend> backend;
+
+  bool available = false;
+
+public:
+  explicit AudioManager(AudioBackendFactory factory = {});
+  ~AudioManager() override;
+
+  AudioManager(const AudioManager &) = delete;
+  AudioManager &operator=(const AudioManager &) = delete;
+
+  bool initialize(ServiceHost &host) override;
+  void shutdown() override;
+
+  bool preload(const AudioClip &clip);
+
+  AudioHandle play(const AudioClip &clip,
+                   const AudioPlayOptions &options = {});
+
+  void stop(AudioHandle handle);
+
+  void pause(AudioHandle handle);
+  void resume(AudioHandle handle);
+
+  void setVolume(AudioHandle handle, float volume);
+  void setPitch(AudioHandle handle, float pitch);
+  void setLooping(AudioHandle handle, bool loop);
+
+  bool isPlaying(AudioHandle handle) const;
+
+  void setMasterVolume(float volume);
+
+  bool isAvailable() const;
+
+  void update();
+};

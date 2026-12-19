@@ -1,15 +1,25 @@
 #include "asset.h"
 
+#include "engine/service/service_host.h"
+#include "engine/window/window.h"
+
 #include <string>
 
 AssetManager::AssetManager(const std::string &root)
     : root(root.ends_with("/") ? root.substr(0, root.size() - 1) : root) {}
 
-AssetManager::~AssetManager() {
+AssetManager::~AssetManager() { this->shutdown(); }
+
+bool AssetManager::initialize(ServiceHost &host) {
+  return host.require<Window>() != nullptr;
+}
+
+void AssetManager::shutdown() {
   for (auto &entry : this->assets)
     delete entry.second;
 
   this->assets.clear();
+  this->failed.clear();
 }
 
 std::string AssetManager::getPath(std::string_view path) const {
