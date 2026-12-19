@@ -35,6 +35,15 @@ private:
   float jumpBufferTime = .1f;
   float jumpGraceTime = .1f;
 
+  float jumpHBoost = 40.0f;
+  float varJumpTime = .2f;
+
+  float wallJumpCheckDist = 3.0f;
+  float wallJumpForceTime = .16f;
+  float wallJumpHSpeed = 130.0f;
+
+  float climbJumpCost = 110.0f / 4.0f;
+
 public:
   PlayerAttribute() {
     this->moveSpeed = 90.0f;
@@ -71,4 +80,13 @@ public:
   float getDashBufferTime() const { return this->dashBufferTime; }
   float getJumpBufferTime() const { return this->jumpBufferTime; }
   float getJumpGraceTime() const { return this->jumpGraceTime; }
+
+  float getJumpHBoost() const { return this->jumpHBoost; }
+  float getVarJumpTime() const { return this->varJumpTime; }
+
+  float getWallJumpCheckDist() const { return this->wallJumpCheckDist; }
+  float getWallJumpForceTime() const { return this->wallJumpForceTime; }
+  float getWallJumpHSpeed() const { return this->wallJumpHSpeed; }
+
+  float getClimbJumpCost() const { return this->climbJumpCost; }
 };

@@ -228,11 +228,14 @@ add_executable(Celeste-like
 
   src/game/event/player_wall_slide.h
   src/game/event/player_dash_particle.h
+  src/game/event/player_jump.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
+  src/game/listener/sound_listener.cpp
+  src/game/listener/sound_listener.h
 
   src/game/render/depth.h
 

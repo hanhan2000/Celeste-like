@@ -6,10 +6,9 @@
 #include <memory>
 
 class PlayerNormalState : public EntityState<Player> {
-private:
-  float varJumpTimer = 0.0f;
-
 public:
+  void enter(Player &player) override;
+
   std::unique_ptr<EntityState<Player>> update(Player &player,
                                               float dt) override;
 };

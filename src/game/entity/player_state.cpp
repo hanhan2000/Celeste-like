@@ -4,6 +4,7 @@
 #include "engine/scenes/scene.h"
 #include "game/entity/player_attribute.h"
 #include "game/event/player_dash_particle.h"
+#include "game/event/player_jump.h"
 #include "game/event/player_wall_slide.h"
 
 #include <algorithm>
@@ -15,13 +16,68 @@ float approach(float from, float to, float step) {
   return from > to ? std::max(from - step, to) : std::min(from + step, to);
 }
 
+void jump(Player &player, float inputX) {
+  const PlayerAttribute &attribute = player.getAttribute();
+  Vec2 &velocity = player.getController().getVelocity();
+
+  player.consumeJumpBuffer();
+  player.setJumpGraceTimer(0.0f);
+  player.setVarJumpTimer(attribute.getVarJumpTime());
+  player.resetWallSlideTimer();
+
+  velocity.setX(velocity.getX() + attribute.getJumpHBoost() * inputX);
+  velocity.setY(-attribute.getJumpSpeed());
+
+  player.setAnimationTrigger("jump");
+}
+
+void wallJump(Player &player, int direction, float inputX) {
+  const PlayerAttribute &attribute = player.getAttribute();
+  Vec2 &velocity = player.getController().getVelocity();
+
+  player.consumeJumpBuffer();
+  player.setJumpGraceTimer(0.0f);
+  player.setVarJumpTimer(attribute.getVarJumpTime());
+  player.resetWallSlideTimer();
+
+  velocity.setX(static_cast<float>(direction) * attribute.getWallJumpHSpeed());
+  velocity.setY(-attribute.getJumpSpeed());
+
+  if (inputX != 0.0f)
+    player.forceMove(direction, attribute.getWallJumpForceTime());
+
+  player.setAnimationTrigger("jump");
+}
+
+int resolveWallJumpDirection(Player &player) {
+  const float distance = player.getAttribute().getWallJumpCheckDist();
+
+  if (player.isBlocked({1.0f, 0.0f}, distance))
+    return -1;
+
+  if (player.isBlocked({-1.0f, 0.0f}, distance))
+    return 1;
+
+  return 0;
+}
+
 } // namespace
+
+void PlayerNormalState::enter(Player &player) {
+  if (player.getVarJumpTimer() <= 0.0f || !player.getInput().getJump())
+    return;
+
+  player.getController().setGravityScale(0.0f);
+}
 
 std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
                                                                float dt) {
   PlayerInput &input = player.getInput();
   const PlayerAttribute &attribute = player.getAttribute();
   const bool grounded = player.getController().isGrounded();
+  Scene *scene = player.getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
 
   player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());
 
@@ -31,8 +87,8 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     inputX -= 1.0f;
   if (input.getRight())
     inputX += 1.0f;
-  if (player.isClimbHopping())
-    inputX = 0.0f;
+  if (player.isForcingMove())
+    inputX = static_cast<float>(player.getForceMoveDir());
 
   if (inputX != 0.0f)
     player.setDirection(inputX > 0.0f ? Direction::RIGHT : Direction::LEFT);
@@ -72,15 +128,37 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   if (player.hasJumpBuffered() &&
       (grounded || player.getJumpGraceTimer() > 0.0f)) {
-    player.consumeJumpBuffer();
-    vel.setY(-attribute.getJumpSpeed());
-    vel.setX(vel.getX() + 40.0 * inputX);
+    jump(player, inputX);
 
-    this->varJumpTimer = .2f;
-    player.setJumpGraceTimer(0.0f);
-    player.resetWallSlideTimer();
+    if (events != nullptr)
+      events->emit(PlayerJumpEvent(PlayerJumpType::Normal));
+  } else if (player.hasJumpBuffered()) {
+    const int wallDirection = resolveWallJumpDirection(player);
 
-    player.setAnimationTrigger("jump");
+    if (wallDirection != 0) {
+      const bool facingWall =
+          (wallDirection < 0 && player.getDirection() == Direction::RIGHT) ||
+          (wallDirection > 0 && player.getDirection() == Direction::LEFT);
+
+      if (input.getGrab() && facingWall && player.getStamina() > 0.0f) {
+        if (!grounded)
+          player.consumeStamina(attribute.getClimbJumpCost());
+
+        jump(player, inputX);
+
+        if (events != nullptr)
+          events->emit(PlayerJumpEvent(facing > 0
+                                           ? PlayerJumpType::ClimbRight
+                                           : PlayerJumpType::ClimbLeft));
+      } else {
+        wallJump(player, wallDirection, inputX);
+
+        if (events != nullptr)
+          events->emit(PlayerJumpEvent(wallDirection < 0
+                                           ? PlayerJumpType::WallRight
+                                           : PlayerJumpType::WallLeft));
+      }
+    }
   }
 
   const bool wallSlideInput =
@@ -97,21 +175,17 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     player.getController().setMaxFallSpeed(maxFall);
     player.setWallSlideDir(static_cast<int>(facing));
 
-    if (player.getWallSlideTimer() > attribute.getWallSlideTime() * .65f) {
-      Scene *scene = player.getScene();
-      EventManager *events =
-          scene != nullptr ? scene->getService<EventManager>() : nullptr;
-      if (events != nullptr)
-        events->emit(
-            PlayerWallSlideEvent(player.getCenter(), player.getWallSlideDir()));
-    }
+    if (player.getWallSlideTimer() > attribute.getWallSlideTime() * .65f &&
+        events != nullptr)
+      events->emit(
+          PlayerWallSlideEvent(player.getCenter(), player.getWallSlideDir()));
   }
 
-  if (this->varJumpTimer > 0.0f && input.getJump()) {
-    this->varJumpTimer -= dt;
+  if (player.getVarJumpTimer() > 0.0f && input.getJump()) {
+    player.setVarJumpTimer(player.getVarJumpTimer() - dt);
     player.getController().setGravityScale(0.0f);
   } else {
-    this->varJumpTimer = 0.0f;
+    player.setVarJumpTimer(0.0f);
 
     const float vy = vel.getY();
     if (input.getJump() && std::fabs(vy) < 40.0f)
@@ -142,12 +216,14 @@ void PlayerClimbState::hop(Player &player) {
 
   velocity.setX(0.0f);
   velocity.setY(std::min(velocity.getY(), attribute.getClimbHopY()));
-  player.setClimbHop(static_cast<int>(facing), attribute.getClimbHopForceTime());
+  player.setClimbHopDir(static_cast<int>(facing));
+  player.forceMove(0, attribute.getClimbHopForceTime());
 }
 
 void PlayerClimbState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
 
+  player.setVarJumpTimer(0.0f);
   player.getController().setGravityScale(0.0f);
 
   Vec2 &velocity = player.getController().getVelocity();
@@ -167,8 +243,35 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
   const PlayerAttribute &attribute = player.getAttribute();
   PlayerInput &input = player.getInput();
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
+  const float inputX = (input.getRight() ? 1.0f : 0.0f) -
+                       (input.getLeft() ? 1.0f : 0.0f);
 
   this->noMoveTimer -= dt;
+
+  if (player.hasJumpBuffered()) {
+    Scene *scene = player.getScene();
+    EventManager *events =
+        scene != nullptr ? scene->getService<EventManager>() : nullptr;
+
+    if (inputX == -facing) {
+      wallJump(player, static_cast<int>(-facing), inputX);
+
+      if (events != nullptr)
+        events->emit(PlayerJumpEvent(facing > 0 ? PlayerJumpType::WallRight
+                                                : PlayerJumpType::WallLeft));
+    } else {
+      if (!player.getController().isGrounded())
+        player.consumeStamina(attribute.getClimbJumpCost());
+
+      jump(player, inputX);
+
+      if (events != nullptr)
+        events->emit(PlayerJumpEvent(facing > 0 ? PlayerJumpType::ClimbRight
+                                                : PlayerJumpType::ClimbLeft));
+    }
+
+    return std::make_unique<PlayerNormalState>();
+  }
 
   if (player.hasDashBuffered() && player.canUseDash()) {
     player.consumeDashBuffer();
@@ -247,6 +350,7 @@ void PlayerDashState::enter(Player &player) {
   player.setDashRefillCooldownTimer(attribute.getDashRefillCooldown());
   player.resetWallSlideTimer();
   player.setWallSlideDir(0);
+  player.setVarJumpTimer(0.0f);
 
   player.getController().setGravityScale(0.0f);
   player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());

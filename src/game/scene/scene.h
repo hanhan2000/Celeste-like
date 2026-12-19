@@ -12,6 +12,7 @@
 class Map;
 class ParticleListener;
 class ParticleCanvasItem;
+class SoundListener;
 
 class GameScene : public Scene {
 private:
@@ -25,6 +26,7 @@ private:
 
   std::unique_ptr<ParticleListener> particleListener;
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
+  std::unique_ptr<SoundListener> soundListener;
 
 public:
   GameScene();

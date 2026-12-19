@@ -603,10 +603,23 @@ void Player::setAnimationTrigger(const std::string &name) {
 }
 
 bool Player::isBlocked(const Vec2 &direction) const {
+  return this->isBlocked(direction, 0.01f);
+}
+
+bool Player::isBlocked(const Vec2 &direction, float distance) const {
   if (this->physics == nullptr)
     return false;
 
-  return this->physics->isBlocked(*this->body, direction);
+  const float length = direction.length();
+  if (length <= 0.0f || distance <= 0.0f)
+    return false;
+
+  QueryFilter2D filter;
+  filter.exclude = this->body.get();
+
+  ShapeCastHit2D hit;
+  return this->physics->sweepBody(
+      *this->body, direction * (distance / length), hit, filter);
 }
 
 bool Player::isSolidAt(const Vec2 &point) const {
@@ -645,10 +658,12 @@ void Player::onTransition() {
   this->jumpGraceTimer = 0.0f;
   this->jumpBufferTimer = 0.0f;
   this->dashBufferTimer = 0.0f;
+  this->varJumpTimer = 0.0f;
   this->resetWallSlideTimer();
   this->wallSlideDir = 0;
   this->climbHopDir = 0;
-  this->climbHopTimer = 0.0f;
+  this->forceMoveDir = 0;
+  this->forceMoveTimer = 0.0f;
 
   this->refillDash();
   this->refillStamina();
@@ -706,8 +721,8 @@ void Player::updateTimers(float dt) {
     this->wallSlideDir = 0;
   }
 
-  if (this->climbHopTimer > 0.0f)
-    this->climbHopTimer -= dt;
+  if (this->forceMoveTimer > 0.0f)
+    this->forceMoveTimer -= dt;
 
   if (this->controller.isGrounded())
     this->resetWallSlideTimer();

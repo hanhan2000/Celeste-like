@@ -158,6 +158,7 @@ private:
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
+  float varJumpTimer = 0.0f;
 
   int dashes = 0;
   float dashCooldownTimer = 0.0f;
@@ -171,7 +172,8 @@ private:
   bool climbing = false;
   bool climbingUp = false;
   int climbHopDir = 0;
-  float climbHopTimer = 0.0f;
+  int forceMoveDir = 0;
+  float forceMoveTimer = 0.0f;
 
   void updateTimers(float dt);
 
@@ -201,6 +203,7 @@ public:
   void setAnimationTrigger(const std::string &name);
 
   bool isBlocked(const Vec2 &direction) const;
+  bool isBlocked(const Vec2 &direction, float distance) const;
   bool isSolidAt(const Vec2 &point) const;
 
   CharacterController2D &getController() { return this->controller; }
@@ -227,6 +230,9 @@ public:
   float getJumpGraceTimer() const { return this->jumpGraceTimer; }
   void setJumpGraceTimer(float value) { this->jumpGraceTimer = value; }
 
+  float getVarJumpTimer() const { return this->varJumpTimer; }
+  void setVarJumpTimer(float value) { this->varJumpTimer = value; }
+
   float getWallSlideTimer() const { return this->wallSlideTimer; }
   void resetWallSlideTimer();
 
@@ -241,13 +247,17 @@ public:
   void setClimbing(bool value) { this->climbing = value; }
   void setClimbingUp(bool value) { this->climbingUp = value; }
 
-  void setClimbHop(int direction, float forceTime) {
-    this->climbHopDir = direction;
-    this->climbHopTimer = forceTime;
+  void forceMove(int direction, float time) {
+    this->forceMoveDir = direction;
+    this->forceMoveTimer = time;
   }
+
+  int getForceMoveDir() const { return this->forceMoveDir; }
+  bool isForcingMove() const { return this->forceMoveTimer > 0.0f; }
+
+  void setClimbHopDir(int direction) { this->climbHopDir = direction; }
   int getClimbHopDir() const { return this->climbHopDir; }
   void clearClimbHopDir() { this->climbHopDir = 0; }
-  bool isClimbHopping() const { return this->climbHopTimer > 0.0f; }
 
   Direction getDirection() const;
   void setDirection(Direction direction);

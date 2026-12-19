@@ -1,6 +1,7 @@
 #include "game/scene/scene.h"
 
 #include "engine/asset/asset.h"
+#include "engine/audio/audio_manager.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/controller.h"
 #include "engine/particle/particle_manager.h"
@@ -8,6 +9,7 @@
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/listener/particle_listener.h"
+#include "game/listener/sound_listener.h"
 #include "game/map/level.h"
 #include "game/map/map.h"
 #include "game/particle/particle_presets.h"
@@ -47,9 +49,11 @@ void GameScene::open() {
   ParticlePresets *presets = this->getService<ParticlePresets>();
   TextureAtlas *atlas = this->getService<TextureAtlas>();
   EventManager *events = this->getService<EventManager>();
+  AudioManager *audio = this->getService<AudioManager>();
 
   if (assets == nullptr || input == nullptr || particles == nullptr ||
-      presets == nullptr || atlas == nullptr || events == nullptr)
+      presets == nullptr || atlas == nullptr || events == nullptr ||
+      audio == nullptr)
     return;
 
   particles->clear();
@@ -57,6 +61,9 @@ void GameScene::open() {
   this->particleListener =
       std::make_unique<ParticleListener>(*particles, *presets, this->random);
   this->particleListener->subscribe(*events);
+
+  this->soundListener = std::make_unique<SoundListener>(*audio, *assets);
+  this->soundListener->subscribe(*events);
 
   MapAsset *mapAsset = assets->get<MapAsset>("map/0-Intro.bin");
   if (mapAsset == nullptr)
