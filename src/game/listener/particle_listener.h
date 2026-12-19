@@ -8,6 +8,8 @@ class ParticleManager;
 class ParticlePresets;
 class PlayerDashParticleEvent;
 class PlayerWallSlideEvent;
+class SnowWallFallEvent;
+class SnowWallLandEvent;
 
 class ParticleListener {
 private:
@@ -21,6 +23,10 @@ private:
   void onPlayerDashParticle(const PlayerDashParticleEvent &event);
 
   void onPlayerWallSlide(const PlayerWallSlideEvent &event);
+
+  void onSnowWallFall(const SnowWallFallEvent &event);
+
+  void onSnowWallLand(const SnowWallLandEvent &event);
 
 public:
   ParticleListener(ParticleManager &particles, ParticlePresets &presets,

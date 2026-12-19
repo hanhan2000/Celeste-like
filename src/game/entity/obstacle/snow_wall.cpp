@@ -1,17 +1,16 @@
 #include "game/entity/obstacle/snow_wall.h"
 
 #include "engine/asset/asset.h"
-#include "engine/particle/particle_manager.h"
+#include "engine/event/event_manager.h"
 #include "engine/scenes/scene.h"
 #include "game/entity/player.h"
-#include "game/particle/particle_presets.h"
-#include "game/particle/sprite_particle.h"
+#include "game/event/snow_wall_fall.h"
+#include "game/event/snow_wall_land.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
-#include <numbers>
 
 SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
                    float height)
@@ -34,9 +33,6 @@ void SnowWall::onAttach() {
   Scene *scene = this->getScene();
   if (scene == nullptr)
     return;
-
-  this->particles = scene->getService<ParticleManager>();
-  this->presets = scene->getService<ParticlePresets>();
 
   AssetManager *assets = scene->getService<AssetManager>();
   if (assets == nullptr)
@@ -102,70 +98,18 @@ void SnowWall::startFalling() {
   this->shakeOffset = Vec2{};
   this->body->getVelocity() = Vec2{};
 
-  this->emitFallParticles();
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
+    return;
+
+  events->emit(SnowWallFallEvent(this->body->getPosition(),
+                                 this->body->getCollider().getSize()));
 
   // TODO: 原版抖动结束音效
-}
-
-void SnowWall::emitFallParticles() {
-  if (this->particles == nullptr || this->presets == nullptr)
-    return;
-
-  const Vec2 position = this->body->getPosition();
-  const Vec2 &size = this->body->getCollider().getSize();
-  const float direction = std::numbers::pi_v<float> * 0.5f;
-  std::uniform_real_distribution<float> offset(-4.0f, 4.0f);
-
-  for (float x = 2.0f; x < size.getX(); x += 4.0f) {
-    const Vec2 base{position.getX() + x, position.getY()};
-
-    for (int i = 0; i < 2; i++) {
-      const Vec2 dustPosition{base.getX() + offset(this->random),
-                              base.getY() + offset(this->random)};
-      this->particles->add(static_cast<int>(GameDepth::FrontParticles),
-                           SpriteParticle::create(this->presets->getDust(),
-                                                  dustPosition, direction,
-                                                  this->random));
-
-      const Vec2 fallPosition{base.getX() + offset(this->random),
-                              base.getY() + offset(this->random)};
-      this->particles->add(static_cast<int>(GameDepth::FrontParticles),
-                           SpriteParticle::create(this->presets->getFallDustB(),
-                                                  fallPosition, direction,
-                                                  this->random));
-    }
-  }
-}
-
-void SnowWall::emitLandParticles() {
-  if (this->particles == nullptr || this->presets == nullptr)
-    return;
-
-  const Vec2 position = this->body->getPosition();
-  const Vec2 &size = this->body->getCollider().getSize();
-  const float bottom = position.getY() + size.getY();
-  const float direction = -std::numbers::pi_v<float> * 0.5f;
-  std::uniform_real_distribution<float> offset(-4.0f, 4.0f);
-
-  for (float x = 0.0f; x <= size.getX(); x += 4.0f) {
-    const Vec2 base{position.getX() + x, bottom};
-
-    const Vec2 dustPosition{base.getX() + offset(this->random),
-                            base.getY() + offset(this->random)};
-    this->particles->add(static_cast<int>(GameDepth::ForegroundParticles),
-                         SpriteParticle::create(this->presets->getDust(),
-                                                dustPosition, direction,
-                                                this->random));
-
-    const float landDirection =
-        x < size.getX() * 0.5f ? std::numbers::pi_v<float> : 0.0f;
-    const Vec2 landPosition{base.getX() + offset(this->random),
-                            base.getY() + offset(this->random)};
-    this->particles->add(static_cast<int>(GameDepth::ForegroundParticles),
-                         SpriteParticle::create(this->presets->getLandDust(),
-                                                landPosition, landDirection,
-                                                this->random));
-  }
 }
 
 void SnowWall::update(float dt) {
@@ -204,7 +148,16 @@ void SnowWall::update(float dt) {
     this->state = State::Fallen;
     this->body->getVelocity() = Vec2{};
 
-    this->emitLandParticles();
+    Scene *scene = this->getScene();
+    if (scene == nullptr)
+      return;
+
+    EventManager *events = scene->getService<EventManager>();
+    if (events == nullptr)
+      return;
+
+    events->emit(SnowWallLandEvent(this->body->getPosition(),
+                                   this->body->getCollider().getSize()));
 
     // TODO: 原版落地音效与镜头震动
     return;

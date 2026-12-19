@@ -5,6 +5,8 @@
 #include "engine/particle/particle_manager.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/player_wall_slide.h"
+#include "game/event/snow_wall_fall.h"
+#include "game/event/snow_wall_land.h"
 #include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
@@ -22,6 +24,8 @@ constexpr float LAND_DUST_SPREAD = 4.0f;
 constexpr float WALL_SLIDE_DUST_OFFSET_X = 5.0f;
 constexpr float WALL_SLIDE_DUST_OFFSET_Y = 4.0f;
 constexpr float WALL_SLIDE_DUST_SPREAD = 4.0f;
+
+constexpr float SNOW_WALL_DUST_SPREAD = 4.0f;
 
 } // namespace
 
@@ -41,6 +45,10 @@ void ParticleListener::subscribe(EventManager &events) {
       [this](const PlayerWallSlideEvent &event) {
         this->onPlayerWallSlide(event);
       });
+  events.subscribe<SnowWallFallEvent>(
+      [this](const SnowWallFallEvent &event) { this->onSnowWallFall(event); });
+  events.subscribe<SnowWallLandEvent>(
+      [this](const SnowWallLandEvent &event) { this->onSnowWallLand(event); });
 }
 
 void ParticleListener::onEntityLand(const EntityLandEvent &event) {
@@ -91,4 +99,61 @@ void ParticleListener::onPlayerWallSlide(const PlayerWallSlideEvent &event) {
                       SpriteParticle::create(this->presets.getDust(), position,
                                              -std::numbers::pi_v<float> * 0.5f,
                                              this->random));
+}
+
+void ParticleListener::onSnowWallFall(const SnowWallFallEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const Vec2 &size = event.getSize();
+  const float direction = std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> offset(-SNOW_WALL_DUST_SPREAD,
+                                               SNOW_WALL_DUST_SPREAD);
+
+  for (float x = 2.0f; x < size.getX(); x += 4.0f) {
+    const Vec2 base{position.getX() + x, position.getY()};
+
+    for (int i = 0; i < 2; i++) {
+      const Vec2 dustPosition{base.getX() + offset(this->random),
+                              base.getY() + offset(this->random)};
+      this->particles.add(static_cast<int>(GameDepth::FrontParticles),
+                          SpriteParticle::create(this->presets.getDust(),
+                                                 dustPosition, direction,
+                                                 this->random));
+
+      const Vec2 fallPosition{base.getX() + offset(this->random),
+                              base.getY() + offset(this->random)};
+      this->particles.add(static_cast<int>(GameDepth::FrontParticles),
+                          SpriteParticle::create(this->presets.getFallDustB(),
+                                                 fallPosition, direction,
+                                                 this->random));
+    }
+  }
+}
+
+void ParticleListener::onSnowWallLand(const SnowWallLandEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const Vec2 &size = event.getSize();
+  const float bottom = position.getY() + size.getY();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> offset(-SNOW_WALL_DUST_SPREAD,
+                                               SNOW_WALL_DUST_SPREAD);
+
+  for (float x = 0.0f; x <= size.getX(); x += 4.0f) {
+    const Vec2 base{position.getX() + x, bottom};
+
+    const Vec2 dustPosition{base.getX() + offset(this->random),
+                            base.getY() + offset(this->random)};
+    this->particles.add(static_cast<int>(GameDepth::ForegroundParticles),
+                        SpriteParticle::create(this->presets.getDust(),
+                                               dustPosition, direction,
+                                               this->random));
+
+    const float landDirection =
+        x < size.getX() * 0.5f ? std::numbers::pi_v<float> : 0.0f;
+    const Vec2 landPosition{base.getX() + offset(this->random),
+                            base.getY() + offset(this->random)};
+    this->particles.add(static_cast<int>(GameDepth::ForegroundParticles),
+                        SpriteParticle::create(this->presets.getLandDust(),
+                                               landPosition, landDirection,
+                                               this->random));
+  }
 }

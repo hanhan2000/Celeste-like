@@ -6,18 +6,12 @@
 
 #include <random>
 
-class ParticleManager;
-class ParticlePresets;
-
 class SnowWall : public Obstacle {
 private:
   enum class State { Idle, Shaking, Falling, Fallen };
 
   static constexpr float SHAKE_DURATION = 1.2f;
   static constexpr float FALL_DURATION = 0.5f;
-
-  ParticleManager *particles = nullptr;
-  ParticlePresets *presets = nullptr;
 
   State state = State::Idle;
 
@@ -41,10 +35,6 @@ private:
   bool playerInTrigger(const Body2D &body) const;
 
   void startFalling();
-
-  void emitFallParticles();
-
-  void emitLandParticles();
 
 public:
   SnowWall(const Vec2 &start, const Vec2 &end, float width, float height);
