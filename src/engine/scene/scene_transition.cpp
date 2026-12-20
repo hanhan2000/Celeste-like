@@ -16,7 +16,9 @@ private:
   FadeTransition &owner;
 
 public:
-  explicit Overlay(FadeTransition &owner) : owner(owner) {}
+  explicit Overlay(FadeTransition &owner) : owner(owner) {
+    this->setTopLevel(true);
+  }
 
   void draw(Canvas2D &canvas) override {
     if (this->owner.alpha <= 0.0f)

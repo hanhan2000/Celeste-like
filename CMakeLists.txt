@@ -224,6 +224,18 @@ add_library(engine STATIC
   src/engine/scene/scene_manager.h
   src/engine/scene/scene_transition.cpp
   src/engine/scene/scene_transition.h
+
+  src/engine/script/task.h
+  src/engine/script/script_asset.h
+  src/engine/script/commands.h
+  src/engine/script/script_runner.h
+  src/engine/script/importer/json_script_importer.cpp
+  src/engine/script/importer/json_script_importer.h
+
+  src/engine/cutscene/cutscene.h
+  src/engine/cutscene/cutscene_player.cpp
+  src/engine/cutscene/cutscene_player.h
+  src/engine/cutscene/script_cutscene.h
 )
 
 target_include_directories(engine PUBLIC
@@ -279,6 +291,8 @@ add_executable(Celeste-like
   src/game/entity/obstacle/obstacle.h
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
+  src/game/entity/npc00_granny.cpp
+  src/game/entity/npc00_granny.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
 
@@ -312,6 +326,8 @@ add_executable(Celeste-like
   src/game/asset/autotiler.h
   src/game/asset/importer/binary_map_importer.cpp
   src/game/asset/importer/binary_map_importer.h
+  src/game/asset/importer/json_dialogue_importer.cpp
+  src/game/asset/importer/json_dialogue_importer.h
   src/game/asset/importer/json_animation_importer.cpp
   src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp
@@ -322,9 +338,18 @@ add_executable(Celeste-like
   src/game/asset/map_asset.h
   src/game/asset/animation.cpp
   src/game/asset/animation.h
+  src/game/asset/dialogue_asset.h
   src/game/asset/player_frame.h
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
+
+  src/game/dialogue/dialogue.cpp
+  src/game/dialogue/dialogue.h
+  src/game/dialogue/dialogue_layer.cpp
+  src/game/dialogue/dialogue_layer.h
+
+  src/game/cutscene/cs00_granny.cpp
+  src/game/cutscene/cs00_granny.h
 
   src/game/map/level.cpp
   src/game/map/level.h

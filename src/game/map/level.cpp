@@ -9,6 +9,7 @@
 #include "game/entity/decorator/flutter_bird.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
+#include "game/entity/npc00_granny.h"
 #include "game/entity/obstacle/snow_wall.h"
 #include "game/entity/player.h"
 #include "game/entity/vehicle/car.h"
@@ -217,7 +218,7 @@ void Level::applyClipRect(render::CanvasItem &item) {
                    static_cast<float>(this->asset.getHeight()));
 }
 
-Level::Level(const LevelAsset &asset, Scene &scene)
+Level::Level(const LevelAsset &asset, Scene &scene, Player &player)
     : asset(asset), scene(scene) {
   TextureAtlas *atlas =
       scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
@@ -227,6 +228,18 @@ Level::Level(const LevelAsset &asset, Scene &scene)
   createObstacles(this->asset, scene, this->obstacles);
   createDecorators(this->asset, scene, *atlas, this->decorators);
   createCars(this->asset, scene, this->cars, *this);
+
+  for (const EntityData &entity : this->asset.getEntities()) {
+    if (entity.name != "npc")
+      continue;
+    if (entity.getString("npc") != "granny_00_house")
+      continue;
+
+    const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
+                        static_cast<float>(asset.getY()) + entity.y};
+    auto &npc = scene.createEntity<NPC00Granny>(*this, player, position);
+    this->npcs.push_back(&npc);
+  }
 
   if (!this->levelPainter.load(scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
@@ -243,6 +256,9 @@ Level::Level(const LevelAsset &asset, Scene &scene)
 
   for (Obstacle *obstacle : this->obstacles)
     this->applyClipRect(*obstacle);
+
+  for (NPC00Granny *npc : this->npcs)
+    this->applyClipRect(*npc);
 }
 
 void Level::activate() {
@@ -351,6 +367,9 @@ void Level::update(float dt, Player &player) {
   for (auto &decorator : this->decorators)
     decorator->update(dt);
 
+  for (NPC00Granny *npc : this->npcs)
+    npc->update(dt);
+
   this->levelPainter.update(dt);
 }
 
@@ -373,6 +392,9 @@ void Level::setVisible(bool visible) {
 
   for (Obstacle *obstacle : this->obstacles)
     obstacle->setVisible(visible);
+
+  for (NPC00Granny *npc : this->npcs)
+    npc->setVisible(visible);
 }
 
 void Level::setRenderOrder(int order) {
@@ -386,6 +408,9 @@ void Level::setRenderOrder(int order) {
 
   for (std::size_t i = 0; i < this->cars.size(); i++)
     this->cars[i]->setOrder(order + 2000 + static_cast<int>(i));
+
+  for (std::size_t i = 0; i < this->npcs.size(); i++)
+    this->npcs[i]->setOrder(order + 3000 + static_cast<int>(i));
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

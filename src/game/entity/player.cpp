@@ -1020,4 +1020,17 @@ Vec2 Player::getRenderFoot() const {
           this->renderPosition.getY() + size.getY()};
 }
 
+script::Task Player::walkTo(float targetX) {
+  const float startX = this->getFoot().getX();
+  const int direction = targetX >= startX ? 1 : -1;
+  this->forceMove(direction, 30.0f);
+
+  co_await script::waitUntil([this, targetX, direction] {
+    const float x = this->getFoot().getX();
+    return direction > 0 ? x >= targetX : x <= targetX;
+  });
+
+  this->forceMove(0, 0.0f);
+}
+
 } // namespace celeste::game

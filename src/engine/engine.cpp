@@ -11,6 +11,7 @@
 #include "engine/core/time.h"
 #include "engine/input/input_router.h"
 #include "engine/render/render_service.h"
+#include "engine/script/importer/json_script_importer.h"
 #include "engine/window/window.h"
 
 #include <chrono>
@@ -53,6 +54,8 @@ Engine::Engine(EngineConfig config)
       std::make_shared<JsonBitmapFontImporter>());
   assetManager.registerImporter<AudioClip>(
       std::make_shared<FileAudioClipImporter>());
+  assetManager.registerImporter<script::ScriptAsset>(
+      std::make_shared<script::JsonScriptImporter>());
   this->addService<InputRouter>();
   this->addService<Time>();
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));

@@ -12,6 +12,7 @@ enum class GameDepth : int {
   CarBarrierBack = 5,
   CarWheels = 3,
   CarBody = 1,
+  NPC = 2,
   Player = 0,
   CarBarrierFront = -10,
   FrontParticles = -8000,

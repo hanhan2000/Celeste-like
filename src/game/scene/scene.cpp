@@ -8,6 +8,7 @@
 #include "engine/scene/scene_context.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/dialogue/dialogue.h"
 #include "game/listener/particle_listener.h"
 #include "game/listener/sound_listener.h"
 #include "game/map/level.h"
@@ -33,6 +34,7 @@ using namespace celeste::scene;
 GameScene::GameScene() {
   this->addService<EventManager>();
   this->addService<ParticleManager>();
+  this->addService<Dialogue>(*this, "dialogue/prologue.json");
 }
 
 GameScene::~GameScene() {

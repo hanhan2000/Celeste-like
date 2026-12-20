@@ -180,7 +180,8 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
     this->levels[i] =
-        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene);
+        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene,
+                                this->player);
 
   connectAdjacentLevels(this->levels);
 

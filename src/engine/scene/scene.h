@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/frame_info.h"
+#include "engine/cutscene/cutscene_player.h"
 #include "engine/entity/entity.h"
 #include "engine/physics/physics_space.h"
 #include "engine/render/render_space.h"
@@ -35,6 +36,7 @@ private:
 
   std::vector<std::unique_ptr<entity::Entity>> entities;
   std::unique_ptr<SceneLayerStack> layers;
+  std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
 
   bool prepare(SceneContext &context) {
     this->context = &context;
@@ -43,6 +45,8 @@ private:
       return false;
 
     this->layers = std::make_unique<SceneLayerStack>(*this, context);
+    this->cutscenePlayer =
+        std::make_unique<cutscene::CutscenePlayer>(context.getInputRouter());
     return true;
   }
 
@@ -76,6 +80,8 @@ public:
   virtual void onUnload() {}
 
   void update(double dt) {
+    // 过场先于世界更新，剧本里的命令在本 tick 的 onUpdate 生效
+    this->cutscenePlayer->update(static_cast<float>(dt));
     this->onUpdate(dt);
     this->layers->update(dt);
   }
@@ -93,6 +99,16 @@ public:
   const physics::PhysicsSpace &getPhysicsSpace() const { return this->physicsSpace; }
 
   SceneLayerStack &getLayers() { return *this->layers; }
+
+  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
+    return this->cutscenePlayer->play(std::move(cutscene));
+  }
+
+  void skipCutscene() { this->cutscenePlayer->skip(); }
+
+  bool isCutscenePlaying() const {
+    return this->cutscenePlayer->isPlaying();
+  }
 
   asset::AssetScope &getAssets() const { return this->context->getAssets(); }
 

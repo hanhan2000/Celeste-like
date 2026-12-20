@@ -8,6 +8,7 @@
 #include "engine/physics/character2d.h"
 #include "engine/render/color.h"
 #include "engine/render/canvas2d.h"
+#include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
 
 #include <memory>
@@ -305,6 +306,9 @@ public:
   math::Vec2 getFoot() const;
 
   math::Vec2 getRenderFoot() const;
+
+  // 过场脚本用的自动行走（类似 Celeste 的 DummyWalkTo）
+  script::Task walkTo(float targetX);
 };
 
 } // namespace celeste::game

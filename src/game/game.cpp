@@ -2,6 +2,7 @@
 
 #include "engine/asset/asset.h"
 #include "engine/render/render_presentation.h"
+#include "game/asset/importer/json_dialogue_importer.h"
 #include "game/asset/importer/binary_map_importer.h"
 #include "game/asset/importer/json_animation_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
@@ -72,6 +73,8 @@ Game::Game() : Engine(makeConfig()) {
       std::make_shared<JsonAnimationImporter>());
   assets.registerImporter<MapAsset>(
       std::make_shared<BinaryMapImporter>());
+  assets.registerImporter<DialogueAsset>(
+      std::make_shared<JsonDialogueImporter>());
 }
 
 void Game::onStartup() {

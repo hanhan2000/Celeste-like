@@ -50,12 +50,6 @@ private:
     FadingIn,
   };
 
-  enum class PendingOperation {
-    None,
-    Replace,
-    Push,
-  };
-
   Scene &scene;
   input::InputRouter &inputRouter;
   asset::AssetManager &assetManager;
@@ -63,9 +57,8 @@ private:
   std::vector<std::unique_ptr<LayerInstance>> layers;
   std::unique_ptr<render::CanvasItem> canvasItem;
   std::unique_ptr<FadeTransition> fade;
-  SceneLayerFactory pendingFactory;
   SceneTransitionSpec transition;
-  PendingOperation pendingOperation = PendingOperation::None;
+  std::function<void()> pendingCommit;
 
   Phase phase = Phase::Idle;
   std::optional<input::InputRouter::Lock> inputLock;
@@ -75,6 +68,8 @@ private:
   void activate(std::unique_ptr<LayerInstance> instance);
   void removeTop();
   void draw(render::Canvas2D &canvas) const;
+  bool beginTransition(SceneTransitionSpec transition,
+                       std::function<void()> commit);
 
 public:
   SceneLayerStack(Scene &scene, SceneContext &context);
@@ -88,6 +83,8 @@ public:
 
   bool replace(SceneLayerFactory factory,
                SceneTransitionSpec transition = {});
+
+  bool pop(SceneTransitionSpec transition = {});
 
   void update(double dt);
 };

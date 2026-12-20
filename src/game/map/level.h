@@ -21,6 +21,7 @@ namespace celeste::game {
 
 class Player;
 class Car;
+class NPC00Granny;
 
 class Level {
 private:
@@ -35,6 +36,7 @@ private:
   std::vector<Obstacle *> obstacles;
   std::vector<Decorator *> decorators;
   std::vector<Car *> cars;
+  std::vector<NPC00Granny *> npcs;
 
   physics::Body2D terrainBody;
 
@@ -43,7 +45,7 @@ private:
   void applyClipRect(render::CanvasItem &item);
 
 public:
-  Level(const LevelAsset &asset, scene::Scene &scene);
+  Level(const LevelAsset &asset, scene::Scene &scene, Player &player);
 
   void activate();
 
