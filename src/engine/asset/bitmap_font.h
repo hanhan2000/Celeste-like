@@ -8,6 +8,8 @@
 #include <string>
 #include <unordered_map>
 
+namespace celeste::asset {
+
 class BitmapFont : public Asset {
 public:
   static constexpr const char *TYPE_NAME = "font";
@@ -23,9 +25,12 @@ private:
   float lineHeight = 0.0f;
 
 public:
-  bool load(AssetManager &assetManager, const std::string &path) override;
+  bool create(std::shared_ptr<Texture> texture, float lineHeight,
+              std::unordered_map<uint32_t, Glyph> glyphs);
 
   const Glyph *getGlyph(uint32_t codepoint) const;
 
   float getLineHeight() const { return this->lineHeight; }
 };
+
+} // namespace celeste::asset

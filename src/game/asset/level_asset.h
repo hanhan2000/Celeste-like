@@ -5,6 +5,8 @@
 #include <variant>
 #include <vector>
 
+namespace celeste::game {
+
 struct SceneryLayerData {
   int cols = 0;
   int rows = 0;
@@ -125,3 +127,5 @@ public:
   const std::vector<EntityData> &getEntities() const;
   void setEntities(std::vector<EntityData> entities);
 };
+
+} // namespace celeste::game

@@ -8,11 +8,14 @@
 #include "engine/asset/texture.h"
 
 #include <memory>
+#include <vector>
+
+namespace celeste::game {
 
 /**
  * 继承 Frame，用于实现 Player 特定动画帧(如头发)
  */
-class PlayerFrame : public Frame {
+class PlayerFrame : public animation::Frame {
 private:
   int index = 0;
 
@@ -24,9 +27,9 @@ private:
 public:
   ~PlayerFrame() override = default;
 
-  PlayerFrame(int index, float in, float out, Subtexture subtexture,
+  PlayerFrame(int index, float in, float out, asset::Subtexture subtexture,
               float hairOffsetX, float hairOffsetY, int hairFrame)
-      : Frame(in, out, subtexture), index(index), hairOffsetX(hairOffsetX),
+      : animation::Frame(in, out, subtexture), index(index), hairOffsetX(hairOffsetX),
         hairOffsetY(hairOffsetY), hairFrame(hairFrame) {}
 
   int getIndex() const { return this->index; }
@@ -38,10 +41,13 @@ public:
   int getHairFrame() const { return this->hairFrame; }
 };
 
-class PlayerAnimation : public Animation {
+class PlayerAnimation : public animation::Animation {
 private:
-  std::shared_ptr<Texture> texture;
+  std::shared_ptr<asset::Texture> texture;
 
 public:
-  bool load(AssetManager &assetManager, const std::string &path) override;
+  bool create(std::shared_ptr<asset::Texture> texture, bool loop,
+              std::vector<std::unique_ptr<animation::Frame>> frames);
 };
+
+} // namespace celeste::game

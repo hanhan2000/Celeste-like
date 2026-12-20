@@ -13,6 +13,10 @@
 #include <unordered_map>
 #include <vector>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+
 bool Autotiler::load(AssetScope &assets, const std::string &path,
                      const std::string &kind) {
   std::ifstream file(assets.getManager().getPath(path));
@@ -267,3 +271,5 @@ Autotiler::TileMap Autotiler::generateBox(char id, int cols, int rows) const {
   const std::vector<char> cells(static_cast<size_t>(cols) * rows, id);
   return this->generateGrid(cells, cols, rows, false);
 }
+
+} // namespace celeste::game

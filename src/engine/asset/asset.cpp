@@ -1,9 +1,17 @@
 #include "asset.h"
 
+#include "engine/render/render_service.h"
 #include "engine/service/service_host.h"
-#include "engine/window/window.h"
 
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
 #include <string>
+
+namespace celeste::asset {
+
+using namespace celeste::render;
+using namespace celeste::service;
 
 AssetManager::AssetManager(const std::string &root)
     : root(root.ends_with("/") ? root.substr(0, root.size() - 1) : root) {}
@@ -11,7 +19,12 @@ AssetManager::AssetManager(const std::string &root)
 AssetManager::~AssetManager() { this->shutdown(); }
 
 bool AssetManager::initialize(ServiceHost &host) {
-  return host.require<Window>() != nullptr;
+  RenderService *render = host.require<RenderService>();
+  if (render == nullptr)
+    return false;
+
+  this->device = &render->getDevice();
+  return true;
 }
 
 void AssetManager::shutdown() {
@@ -36,3 +49,24 @@ std::string AssetManager::getPath(std::string_view path) const {
 
   return result;
 }
+
+std::string AssetManager::normalizeExtension(std::string_view extension) {
+  if (!extension.empty() && extension.front() == '.')
+    extension.remove_prefix(1);
+
+  std::string result(extension);
+  std::transform(result.begin(), result.end(), result.begin(),
+                 [](unsigned char c) {
+                   return static_cast<char>(std::tolower(c));
+                 });
+  return result;
+}
+
+std::string AssetManager::getExtension(std::string_view path) {
+  return AssetManager::normalizeExtension(
+      std::filesystem::path(path).extension().string());
+}
+
+rhi::RenderDevice &AssetManager::getDevice() { return *this->device; }
+
+} // namespace celeste::asset

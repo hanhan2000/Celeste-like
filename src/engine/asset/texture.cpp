@@ -1,49 +1,82 @@
 #include "texture.h"
 #include "engine/asset/asset.h"
+#include "engine/rhi/device.h"
 
-#include <glad/gl.h>
-
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
+namespace celeste::asset {
 
 Texture::~Texture() {
-  if (this->id != 0) {
-    glDeleteTextures(1, &this->id);
-    this->id = 0;
-  }
+  if (this->device == nullptr)
+    return;
+
+  if (this->sampler)
+    this->device->destroySampler(this->sampler);
+  if (this->handle)
+    this->device->destroyTexture(this->handle);
 }
 
-bool Texture::load(AssetManager &assetManager, const std::string &path) {
-  if (path.empty())
+bool Texture::create(rhi::RenderDevice &device, int width, int height,
+                     const unsigned char *pixels) {
+  if (width <= 0 || height <= 0 || pixels == nullptr)
     return false;
 
-  int width = 0, height = 0, channels = 0;
-  unsigned char *pixels =
-      stbi_load(path.c_str(), &width, &height, &channels, 4);
-
-  if (!pixels) {
-    std::fprintf(stderr, "无法加载纹理: %s (%s)", path.c_str(),
-                 stbi_failure_reason());
-    return false;
+  if (this->device != nullptr) {
+    if (this->sampler)
+      this->device->destroySampler(this->sampler);
+    if (this->handle)
+      this->device->destroyTexture(this->handle);
   }
 
-  glGenTextures(1, &this->id);
-  glBindTexture(GL_TEXTURE_2D, this->id);
+  this->device = &device;
+  this->handle = {};
+  this->sampler = {};
+  this->width = 0;
+  this->height = 0;
+  this->repeat = false;
+  this->linear = false;
 
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA,
-               GL_UNSIGNED_BYTE, pixels);
-
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-  glBindTexture(GL_TEXTURE_2D, 0);
-
-  stbi_image_free(pixels);
+  rhi::TextureDesc desc;
+  desc.width = width;
+  desc.height = height;
+  desc.format = rhi::TextureFormat::RGBA8;
+  this->handle = this->device->createTexture(desc, pixels);
+  if (!this->handle)
+    return false;
 
   this->width = width;
   this->height = height;
-
-  return true;
+  this->rebuildSampler();
+  return static_cast<bool>(this->sampler);
 }
+
+void Texture::rebuildSampler() {
+  if (this->device == nullptr || !this->handle)
+    return;
+
+  if (this->sampler)
+    this->device->destroySampler(this->sampler);
+
+  rhi::SamplerDesc desc;
+  desc.minFilter = this->linear ? rhi::Filter::Linear : rhi::Filter::Nearest;
+  desc.magFilter = desc.minFilter;
+  desc.wrapU = this->repeat ? rhi::WrapMode::Repeat : rhi::WrapMode::ClampToEdge;
+  desc.wrapV = desc.wrapU;
+  this->sampler = this->device->createSampler(desc);
+}
+
+void Texture::setWrap(bool repeat) {
+  if (this->repeat == repeat)
+    return;
+
+  this->repeat = repeat;
+  this->rebuildSampler();
+}
+
+void Texture::setLinear(bool linear) {
+  if (this->linear == linear)
+    return;
+
+  this->linear = linear;
+  this->rebuildSampler();
+}
+
+} // namespace celeste::asset

@@ -1,13 +1,26 @@
 #pragma once
 
 #include "asset.h"
+#include "engine/rhi/types.h"
+
+namespace celeste::rhi {
+class RenderDevice;
+}
+
+namespace celeste::asset {
 
 class Texture : public Asset {
 private:
-  unsigned int id = 0;
+  rhi::RenderDevice *device = nullptr;
+  rhi::TextureHandle handle;
+  rhi::SamplerHandle sampler;
 
   int width = 0;
   int height = 0;
+  bool repeat = false;
+  bool linear = false;
+
+  void rebuildSampler();
 
 public:
   static constexpr const char *TYPE_NAME = "texture";
@@ -18,13 +31,20 @@ public:
   Texture(const Texture &) = delete;
   Texture &operator=(const Texture &) = delete;
 
-  unsigned const int getId() const { return this->id; };
+  rhi::TextureHandle getHandle() const { return this->handle; }
+
+  rhi::SamplerHandle getSampler() const { return this->sampler; }
 
   int getWidth() const { return this->width; }
 
   int getHeight() const { return this->height; }
 
-  bool load(AssetManager &assetManager, const std::string &path) override;
+  void setWrap(bool repeat);
+
+  void setLinear(bool linear);
+
+  bool create(rhi::RenderDevice &device, int width, int height,
+              const unsigned char *pixels);
 };
 
 class Subtexture {
@@ -76,3 +96,5 @@ public:
 
   bool isEmpty() const { return this->texture == nullptr; }
 };
+
+} // namespace celeste::asset

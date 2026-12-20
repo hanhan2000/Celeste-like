@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <utility>
 
+namespace celeste::game {
+
 bool EntityData::getBool(const std::string &key, bool fallback) const {
   const auto it = this->attributes.find(key);
   if (it == this->attributes.end())
@@ -171,3 +173,5 @@ const std::vector<EntityData> &LevelAsset::getEntities() const {
 void LevelAsset::setEntities(std::vector<EntityData> entities) {
   this->entities = std::move(entities);
 }
+
+} // namespace celeste::game

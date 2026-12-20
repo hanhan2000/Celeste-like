@@ -10,20 +10,24 @@
 #include <unordered_map>
 #include <vector>
 
+namespace celeste::asset {
 class AssetScope;
+}
+
+namespace celeste::game {
 
 class Autotiler {
 public:
   struct TileMap {
     int cols = 0;
     int rows = 0;
-    std::vector<Subtexture> tiles;
+    std::vector<asset::Subtexture> tiles;
   };
 
 private:
   struct Masked {
     std::array<uint8_t, 9> mask{};
-    std::vector<Subtexture> tiles;
+    std::vector<asset::Subtexture> tiles;
   };
 
   struct TerrianType {
@@ -31,8 +35,8 @@ private:
 
     std::string ignore;
     std::vector<Masked> masked;
-    std::vector<Subtexture> center;
-    std::vector<Subtexture> padded;
+    std::vector<asset::Subtexture> center;
+    std::vector<asset::Subtexture> padded;
   };
 
   std::unordered_map<char, TerrianType> lookup;
@@ -40,7 +44,7 @@ private:
   bool checkTile(const TerrianType &terrian, const std::vector<char> &cells,
                  int cols, int rows, int x, int y, bool clamp) const;
 
-  const std::vector<Subtexture> *
+  const std::vector<asset::Subtexture> *
   pickTiles(const TerrianType &terrian, const std::vector<char> &cells,
             int cols, int rows, int x, int y, bool clamp) const;
 
@@ -48,7 +52,7 @@ private:
                        bool clamp) const;
 
 public:
-  bool load(AssetScope &assets, const std::string &path,
+  bool load(asset::AssetScope &assets, const std::string &path,
             const std::string &kind = "foreground");
 
   TileMap generate(const LevelAsset &level,
@@ -56,3 +60,5 @@ public:
 
   TileMap generateBox(char id, int cols, int rows) const;
 };
+
+} // namespace celeste::game

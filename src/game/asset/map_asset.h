@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+namespace celeste::game {
+
 struct StyleLayerData {
   std::string texture;
 
@@ -19,7 +21,7 @@ struct StyleLayerData {
   bool loopY = false;
 };
 
-class MapAsset : public Asset {
+class MapAsset : public asset::Asset {
 private:
   std::string package;
 
@@ -31,7 +33,9 @@ private:
 public:
   static constexpr const char *TYPE_NAME = "map";
 
-  bool load(AssetManager &assetManager, const std::string &path) override;
+  bool create(std::vector<LevelAsset> levels,
+              std::vector<StyleLayerData> styleBackgrounds,
+              std::vector<StyleLayerData> styleForegrounds);
 
   const std::vector<LevelAsset> &getLevels() const { return this->levels; }
 
@@ -43,3 +47,5 @@ public:
     return this->styleForegrounds;
   }
 };
+
+} // namespace celeste::game

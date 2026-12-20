@@ -8,13 +8,15 @@
 #include <string_view>
 #include <unordered_map>
 
-class TextureAtlas : public Asset {
+namespace celeste::game {
+
+class TextureAtlas : public asset::Asset {
 public:
   static constexpr const char *TYPE_NAME = "atlas";
 
 private:
-  std::shared_ptr<Texture> texture;
-  std::unordered_map<std::string, Subtexture> frames;
+  std::shared_ptr<asset::Texture> texture;
+  std::unordered_map<std::string, asset::Subtexture> frames;
 
 public:
   TextureAtlas() = default;
@@ -22,7 +24,10 @@ public:
 
   static std::string normalize(std::string_view name);
 
-  bool load(AssetManager &assetManager, const std::string &indexPath) override;
+  bool create(std::shared_ptr<asset::Texture> texture,
+              std::unordered_map<std::string, asset::Subtexture> frames);
 
-  const Subtexture *get(std::string_view name) const;
+  const asset::Subtexture *get(std::string_view name) const;
 };
+
+} // namespace celeste::game
