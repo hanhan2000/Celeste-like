@@ -174,7 +174,8 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
 
 } // namespace
 
-Map::Map(const MapAsset &mapAsset, Scene &scene)
+Map::Map(const MapAsset &mapAsset, Scene &scene,
+         const std::string &startLevel)
     : scene(scene), player(scene.createEntity<Player>()) {
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
@@ -182,11 +183,31 @@ Map::Map(const MapAsset &mapAsset, Scene &scene)
         std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene);
 
   connectAdjacentLevels(this->levels);
-  setActiveLevel(this->activeLevel, *this->levels[1]);
+
+  Level *start = nullptr;
+  if (!this->levels.empty()) {
+    const std::size_t defaultIndex = this->levels.size() > 1 ? 1 : 0;
+    start = this->levels[defaultIndex].get();
+  }
+
+  if (!startLevel.empty()) {
+    for (const auto &level : this->levels) {
+      if (level->getAsset().getName() != startLevel)
+        continue;
+      start = level.get();
+      break;
+    }
+  }
+
+  if (start != nullptr)
+    setActiveLevel(this->activeLevel, *start);
 
   for (std::size_t i = 0; i < this->levels.size(); i++)
     this->levels[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
   this->player.setOrder(100000000);
+
+  if (this->activeLevel == nullptr)
+    return;
 
   const std::optional<Vec2> spawn =
       findDefaultSpawnPoint(this->activeLevel->getAsset());

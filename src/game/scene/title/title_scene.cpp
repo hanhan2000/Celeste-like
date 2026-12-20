@@ -9,10 +9,12 @@
 #include "engine/scene/scene_layer.h"
 #include "engine/scene/scene_manager.h"
 #include "game/effect/hires_snow.h"
+#include "game/save/save_manager.h"
 #include "game/scene/scene.h"
 #include "game/scene/title/logo_layer.h"
 #include "game/scene/title/menu_layer.h"
 
+#include <cstdio>
 #include <memory>
 
 namespace celeste::game {
@@ -32,6 +34,7 @@ constexpr float MUSIC_FADE_IN_SECONDS = 0.5f;
 constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
 
 constexpr float UI_SFX_VOLUME = 1.0f;
+constexpr int DEFAULT_SAVE_SLOT = 0;
 
 constexpr SceneTransitionSpec LOGO_TO_MENU_TRANSITION{0.6f, 0.3f};
 constexpr SceneTransitionSpec MENU_TO_LOGO_TRANSITION{0.2f, 0.6f};
@@ -126,6 +129,38 @@ void TitleScene::showMenu() {
 }
 
 void TitleScene::startGame() {
+  /*
+  SaveManager *saves = this->getService<SaveManager>();
+  if (saves == nullptr) {
+    std::fprintf(stderr, "存档服务不可用\n");
+    return;
+  }
+
+  const SaveLoadResult result = saves->load(DEFAULT_SAVE_SLOT);
+  switch (result.status) {
+  case SaveLoadStatus::Loaded:
+    if (result.usedBackup)
+      std::fprintf(stderr, "主存档不可用，已从备份加载\n");
+    break;
+  case SaveLoadStatus::NotFound:
+    saves->startNew(DEFAULT_SAVE_SLOT);
+    if (!saves->save()) {
+      std::fprintf(stderr, "创建存档失败\n");
+      return;
+    }
+    break;
+  case SaveLoadStatus::Corrupted:
+    std::fprintf(stderr, "存档已损坏，且没有可用备份\n");
+    return;
+  case SaveLoadStatus::UnsupportedVersion:
+    std::fprintf(stderr, "存档版本高于当前游戏，无法读取\n");
+    return;
+  case SaveLoadStatus::IoError:
+    std::fprintf(stderr, "读取存档失败\n");
+    return;
+  }
+  */
+
   RenderPresentation presentation;
   presentation.viewport = ViewportConfig{
       .width = 320,

@@ -254,6 +254,14 @@ add_executable(Celeste-like
   src/game/game.h
   src/game/physics_layers.h
 
+  src/game/save/save_codec.cpp
+  src/game/save/save_codec.h
+  src/game/save/save_data.h
+  src/game/save/save_manager.cpp
+  src/game/save/save_manager.h
+  src/game/save/save_store.cpp
+  src/game/save/save_store.h
+
   src/game/entity/player.cpp
   src/game/entity/player.h
   src/game/entity/player_attribute.h
