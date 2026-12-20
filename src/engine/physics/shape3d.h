@@ -6,28 +6,47 @@
 #include <memory>
 #include <vector>
 
+namespace celeste::physics {
+
 class Shape3D {
 public:
   virtual ~Shape3D() = default;
 
-  virtual Vec3 support(const Vec3 &direction) const = 0;
-  virtual AABB3D computeAABB(const Transform3D &transform) const = 0;
+  virtual math::Vec3 support(const math::Vec3 &direction) const = 0;
+  virtual AABB3D computeAABB(const core::Transform3D &transform) const = 0;
   virtual float getBoundingRadius() const = 0;
+
+  bool contains(const core::Transform3D &transform, const math::Vec3 &worldPoint) const;
+  bool raycast(const core::Transform3D &transform, const math::Vec3 &worldOrigin,
+               const math::Vec3 &worldDirection, float maxDistance, float &distance,
+               math::Vec3 &worldNormal) const;
+
+protected:
+  virtual bool containsLocal(const math::Vec3 &localPoint) const = 0;
+  virtual bool raycastLocal(const math::Vec3 &localOrigin, const math::Vec3 &localDirection,
+                            float maxDistance, float &distance,
+                            math::Vec3 &localNormal) const = 0;
 };
 
 class BoxShape3D : public Shape3D {
 private:
-  Vec3 halfExtents{0.5f, 0.5f, 0.5f};
+  math::Vec3 halfExtents{0.5f, 0.5f, 0.5f};
 
 public:
-  explicit BoxShape3D(const Vec3 &halfExtents = {0.5f, 0.5f, 0.5f})
+  explicit BoxShape3D(const math::Vec3 &halfExtents = {0.5f, 0.5f, 0.5f})
       : halfExtents(halfExtents) {}
 
-  const Vec3 &getHalfExtents() const { return this->halfExtents; }
+  const math::Vec3 &getHalfExtents() const { return this->halfExtents; }
 
-  Vec3 support(const Vec3 &direction) const override;
-  AABB3D computeAABB(const Transform3D &transform) const override;
+  math::Vec3 support(const math::Vec3 &direction) const override;
+  AABB3D computeAABB(const core::Transform3D &transform) const override;
   float getBoundingRadius() const override;
+
+protected:
+  bool containsLocal(const math::Vec3 &localPoint) const override;
+  bool raycastLocal(const math::Vec3 &localOrigin, const math::Vec3 &localDirection,
+                    float maxDistance, float &distance,
+                    math::Vec3 &localNormal) const override;
 };
 
 class SphereShape3D : public Shape3D {
@@ -39,9 +58,15 @@ public:
 
   float getRadius() const { return this->radius; }
 
-  Vec3 support(const Vec3 &direction) const override;
-  AABB3D computeAABB(const Transform3D &transform) const override;
+  math::Vec3 support(const math::Vec3 &direction) const override;
+  AABB3D computeAABB(const core::Transform3D &transform) const override;
   float getBoundingRadius() const override;
+
+protected:
+  bool containsLocal(const math::Vec3 &localPoint) const override;
+  bool raycastLocal(const math::Vec3 &localOrigin, const math::Vec3 &localDirection,
+                    float maxDistance, float &distance,
+                    math::Vec3 &localNormal) const override;
 };
 
 class CapsuleShape3D : public Shape3D {
@@ -56,24 +81,44 @@ public:
   float getRadius() const { return this->radius; }
   float getHalfHeight() const { return this->halfHeight; }
 
-  Vec3 support(const Vec3 &direction) const override;
-  AABB3D computeAABB(const Transform3D &transform) const override;
+  math::Vec3 support(const math::Vec3 &direction) const override;
+  AABB3D computeAABB(const core::Transform3D &transform) const override;
   float getBoundingRadius() const override;
+
+protected:
+  bool containsLocal(const math::Vec3 &localPoint) const override;
+  bool raycastLocal(const math::Vec3 &localOrigin, const math::Vec3 &localDirection,
+                    float maxDistance, float &distance,
+                    math::Vec3 &localNormal) const override;
 };
 
 class ConvexHullShape3D : public Shape3D {
 private:
-  std::vector<Vec3> vertices;
+  struct Plane {
+    math::Vec3 normal;
+    float offset = 0.0f;
+  };
+
+  std::vector<math::Vec3> vertices;
+  std::vector<Plane> planes;
 
 public:
-  explicit ConvexHullShape3D(std::vector<Vec3> vertices = {})
-      : vertices(std::move(vertices)) {}
+  explicit ConvexHullShape3D(std::vector<math::Vec3> vertices = {});
 
-  const std::vector<Vec3> &getVertices() const { return this->vertices; }
+  const std::vector<math::Vec3> &getVertices() const { return this->vertices; }
+  bool isValid() const { return !this->planes.empty(); }
 
-  Vec3 support(const Vec3 &direction) const override;
-  AABB3D computeAABB(const Transform3D &transform) const override;
+  math::Vec3 support(const math::Vec3 &direction) const override;
+  AABB3D computeAABB(const core::Transform3D &transform) const override;
   float getBoundingRadius() const override;
+
+protected:
+  bool containsLocal(const math::Vec3 &localPoint) const override;
+  bool raycastLocal(const math::Vec3 &localOrigin, const math::Vec3 &localDirection,
+                    float maxDistance, float &distance,
+                    math::Vec3 &localNormal) const override;
 };
 
 using Shape3DPtr = std::shared_ptr<Shape3D>;
+
+} // namespace celeste::physics

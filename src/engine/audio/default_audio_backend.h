@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <memory>
 
+namespace celeste::audio {
+
 class DefaultAudioBackend : public AudioBackend {
 private:
   struct Impl;
@@ -28,9 +30,9 @@ public:
   bool initialize() override;
   void shutdown() override;
 
-  bool preload(const AudioClip &clip) override;
+  bool preload(const AudioSource &source) override;
 
-  AudioHandle play(const AudioClip &clip,
+  AudioHandle play(const AudioSource &source,
                    const AudioPlayOptions &options) override;
 
   void stop(AudioHandle handle) override;
@@ -48,3 +50,5 @@ public:
 
   void update() override;
 };
+
+} // namespace celeste::audio

@@ -2,9 +2,13 @@
 
 #include <GLFW/glfw3.h>
 #include <cstdio>
-#include <glad/gl.h>
 #include <iterator>
 #include <utility>
+
+namespace celeste::window {
+
+using namespace celeste::input;
+using namespace celeste::service;
 
 namespace {
 
@@ -131,6 +135,10 @@ constexpr int GLFW_KEYS[] = {
     GLFW_KEY_MENU,
 };
 
+static_assert(std::size(GLFW_KEYS) ==
+                  static_cast<std::size_t>(KeyCode::KEY_COUNT),
+              "GLFW_KEYS 必须与 KeyCode 一一对应");
+
 int toGlfwKey(KeyCode key) {
   const int index = static_cast<int>(key);
   if (index < 0 || index >= static_cast<int>(std::size(GLFW_KEYS)))
@@ -186,13 +194,6 @@ bool Window::createWindow(int width, int height, const std::string &title) {
   }
 
   glfwMakeContextCurrent(this->impl->handle);
-  glfwSwapInterval(1);
-
-  if (!gladLoadGL(glfwGetProcAddress)) {
-    std::fprintf(stderr, "glad 加载失败\n");
-    this->destroy();
-    return false;
-  }
 
   return true;
 }
@@ -225,10 +226,7 @@ void Window::destroy() {
   }
 }
 
-void Window::swapBuffers() {
-  if (this->impl->handle != nullptr)
-    glfwSwapBuffers(this->impl->handle);
-}
+void *Window::getNativeHandle() const { return this->impl->handle; }
 
 bool Window::isKeyPressed(KeyCode key) const {
   if (this->impl->handle == nullptr)
@@ -250,3 +248,5 @@ void Window::getFrameBufferSize(int &width, int &height) const {
 
   glfwGetFramebufferSize(this->impl->handle, &width, &height);
 }
+
+} // namespace celeste::window

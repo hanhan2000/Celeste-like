@@ -4,14 +4,18 @@
 #include "engine/math/vec.h"
 #include "game/entity/decorator/decorator.h"
 
+namespace celeste::game {
+
 class TextureAtlas;
 
 class Lamp : public Decorator {
 private:
-  Subtexture frame;
+  asset::Subtexture frame;
 
 public:
-  Lamp(const Vec2 &position, bool broken, const TextureAtlas &atlas);
+  Lamp(const math::Vec2 &position, bool broken, const TextureAtlas &atlas);
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

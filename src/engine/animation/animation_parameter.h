@@ -4,6 +4,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+namespace celeste::animation {
+
 class AnimationParameters {
 private:
   std::unordered_map<std::string, bool> bools;
@@ -21,3 +23,5 @@ public:
   void setTrigger(const std::string &name);
   bool consumeTrigger(const std::string &name);
 };
+
+} // namespace celeste::animation

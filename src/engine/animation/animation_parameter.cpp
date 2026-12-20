@@ -1,5 +1,7 @@
 #include "engine/animation/animation_parameter.h"
 
+namespace celeste::animation {
+
 bool AnimationParameters::getBool(const std::string &name) const {
   const auto it = this->bools.find(name);
 
@@ -41,3 +43,5 @@ bool AnimationParameters::consumeTrigger(const std::string &name) {
   this->triggers.erase(name);
   return true;
 }
+
+} // namespace celeste::animation

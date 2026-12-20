@@ -3,6 +3,8 @@
 #include "engine/math/quat.h"
 #include "engine/math/vec.h"
 
+namespace celeste::math {
+
 struct Mat4 {
   float m[16] = {};
 
@@ -21,3 +23,5 @@ struct Mat4 {
 
   const float *data() const { return this->m; }
 };
+
+} // namespace celeste::math

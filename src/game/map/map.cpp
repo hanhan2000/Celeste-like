@@ -1,12 +1,18 @@
 #include "game/map/map.h"
 
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 #include "game/asset/map_asset.h"
 #include "game/map/level.h"
 
 #include <cstddef>
 #include <memory>
 #include <optional>
+
+namespace celeste::game {
+
+using namespace celeste::math;
+using namespace celeste::physics;
+using namespace celeste::scene;
 
 namespace {
 
@@ -205,7 +211,6 @@ void Map::update(float dt) {
       Body2D *body = this->player.getBody();
 
       body->setMode(this->savedPlayerMode);
-      this->player.getController().setGrounded(this->savedPlayerGrounded);
 
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = false;
@@ -227,7 +232,6 @@ void Map::postPhysics(float dt) {
       Body2D *body = this->player.getBody();
 
       this->savedPlayerMode = body->getMode();
-      this->savedPlayerGrounded = this->player.getController().isGrounded();
       body->setMode(BodyMode::Static);
 
       setActiveLevel(this->activeLevel, *target);
@@ -274,3 +278,5 @@ Player &Map::getPlayer() { return this->player; }
 Level &Map::getCurrentLevel() { return *this->activeLevel; }
 
 const Level &Map::getCurrentLevel() const { return *this->activeLevel; }
+
+} // namespace celeste::game

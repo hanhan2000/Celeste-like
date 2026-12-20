@@ -1,9 +1,10 @@
 #pragma once
 
 #include "engine/render/lighting.h"
-#include "engine/render/render_view.h"
 
 #include <vector>
+
+namespace celeste::render {
 
 class CanvasItem;
 class MeshInstance;
@@ -14,9 +15,7 @@ private:
   std::vector<MeshInstance *> meshInstances;
   std::vector<DirectionalLight *> lights;
 
-  View2D view2D;
-  RenderView view3D;
-  Vec3 ambientLight{0.25f, 0.25f, 0.3f};
+  math::Vec3 ambientLight{0.25f, 0.25f, 0.3f};
 
 public:
   void addCanvasItem(CanvasItem *item);
@@ -36,14 +35,10 @@ public:
     return this->meshInstances;
   }
 
-  const View2D &getView2D() const { return this->view2D; }
-  void setView2D(const View2D &view) { this->view2D = view; }
-
-  const RenderView &getView3D() const { return this->view3D; }
-  void setView3D(const RenderView &view) { this->view3D = view; }
-
-  void setAmbientLight(const Vec3 &ambient) { this->ambientLight = ambient; }
-  const Vec3 &getAmbientLight() const { return this->ambientLight; }
+  void setAmbientLight(const math::Vec3 &ambient) { this->ambientLight = ambient; }
+  const math::Vec3 &getAmbientLight() const { return this->ambientLight; }
 
   RenderLighting getLighting() const;
 };
+
+} // namespace celeste::render

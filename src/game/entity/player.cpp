@@ -2,15 +2,15 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
-#include "engine/event/entity_land.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/physics/world2d.h"
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 #include "game/asset/player_animation.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
+#include "game/event/entity_land.h"
 #include "game/event/player_footstep.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
@@ -19,6 +19,18 @@
 #include <cmath>
 #include <utility>
 #include <vector>
+
+namespace celeste::game {
+
+using namespace celeste::animation;
+using namespace celeste::asset;
+using namespace celeste::core;
+using namespace celeste::event;
+using namespace celeste::input;
+using namespace celeste::math;
+using namespace celeste::physics;
+using namespace celeste::render;
+using namespace celeste::scene;
 
 PlayerHair::PlayerHair(AssetScope &assets) {
   this->hairTexture = assets.load<Texture>("entity/player/hair/hair0.png");
@@ -150,7 +162,7 @@ void PlayerHair::draw(Canvas2D &canvas, int depth,
       canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
     }
 
-    canvas.draw(texture->getId(), node.getX() - width * .5f,
+    canvas.draw(*texture, node.getX() - width * .5f,
                 node.getY() - height * .5f, width, height, this->color, depth);
 
     if (flip)
@@ -175,9 +187,8 @@ Color PlayerFlash::getColor(bool tired) const {
 }
 
 Player::Player() {
-  this->attribute = std::make_unique<PlayerAttribute>();
-
-  this->body->addBoxCollider({Player::BODY_WIDTH, Player::BODY_HEIGHT});
+  this->body->addBoxColliderFromTopLeft(
+      {Player::BODY_WIDTH, Player::BODY_HEIGHT});
   this->body->setMode(BodyMode::Kinematic);
   this->body->getFilter() =
       CollisionFilter{LayerPlayer, LayerWorld | LayerObstacle};
@@ -194,11 +205,11 @@ Player::Player() {
 }
 
 PlayerAttribute &Player::getAttribute() {
-  return static_cast<PlayerAttribute &>(PhysicsEntity2D::getAttribute());
+  return this->playerAttribute;
 }
 
 const PlayerAttribute &Player::getAttribute() const {
-  return static_cast<const PlayerAttribute &>(PhysicsEntity2D::getAttribute());
+  return this->playerAttribute;
 }
 
 void Player::onAttach() {
@@ -805,8 +816,8 @@ void Player::setDucking(bool value) {
       this->ducking ? Player::DUCK_BODY_HEIGHT : Player::BODY_HEIGHT;
 
   this->body->clearColliders();
-  this->body->addBoxCollider({Player::BODY_WIDTH, height},
-                             {0.0f, Player::BODY_HEIGHT - height});
+  this->body->addBoxColliderFromTopLeft(
+      {Player::BODY_WIDTH, height}, {0.0f, Player::BODY_HEIGHT - height});
 }
 
 bool Player::canUnduck() const {
@@ -1007,3 +1018,5 @@ Vec2 Player::getRenderFoot() const {
   return {this->renderPosition.getX() + size.getX() * 0.5f,
           this->renderPosition.getY() + size.getY()};
 }
+
+} // namespace celeste::game

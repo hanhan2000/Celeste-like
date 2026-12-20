@@ -7,19 +7,22 @@
 #include "engine/render/render_target.h"
 #include "engine/render/renderer3d.h"
 
+namespace celeste::render {
+
 void Forward3DPass::execute(RenderContext &context) {
-  if (context.target3D == nullptr)
-    return;
-
   const RenderSpace &space = context.space;
-  if (space.getMeshInstances().empty())
-    return;
-
-  context.target3D->bind();
-
-  RenderView view = space.getView3D();
   RenderLighting lighting = space.getLighting();
-  this->renderer.begin(view, lighting);
+
+  rhi::ClearDesc clear;
+  clear.color = true;
+  clear.r = 0.004f;
+  clear.g = 0.005f;
+  clear.b = 0.008f;
+  clear.a = 1.0f;
+  clear.depth = true;
+
+  this->renderer.begin(context.commandList, this->target.getHandle(), clear,
+                       context.views.view3D, lighting);
 
   for (const MeshInstance *instance : space.getMeshInstances()) {
     if (instance == nullptr || !instance->isVisible())
@@ -33,3 +36,5 @@ void Forward3DPass::execute(RenderContext &context) {
 
   this->renderer.end();
 }
+
+} // namespace celeste::render

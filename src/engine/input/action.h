@@ -3,6 +3,9 @@
 #include "engine/input/key_code.h"
 
 #include <functional>
+#include <vector>
+
+namespace celeste::input {
 
 enum ActionType {
   HOLD,
@@ -40,22 +43,32 @@ public:
   }
 
   void update(bool isDown) {
+    std::vector<std::function<void()>> callbacks;
+    this->update(isDown, callbacks);
+
+    for (auto &callback : callbacks)
+      callback();
+  }
+
+  void update(bool isDown, std::vector<std::function<void()>> &callbacks) {
     const bool changed = (isDown != this->pressed);
     this->pressed = isDown;
 
     if (changed && isDown && this->onPress) {
-      this->onPress();
+      callbacks.push_back(this->onPress);
       return;
     }
 
     if (changed && !isDown && this->onRelease) {
-      this->onRelease();
+      callbacks.push_back(this->onRelease);
       return;
     }
 
     if (isDown && this->onHold) {
-      this->onHold();
+      callbacks.push_back(this->onHold);
       return;
     }
   }
 };
+
+} // namespace celeste::input

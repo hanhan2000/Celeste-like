@@ -3,6 +3,10 @@
 
 #include <cmath>
 
+namespace celeste::core {
+
+using namespace celeste::math;
+
 namespace {
 
 constexpr float CAMERA_FOLLOW_SMOOTHING = 0.01f;
@@ -76,3 +80,5 @@ void Camera2D::update(float frameDelta, const Vec2 &focus,
 bool Camera2D::isTransitioning() const {
   return this->cameraTransition.isActive();
 }
+
+} // namespace celeste::core

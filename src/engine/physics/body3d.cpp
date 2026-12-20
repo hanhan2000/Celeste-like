@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <limits>
 
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
 Body3D::~Body3D() { this->detach(); }
 
 void Body3D::markDirty() {
@@ -83,15 +88,10 @@ void Body3D::setMass(float mass) {
   this->markDirty();
 }
 
-void Body3D::setInertia(float inertia) {
-  this->inertia = std::max(inertia, 0.0001f);
-  this->inverseInertia = 1.0f / this->inertia;
-  this->markDirty();
-}
-
 Collider3D &Body3D::addCollider(Shape3DPtr shape, const Vec3 &offset,
                                 const Quat &rotation) {
   Collider3D collider(std::move(shape));
+  collider.owner = this;
   collider.setOffset(offset);
   collider.setRotation(rotation);
   this->colliders.push_back(std::move(collider));
@@ -101,6 +101,7 @@ Collider3D &Body3D::addCollider(Shape3DPtr shape, const Vec3 &offset,
 
 Collider3D &Body3D::addBoxCollider(const Vec3 &size, const Vec3 &offset) {
   Collider3D collider(std::make_shared<BoxShape3D>(size * 0.5f));
+  collider.owner = this;
   collider.setOffset(offset);
   this->colliders.push_back(std::move(collider));
   this->markDirty();
@@ -113,12 +114,12 @@ void Body3D::clearColliders() {
 }
 
 AABB3D Body3D::getBounds() const {
-  AABB3D bounds{
-      {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(),
-       std::numeric_limits<float>::max()},
-      {std::numeric_limits<float>::lowest(),
-       std::numeric_limits<float>::lowest(),
-       std::numeric_limits<float>::lowest()}};
+  AABB3D bounds{{std::numeric_limits<float>::max(),
+                 std::numeric_limits<float>::max(),
+                 std::numeric_limits<float>::max()},
+                {std::numeric_limits<float>::lowest(),
+                 std::numeric_limits<float>::lowest(),
+                 std::numeric_limits<float>::lowest()}};
 
   for (const Collider3D &collider : this->colliders) {
     if (collider.getShape() == nullptr)
@@ -156,8 +157,6 @@ void Body3D::applyImpulse(const Vec3 &impulse) {
   this->velocity += impulse * this->inverseMass;
 }
 
-void Body3D::beginStep() { this->previousTransform = this->transform; }
-
 void Body3D::integratePosition(float dt) {
   if (this->mode != BodyMode::Dynamic || !this->enabled)
     return;
@@ -170,8 +169,9 @@ void Body3D::integratePosition(float dt) {
     if (angular.length() > 0.0001f) {
       const float angle = angular.length() * dt;
       const Quat delta = Quat::fromAxisAngle(angular.normalized(), angle);
-      this->transform.setRotation(
-          delta * this->transform.getRotation());
+      this->transform.setRotation(delta * this->transform.getRotation());
     }
   }
 }
+
+} // namespace celeste::physics

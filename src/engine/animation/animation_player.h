@@ -2,6 +2,8 @@
 
 #include "engine/animation/animation.h"
 
+namespace celeste::animation {
+
 class AnimationPlayer {
 private:
   Animation *animation = nullptr;
@@ -21,3 +23,5 @@ public:
 
   float getElapsed() const;
 };
+
+} // namespace celeste::animation

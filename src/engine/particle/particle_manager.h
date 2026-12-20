@@ -7,9 +7,13 @@
 #include <memory>
 #include <vector>
 
+namespace celeste::render {
 class Canvas2D;
+}
 
-class ParticleManager : public Service {
+namespace celeste::particle {
+
+class ParticleManager : public service::Service {
 private:
   std::map<int, std::vector<std::unique_ptr<Particle>>> groups;
 
@@ -22,7 +26,9 @@ public:
 
   void present(float alpha);
 
-  void draw(Canvas2D &canvas);
+  void draw(render::Canvas2D &canvas);
 
   void clear();
 };
+
+} // namespace celeste::particle

@@ -1,12 +1,21 @@
 #pragma once
 
+#include "engine/event/event_manager.h"
+
 #include <random>
 #include <vector>
 
+namespace celeste::asset {
 class AssetManager;
+}
+
+namespace celeste::audio {
 class AudioClip;
 class AudioManager;
-class EventManager;
+}
+
+namespace celeste::game {
+
 class Map;
 class PlayerDashEvent;
 class PlayerDuckEvent;
@@ -15,25 +24,27 @@ class PlayerJumpEvent;
 
 class SoundListener {
 private:
-  AudioManager &audio;
+  audio::AudioManager &audio;
   const Map &map;
   std::mt19937 &random;
 
-  AudioClip *jump = nullptr;
-  AudioClip *jumpWallLeft = nullptr;
-  AudioClip *jumpWallRight = nullptr;
-  AudioClip *jumpClimbLeft = nullptr;
-  AudioClip *jumpClimbRight = nullptr;
-  AudioClip *dashRedLeft = nullptr;
-  AudioClip *dashRedRight = nullptr;
-  AudioClip *dashPinkLeft = nullptr;
-  AudioClip *dashPinkRight = nullptr;
-  std::vector<AudioClip *> footstepDirt;
-  std::vector<AudioClip *> footstepSnow;
-  std::vector<AudioClip *> duckSounds;
-  std::vector<AudioClip *> standSounds;
+  audio::AudioClip *jump = nullptr;
+  audio::AudioClip *jumpWallLeft = nullptr;
+  audio::AudioClip *jumpWallRight = nullptr;
+  audio::AudioClip *jumpClimbLeft = nullptr;
+  audio::AudioClip *jumpClimbRight = nullptr;
+  audio::AudioClip *dashRedLeft = nullptr;
+  audio::AudioClip *dashRedRight = nullptr;
+  audio::AudioClip *dashPinkLeft = nullptr;
+  audio::AudioClip *dashPinkRight = nullptr;
+  std::vector<audio::AudioClip *> footstepDirt;
+  std::vector<audio::AudioClip *> footstepSnow;
+  std::vector<audio::AudioClip *> duckSounds;
+  std::vector<audio::AudioClip *> standSounds;
 
-  AudioClip *load(AssetManager &assets, const char *path);
+  std::vector<event::EventManager::Subscription> subscriptions;
+
+  audio::AudioClip *load(asset::AssetManager &assets, const char *path);
 
   void onPlayerDash(const PlayerDashEvent &event);
   void onPlayerDuck(const PlayerDuckEvent &event);
@@ -41,8 +52,10 @@ private:
   void onPlayerJump(const PlayerJumpEvent &event);
 
 public:
-  SoundListener(AudioManager &audio, AssetManager &assets, const Map &map,
+  SoundListener(audio::AudioManager &audio, asset::AssetManager &assets, const Map &map,
                 std::mt19937 &random);
 
-  void subscribe(EventManager &events);
+  void subscribe(event::EventManager &events);
 };
+
+} // namespace celeste::game

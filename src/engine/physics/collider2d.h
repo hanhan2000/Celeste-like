@@ -3,29 +3,36 @@
 #include "engine/core/transform.h"
 #include "engine/physics/shape2d.h"
 
+namespace celeste::physics {
+
+class Body2D;
+
 class Collider2D {
   friend class PhysicsWorld2D;
+  friend class Body2D;
 
 private:
+  Body2D *owner = nullptr;
   Shape2DPtr shape;
-  Vec2 offset;
+  math::Vec2 offset;
   float rotation = 0.0f;
   PhysicsMaterial material;
   bool sensor = false;
+
+  void notifyChanged();
 
 public:
   Collider2D() = default;
   explicit Collider2D(Shape2DPtr shape);
 
   const Shape2DPtr &getShape() const { return this->shape; }
-  Shape2DPtr &getShape() { return this->shape; }
-  void setShape(Shape2DPtr shape) { this->shape = std::move(shape); }
+  void setShape(Shape2DPtr shape);
 
-  const Vec2 &getOffset() const { return this->offset; }
-  void setOffset(const Vec2 &offset) { this->offset = offset; }
+  const math::Vec2 &getOffset() const { return this->offset; }
+  void setOffset(const math::Vec2 &offset);
 
   float getRotation() const { return this->rotation; }
-  void setRotation(float rotation) { this->rotation = rotation; }
+  void setRotation(float rotation);
 
   const PhysicsMaterial &getMaterial() const { return this->material; }
   PhysicsMaterial &getMaterial() { return this->material; }
@@ -33,5 +40,7 @@ public:
   bool isSensor() const { return this->sensor; }
   void setSensor(bool sensor) { this->sensor = sensor; }
 
-  Transform2D getWorldTransform(const Transform2D &bodyTransform) const;
+  core::Transform2D getWorldTransform(const core::Transform2D &bodyTransform) const;
 };
+
+} // namespace celeste::physics

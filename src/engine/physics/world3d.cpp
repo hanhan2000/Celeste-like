@@ -4,7 +4,42 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
+namespace {
+
+bool matchesQuery(const Body3D &body, const Collider3D &collider,
+                  const QueryFilter3D &filter, std::uint32_t mask) {
+  if (!body.isEnabled() || collider.getShape() == nullptr)
+    return false;
+  if (filter.exclude == &body)
+    return false;
+  if (!filter.includeSensors && collider.isSensor())
+    return false;
+  return (body.getFilter().layer & mask) != 0u;
+}
+
+bool matchesBodyQuery(const Body3D &source, const Body3D &other,
+                      const Collider3D &collider, const QueryFilter3D &filter) {
+  if (&source == &other)
+    return false;
+  if (!source.getFilter().collidesWith(other.getFilter()))
+    return false;
+  return matchesQuery(other, collider, filter, filter.mask);
+}
+
+} // namespace
+
+PhysicsWorld3D::~PhysicsWorld3D() {
+  for (PhysicsListener3D *listener : this->listeners) {
+    if (listener != nullptr)
+      listener->world = nullptr;
+  }
+}
 
 void PhysicsWorld3D::addBody(Body3D *body) {
   if (body == nullptr)
@@ -38,10 +73,9 @@ void PhysicsWorld3D::addController(CharacterController3D *controller) {
 }
 
 void PhysicsWorld3D::removeController(CharacterController3D *controller) {
-  this->controllers.erase(
-      std::remove(this->controllers.begin(), this->controllers.end(),
-                  controller),
-      this->controllers.end());
+  this->controllers.erase(std::remove(this->controllers.begin(),
+                                      this->controllers.end(), controller),
+                          this->controllers.end());
   this->markDirty();
 }
 
@@ -52,17 +86,24 @@ void PhysicsWorld3D::addListener(PhysicsListener3D *listener) {
   if (std::find(this->listeners.begin(), this->listeners.end(), listener) !=
       this->listeners.end())
     return;
+  if (listener->world != nullptr && listener->world != this)
+    return;
 
+  listener->world = this;
   this->listeners.push_back(listener);
 }
 
 void PhysicsWorld3D::removeListener(PhysicsListener3D *listener) {
-  this->listeners.erase(
-      std::remove(this->listeners.begin(), this->listeners.end(), listener),
-      this->listeners.end());
+  const auto it =
+      std::find(this->listeners.begin(), this->listeners.end(), listener);
+  if (it == this->listeners.end())
+    return;
+
+  listener->world = nullptr;
+  this->listeners.erase(it);
 }
 
-void PhysicsWorld3D::refreshBroadphase() {
+void PhysicsWorld3D::refreshBroadphase() const {
   if (!this->broadphaseDirty)
     return;
 
@@ -93,24 +134,26 @@ void PhysicsWorld3D::refreshBroadphase() {
   this->broadphaseDirty = false;
 }
 
-void PhysicsWorld3D::beginStep() {
+void PhysicsWorld3D::step(float dt) {
+  if (dt <= 0.0f)
+    return;
+
+  this->contacts.clear();
+
   for (Body3D *body : this->bodies) {
     if (body != nullptr)
-      body->beginStep();
+      body->previousTransform = body->transform;
   }
-}
 
-void PhysicsWorld3D::stepCharacters(float dt) {
+  this->refreshBroadphase();
+
   for (CharacterController3D *controller : this->controllers) {
     if (controller != nullptr)
       controller->step(dt);
   }
-}
 
-void PhysicsWorld3D::integrateVelocities(float dt) {
   for (Body3D *body : this->bodies) {
-    if (body == nullptr || !body->enabled ||
-        body->mode != BodyMode::Dynamic)
+    if (body == nullptr || !body->enabled || body->mode != BodyMode::Dynamic)
       continue;
 
     const Vec3 gravity = this->gravity * body->gravityScale;
@@ -125,9 +168,7 @@ void PhysicsWorld3D::integrateVelocities(float dt) {
     body->angularVelocity = body->angularVelocity * angularFactor;
     body->force = {};
   }
-}
 
-void PhysicsWorld3D::moveKinematicBodies(float dt) {
   for (Body3D *body : this->bodies) {
     if (body == nullptr || !body->enabled ||
         body->mode != BodyMode::Kinematic || body->externallyDriven)
@@ -147,11 +188,15 @@ void PhysicsWorld3D::moveKinematicBodies(float dt) {
       body->angularVelocity = {};
     } else {
       body->setPosition(body->getPosition() + motion);
+      const Vec3 angular = body->angularVelocity;
+      if (angular.length() > 0.0001f) {
+        const float angle = angular.length() * dt;
+        const Quat delta = Quat::fromAxisAngle(angular.normalized(), angle);
+        body->setRotation(delta * body->getRotation());
+      }
     }
   }
-}
 
-void PhysicsWorld3D::generateContacts() {
   this->refreshBroadphase();
 
   for (std::size_t i = 0; i < this->colliderRefs.size(); i++) {
@@ -170,8 +215,7 @@ void PhysicsWorld3D::generateContacts() {
       const ColliderRef &b = this->colliderRefs[id];
       if (a.body == b.body)
         continue;
-      if (a.body->mode == BodyMode::Static &&
-          b.body->mode == BodyMode::Static)
+      if (a.body->mode == BodyMode::Static && b.body->mode == BodyMode::Static)
         continue;
       if (!a.body->filter.collidesWith(b.body->filter))
         continue;
@@ -181,8 +225,7 @@ void PhysicsWorld3D::generateContacts() {
         continue;
 
       const std::optional<Manifold3D> manifold =
-          this->dispatcher.collide(*a.collider->shape, ta, *b.collider->shape,
-                                   tb);
+          collideConvex3D(*a.collider->shape, ta, *b.collider->shape, tb);
       if (!manifold.has_value())
         continue;
 
@@ -194,20 +237,14 @@ void PhysicsWorld3D::generateContacts() {
       contact.normal = manifold->normal;
       contact.point = manifold->point;
       contact.penetration = manifold->penetration;
-      contact.friction =
-          std::sqrt(std::max(0.0f, a.collider->material.friction *
-                                      b.collider->material.friction));
-      contact.restitution =
-          std::max(a.collider->material.restitution,
-                   b.collider->material.restitution);
+      contact.friction = std::sqrt(std::max(
+          0.0f, a.collider->material.friction * b.collider->material.friction));
+      contact.restitution = std::max(a.collider->material.restitution,
+                                     b.collider->material.restitution);
       contact.sensor = a.collider->sensor || b.collider->sensor;
       this->contacts.push_back(contact);
     }
   }
-}
-
-void PhysicsWorld3D::solveContacts(float dt) {
-  (void)dt;
 
   for (int iteration = 0; iteration < 8; iteration++) {
     for (Contact3D &contact : this->contacts) {
@@ -223,13 +260,10 @@ void PhysicsWorld3D::solveContacts(float dt) {
 
       const Vec3 rA = contact.point - a->transform.getPosition();
       const Vec3 rB = contact.point - b->transform.getPosition();
-      const Vec3 velocityA =
-          a->velocity + Vec3::cross(a->angularVelocity, rA);
-      const Vec3 velocityB =
-          b->velocity + Vec3::cross(b->angularVelocity, rB);
+      const Vec3 velocityA = a->velocity + Vec3::cross(a->angularVelocity, rA);
+      const Vec3 velocityB = b->velocity + Vec3::cross(b->angularVelocity, rB);
       const Vec3 relativeVelocity = velocityB - velocityA;
-      const float normalVelocity =
-          Vec3::dot(relativeVelocity, contact.normal);
+      const float normalVelocity = Vec3::dot(relativeVelocity, contact.normal);
       if (normalVelocity > 0.0f)
         continue;
 
@@ -244,40 +278,33 @@ void PhysicsWorld3D::solveContacts(float dt) {
       a->velocity -= impulse * invMassA;
       b->velocity += impulse * invMassB;
 
-      Vec3 tangent =
-          relativeVelocity - contact.normal * normalVelocity;
+      Vec3 tangent = relativeVelocity - contact.normal * normalVelocity;
       if (tangent.length() > 0.000001f)
         tangent = tangent.normalized();
       else
         tangent = Vec3{};
 
-      const float tangentVelocityAlong =
-          Vec3::dot(relativeVelocity, tangent);
+      const float tangentVelocityAlong = Vec3::dot(relativeVelocity, tangent);
       const float tangentMass = invMassA + invMassB;
       if (tangentMass <= 0.0f)
         continue;
 
       float tangentImpulse = -tangentVelocityAlong / tangentMass;
       const float maxFriction = contact.friction * std::fabs(normalImpulse);
-      tangentImpulse =
-          std::clamp(tangentImpulse, -maxFriction, maxFriction);
+      tangentImpulse = std::clamp(tangentImpulse, -maxFriction, maxFriction);
       const Vec3 frictionImpulse = tangent * tangentImpulse;
 
       a->velocity -= frictionImpulse * invMassA;
       b->velocity += frictionImpulse * invMassB;
     }
   }
-}
 
-void PhysicsWorld3D::integratePositions(float dt) {
   for (Body3D *body : this->bodies) {
     if (body != nullptr)
       body->integratePosition(dt);
   }
   this->markDirty();
-}
 
-void PhysicsWorld3D::correctPositions() {
   constexpr float slop = 0.001f;
   constexpr float correctionPercent = 0.8f;
 
@@ -304,95 +331,59 @@ void PhysicsWorld3D::correctPositions() {
     if (invMassB > 0.0f)
       b->setPosition(b->getPosition() + correction * invMassB);
   }
-}
 
-std::pair<std::uintptr_t, std::uintptr_t>
-PhysicsWorld3D::contactKey(const Contact3D &contact) {
-  const auto a = reinterpret_cast<std::uintptr_t>(contact.a);
-  const auto b = reinterpret_cast<std::uintptr_t>(contact.b);
-  return a < b ? std::make_pair(a, b) : std::make_pair(b, a);
-}
+  const auto contactKey = [](const Contact3D &contact) {
+    const auto a = reinterpret_cast<std::uintptr_t>(contact.ca);
+    const auto b = reinterpret_cast<std::uintptr_t>(contact.cb);
+    return a < b ? std::make_pair(a, b) : std::make_pair(b, a);
+  };
 
-void PhysicsWorld3D::emitEvents() {
   std::map<std::pair<std::uintptr_t, std::uintptr_t>, Contact3D> current;
 
   for (const Contact3D &contact : this->contacts) {
-    if (contact.a == nullptr || contact.b == nullptr)
+    if (contact.a == nullptr || contact.b == nullptr || contact.ca == nullptr ||
+        contact.cb == nullptr)
       continue;
-    current[PhysicsWorld3D::contactKey(contact)] = contact;
+    current[contactKey(contact)] = contact;
   }
+
+  auto notify = [this](ContactPhase phase, const Contact3D &contact) {
+    const std::vector<PhysicsListener3D *> snapshot = this->listeners;
+    for (PhysicsListener3D *listener : snapshot) {
+      if (listener == nullptr)
+        continue;
+      if (std::find(this->listeners.begin(), this->listeners.end(), listener) ==
+          this->listeners.end())
+        continue;
+      if (contact.sensor)
+        listener->onTrigger(phase, contact);
+      else
+        listener->onContact(phase, contact);
+    }
+  };
 
   for (const auto &entry : current) {
     const auto it = this->activeContacts.find(entry.first);
-    const ContactPhase phase =
-        it == this->activeContacts.end() ? ContactPhase::Begin
-                                         : ContactPhase::Stay;
-
-    for (PhysicsListener3D *listener : this->listeners) {
-      if (listener == nullptr)
-        continue;
-      if (entry.second.sensor)
-        listener->onTrigger(phase, entry.second);
-      else
-        listener->onContact(phase, entry.second);
-    }
+    const ContactPhase phase = it == this->activeContacts.end()
+                                   ? ContactPhase::Begin
+                                   : ContactPhase::Stay;
+    notify(phase, entry.second);
   }
 
   for (const auto &entry : this->activeContacts) {
     if (current.find(entry.first) != current.end())
       continue;
-
-    for (PhysicsListener3D *listener : this->listeners) {
-      if (listener == nullptr)
-        continue;
-      if (entry.second.sensor)
-        listener->onTrigger(ContactPhase::End, entry.second);
-      else
-        listener->onContact(ContactPhase::End, entry.second);
-    }
+    notify(ContactPhase::End, entry.second);
   }
 
   this->activeContacts = std::move(current);
-}
-
-void PhysicsWorld3D::step(float dt) {
-  if (dt <= 0.0f)
-    return;
-
-  this->contacts.clear();
-  this->beginStep();
-  this->refreshBroadphase();
-
-  this->stepCharacters(dt);
-  this->integrateVelocities(dt);
-  this->moveKinematicBodies(dt);
 
   this->refreshBroadphase();
-  this->generateContacts();
-  this->solveContacts(dt);
-  this->integratePositions(dt);
-  this->correctPositions();
-  this->emitEvents();
-  this->refreshBroadphase();
-}
-
-bool PhysicsWorld3D::isBlocked(const Body3D &body, const Vec3 &direction,
-                               const QueryFilter3D &filter) {
-  const float length = direction.length();
-  if (length <= 0.0f)
-    return false;
-
-  QueryFilter3D query = filter;
-  query.exclude = &body;
-
-  ShapeCastHit3D hit;
-  const Vec3 motion = direction * (0.01f / length);
-  return this->sweepBody(body, motion, hit, query);
 }
 
 bool PhysicsWorld3D::sweepBody(const Body3D &body, const Vec3 &motion,
                                ShapeCastHit3D &hit,
-                               const QueryFilter3D &filter) {
+                               const QueryFilter3D &filter) const {
   this->refreshBroadphase();
 
   bool found = false;
@@ -417,17 +408,8 @@ bool PhysicsWorld3D::sweepBody(const Body3D &body, const Vec3 &motion,
         continue;
 
       const ColliderRef &other = this->colliderRefs[id];
-      if (other.body == nullptr || other.body == &body ||
-          !other.body->enabled ||
-          other.collider == nullptr || other.collider->shape == nullptr)
-        continue;
-      if (filter.exclude != nullptr && filter.exclude == other.body)
-        continue;
-      if (!filter.includeSensors && other.collider->sensor)
-        continue;
-      if ((other.body->filter.layer & filter.mask) == 0u)
-        continue;
-      if (!body.getFilter().collidesWith(other.body->filter))
+      if (other.body == nullptr || other.collider == nullptr ||
+          !matchesBodyQuery(body, *other.body, *other.collider, filter))
         continue;
 
       const Transform3D otherTransform =
@@ -437,8 +419,8 @@ bool PhysicsWorld3D::sweepBody(const Body3D &body, const Vec3 &motion,
       Vec3 normal;
       Vec3 point;
       if (!sweepShape3D(*collider.shape, transform, motion,
-                        *other.collider->shape, otherTransform,
-                        this->dispatcher, time, normal, point))
+                        *other.collider->shape, otherTransform, time, normal,
+                        point))
         continue;
 
       if (found && time >= bestTime)
@@ -460,7 +442,7 @@ bool PhysicsWorld3D::sweepBody(const Body3D &body, const Vec3 &motion,
 
 bool PhysicsWorld3D::sweep(const Shape3D &shape, const Transform3D &transform,
                            const Vec3 &motion, ShapeCastHit3D &hit,
-                           const QueryFilter3D &filter) {
+                           const QueryFilter3D &filter) const {
   this->refreshBroadphase();
 
   AABB3D bounds = shape.computeAABB(transform);
@@ -480,14 +462,8 @@ bool PhysicsWorld3D::sweep(const Shape3D &shape, const Transform3D &transform,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform3D otherTransform =
@@ -496,7 +472,7 @@ bool PhysicsWorld3D::sweep(const Shape3D &shape, const Transform3D &transform,
     Vec3 normal;
     Vec3 point;
     if (!sweepShape3D(shape, transform, motion, *other.collider->shape,
-                      otherTransform, this->dispatcher, time, normal, point))
+                      otherTransform, time, normal, point))
       continue;
 
     if (found && time >= bestTime)
@@ -517,7 +493,7 @@ bool PhysicsWorld3D::sweep(const Shape3D &shape, const Transform3D &transform,
 
 bool PhysicsWorld3D::raycast(const Vec3 &origin, const Vec3 &direction,
                              float maxDistance, RaycastHit3D &hit,
-                             const QueryFilter3D &filter) {
+                             const QueryFilter3D &filter) const {
   this->refreshBroadphase();
 
   const Vec3 rayDirection = direction.normalized();
@@ -538,23 +514,16 @@ bool PhysicsWorld3D::raycast(const Vec3 &origin, const Vec3 &direction,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform3D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
     float distance = 0.0f;
     Vec3 normal;
-    Vec3 point;
-    if (!raycastShape3D(*other.collider->shape, otherTransform, origin,
-                        rayDirection, maxDistance, distance, normal, point))
+    if (!other.collider->shape->raycast(otherTransform, origin, rayDirection,
+                                        maxDistance, distance, normal))
       continue;
 
     if (found && distance >= bestDistance)
@@ -564,7 +533,7 @@ bool PhysicsWorld3D::raycast(const Vec3 &origin, const Vec3 &direction,
     bestDistance = distance;
     hit.hit = true;
     hit.distance = distance;
-    hit.point = point;
+    hit.point = origin + rayDirection * distance;
     hit.normal = normal;
     hit.body = other.body;
     hit.collider = other.collider;
@@ -575,7 +544,7 @@ bool PhysicsWorld3D::raycast(const Vec3 &origin, const Vec3 &direction,
 
 std::vector<OverlapResult3D>
 PhysicsWorld3D::overlap(const Shape3D &shape, const Transform3D &transform,
-                        const QueryFilter3D &filter) {
+                        const QueryFilter3D &filter) const {
   this->refreshBroadphase();
 
   std::vector<OverlapResult3D> results;
@@ -589,21 +558,13 @@ PhysicsWorld3D::overlap(const Shape3D &shape, const Transform3D &transform,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform3D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
-    if (!this->dispatcher
-             .collide(shape, transform, *other.collider->shape, otherTransform)
-             .has_value())
+    if (!overlap3D(shape, transform, *other.collider->shape, otherTransform))
       continue;
 
     results.push_back({other.body, other.collider});
@@ -613,7 +574,7 @@ PhysicsWorld3D::overlap(const Shape3D &shape, const Transform3D &transform,
 }
 
 bool PhysicsWorld3D::isSolidAt(const Vec3 &point,
-                               const QueryFilter3D &filter) {
+                               const QueryFilter3D &filter) const {
   this->refreshBroadphase();
 
   AABB3D bounds{point, point};
@@ -625,21 +586,17 @@ bool PhysicsWorld3D::isSolidAt(const Vec3 &point,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform3D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
-    if (pointInShape3D(*other.collider->shape, otherTransform, point))
+    if (other.collider->shape->contains(otherTransform, point))
       return true;
   }
 
   return false;
 }
+
+} // namespace celeste::physics

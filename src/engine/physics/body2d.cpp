@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <limits>
 
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
 Body2D::~Body2D() { this->detach(); }
 
 void Body2D::markDirty() {
@@ -83,15 +88,10 @@ void Body2D::setMass(float mass) {
   this->markDirty();
 }
 
-void Body2D::setInertia(float inertia) {
-  this->inertia = std::max(inertia, 0.0001f);
-  this->inverseInertia = 1.0f / this->inertia;
-  this->markDirty();
-}
-
 Collider2D &Body2D::addCollider(Shape2DPtr shape, const Vec2 &offset,
                                 float rotation) {
   Collider2D collider(std::move(shape));
+  collider.owner = this;
   collider.setOffset(offset);
   collider.setRotation(rotation);
   this->colliders.push_back(std::move(collider));
@@ -102,7 +102,19 @@ Collider2D &Body2D::addCollider(Shape2DPtr shape, const Vec2 &offset,
 Collider2D &Body2D::addBoxCollider(const Vec2 &size, const Vec2 &offset) {
   const Vec2 halfSize = size * 0.5f;
   Collider2D collider(std::make_shared<BoxShape2D>(halfSize));
-  collider.setOffset(offset + halfSize);
+  collider.owner = this;
+  collider.setOffset(offset);
+  this->colliders.push_back(std::move(collider));
+  this->markDirty();
+  return this->colliders.back();
+}
+
+Collider2D &Body2D::addBoxColliderFromTopLeft(const Vec2 &size,
+                                              const Vec2 &topLeft) {
+  const Vec2 halfSize = size * 0.5f;
+  Collider2D collider(std::make_shared<BoxShape2D>(halfSize));
+  collider.owner = this;
+  collider.setOffset(topLeft + halfSize);
   this->colliders.push_back(std::move(collider));
   this->markDirty();
   return this->colliders.back();
@@ -156,8 +168,6 @@ void Body2D::applyImpulse(const Vec2 &impulse) {
   this->velocity += impulse * this->inverseMass;
 }
 
-void Body2D::beginStep() { this->previousTransform = this->transform; }
-
 void Body2D::integratePosition(float dt) {
   if (this->mode != BodyMode::Dynamic || !this->enabled)
     return;
@@ -168,3 +178,5 @@ void Body2D::integratePosition(float dt) {
     this->transform.setRotation(this->transform.getRotation() +
                                 this->angularVelocity * dt);
 }
+
+} // namespace celeste::physics

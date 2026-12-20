@@ -4,6 +4,10 @@
 #include "game/map/level.h"
 #include "game/map/map.h"
 
+namespace celeste::game {
+
+using namespace celeste::core;
+
 LevelTransition::LevelTransition(Map &map, Camera2D &camera)
     : map(map), camera(camera) {}
 
@@ -28,3 +32,5 @@ void LevelTransition::update() {
                           level.getCameraOffset(),
                           LevelTransition::CAMERA_TRANSITION_DURATION);
 }
+
+} // namespace celeste::game

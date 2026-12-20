@@ -1,5 +1,7 @@
 #pragma once
 
+namespace celeste::service {
+
 class ServiceHost;
 
 class Service {
@@ -10,3 +12,5 @@ public:
 
   virtual void shutdown() {}
 };
+
+} // namespace celeste::service

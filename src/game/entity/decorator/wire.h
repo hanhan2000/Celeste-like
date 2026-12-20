@@ -3,9 +3,11 @@
 #include "engine/math/vec.h"
 #include "game/entity/decorator/decorator.h"
 
+namespace celeste::game {
+
 class Wire : public Decorator {
 private:
-  Vec2 endOffset;
+  math::Vec2 endOffset;
 
   float phaseX = 0.0f;
   float phaseY = 0.0f;
@@ -16,11 +18,13 @@ private:
   bool above = false;
 
 public:
-  Wire(const Vec2 &from, const Vec2 &to, bool above);
+  Wire(const math::Vec2 &from, const math::Vec2 &to, bool above);
 
   void update(float dt) override;
 
   void present(float alpha) override;
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

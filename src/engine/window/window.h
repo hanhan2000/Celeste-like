@@ -6,7 +6,9 @@
 #include <memory>
 #include <string>
 
-class Window : public Service {
+namespace celeste::window {
+
+class Window : public service::Service {
 private:
   struct Impl;
 
@@ -26,7 +28,7 @@ public:
   Window(const Window &) = delete;
   Window &operator=(const Window &) = delete;
 
-  bool initialize(ServiceHost &host) override;
+  bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
   bool shouldClose() const;
@@ -35,9 +37,11 @@ public:
 
   void pollEvents();
 
-  void swapBuffers();
+  void *getNativeHandle() const;
 
-  bool isKeyPressed(KeyCode key) const;
+  bool isKeyPressed(input::KeyCode key) const;
 
   void getFrameBufferSize(int &width, int &height) const;
 };
+
+} // namespace celeste::window

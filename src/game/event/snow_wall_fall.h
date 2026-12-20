@@ -3,15 +3,19 @@
 #include "engine/event/event.h"
 #include "engine/math/vec.h"
 
-class SnowWallFallEvent : public Event {
+namespace celeste::game {
+
+class SnowWallFallEvent : public event::Event {
 private:
-  Vec2 position;
-  Vec2 size;
+  math::Vec2 position;
+  math::Vec2 size;
 
 public:
-  SnowWallFallEvent(const Vec2 &position, const Vec2 &size)
+  SnowWallFallEvent(const math::Vec2 &position, const math::Vec2 &size)
       : position(position), size(size) {}
 
-  const Vec2 &getPosition() const { return this->position; }
-  const Vec2 &getSize() const { return this->size; }
+  const math::Vec2 &getPosition() const { return this->position; }
+  const math::Vec2 &getSize() const { return this->size; }
 };
+
+} // namespace celeste::game

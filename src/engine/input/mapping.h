@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace celeste::input {
+
 class InputMapping {
 private:
   // 如果出现组合键，此处存储方式需要变更
@@ -32,14 +34,8 @@ public:
 
   void releaseAll();
 
-  std::vector<Action> *getBind(KeyCode key) {
-    if (this->actions.empty() || !this->actions.contains(key))
-      return nullptr;
-
-    return &this->actions.at(key);
-  }
-
-  std::unordered_map<KeyCode, std::vector<Action>> &getBinds() {
-    return this->actions;
-  }
+  void update(const std::function<bool(KeyCode)> &isPressed,
+              std::vector<std::function<void()>> &callbacks);
 };
+
+} // namespace celeste::input

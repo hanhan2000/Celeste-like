@@ -1,40 +1,42 @@
 #pragma once
 
-#include "engine/math/mat3.h"
-#include "engine/math/mat4.h"
-#include "engine/math/vec.h"
+#include "engine/rhi/types.h"
 
 #include <string>
-#include <unordered_map>
+#include <vector>
+
+namespace celeste::rhi {
+class RenderDevice;
+}
+
+namespace celeste::render {
+
+struct ShaderLayout {
+  std::vector<rhi::UniformBufferBindingDesc> uniformBuffers;
+  std::vector<rhi::TextureBindingDesc> textures;
+  uint32_t pushConstantSize = 0;
+};
 
 class Shader {
 private:
-  unsigned int program = 0;
+  rhi::RenderDevice *device = nullptr;
+  rhi::ShaderHandle handle;
 
-  mutable std::unordered_map<std::string, int> locations;
-
-  static unsigned int compile(unsigned int type, const std::string &source);
   static bool readFile(const std::string &path, std::string &out);
-
-  int getLocation(const char *name) const;
 
 public:
   Shader() = default;
+  ~Shader() { this->destroy(); }
 
   Shader(const Shader &) = delete;
   Shader &operator=(const Shader &) = delete;
 
-  bool load(const std::string &vertexPath, const std::string &fragmentPath);
-
-  void use() const;
+  bool load(rhi::RenderDevice &device, const std::string &vertexPath,
+            const std::string &fragmentPath, const ShaderLayout &layout);
 
   void destroy();
 
-  void setInt(const char *name, int value) const;
-  void setFloat(const char *name, float value) const;
-  void setVec2(const char *name, float x, float y) const;
-  void setVec3(const char *name, const Vec3 &value) const;
-  void setVec4(const char *name, float x, float y, float z, float w) const;
-  void setMat3(const char *name, const Mat3 &value) const;
-  void setMat4(const char *name, const Mat4 &value) const;
+  rhi::ShaderHandle getHandle() const { return this->handle; }
 };
+
+} // namespace celeste::render

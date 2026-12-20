@@ -1,0 +1,48 @@
+#pragma once
+
+#include "engine/effect/screen_effect.h"
+
+#include <memory>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace celeste::asset {
+class AssetScope;
+}
+
+namespace celeste::render {
+class RenderSpace;
+}
+
+namespace celeste::effect {
+
+class ScreenEffects {
+private:
+  render::RenderSpace &space;
+  std::vector<std::unique_ptr<ScreenEffect>> effects;
+
+public:
+  explicit ScreenEffects(render::RenderSpace &space) : space(space) {}
+
+  ScreenEffects(const ScreenEffects &) = delete;
+  ScreenEffects &operator=(const ScreenEffects &) = delete;
+
+  template <typename T, typename... Args>
+  T *add(asset::AssetScope &assets, Args &&...args) {
+    static_assert(std::is_base_of_v<ScreenEffect, T>);
+
+    auto effect = std::make_unique<T>(std::forward<Args>(args)...);
+    if (!effect->open(assets))
+      return nullptr;
+
+    T *raw = effect.get();
+    effect->attach(this->space);
+    this->effects.push_back(std::move(effect));
+    return raw;
+  }
+
+  void update(double dt);
+};
+
+} // namespace celeste::effect

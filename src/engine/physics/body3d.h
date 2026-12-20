@@ -2,11 +2,18 @@
 
 #include "engine/physics/collider3d.h"
 
-#include <vector>
+#include <deque>
+
+namespace celeste::physics {
 
 class PhysicsWorld3D;
+class Collider3D;
 
 class Body3D {
+  friend class Collider3D;
+  friend class PhysicsWorld3D;
+  friend class CharacterController3D;
+
 private:
   PhysicsWorld3D *world = nullptr;
 
@@ -14,12 +21,12 @@ private:
   bool enabled = true;
   bool externallyDriven = false;
 
-  Transform3D transform;
-  Transform3D previousTransform;
+  core::Transform3D transform;
+  core::Transform3D previousTransform;
 
-  Vec3 velocity;
-  Vec3 angularVelocity;
-  Vec3 force;
+  math::Vec3 velocity;
+  math::Vec3 angularVelocity;
+  math::Vec3 force;
 
   float gravityScale = 1.0f;
   float linearDamping = 0.0f;
@@ -27,14 +34,11 @@ private:
 
   float mass = 1.0f;
   float inverseMass = 1.0f;
-  float inertia = 1.0f;
-  float inverseInertia = 1.0f;
 
   bool fixedRotation = false;
-  bool continuous = false;
 
   CollisionFilter filter;
-  std::vector<Collider3D> colliders;
+  std::deque<Collider3D> colliders;
 
   void markDirty();
 
@@ -55,29 +59,28 @@ public:
   void setEnabled(bool enabled);
   bool isEnabled() const { return this->enabled; }
 
-  const Transform3D &getTransform() const { return this->transform; }
-  Transform3D &getTransform() { return this->transform; }
-  void setTransform(const Transform3D &transform);
+  const core::Transform3D &getTransform() const { return this->transform; }
+  void setTransform(const core::Transform3D &transform);
 
-  const Vec3 &getPosition() const { return this->transform.getPosition(); }
-  void setPosition(const Vec3 &position);
+  const math::Vec3 &getPosition() const { return this->transform.getPosition(); }
+  void setPosition(const math::Vec3 &position);
 
-  const Quat &getRotation() const { return this->transform.getRotation(); }
-  void setRotation(const Quat &rotation);
+  const math::Quat &getRotation() const { return this->transform.getRotation(); }
+  void setRotation(const math::Quat &rotation);
 
-  const Transform3D &getPreviousTransform() const {
+  const core::Transform3D &getPreviousTransform() const {
     return this->previousTransform;
   }
 
-  Transform3D getRenderTransform(float alpha) const;
+  core::Transform3D getRenderTransform(float alpha) const;
 
-  const Vec3 &getVelocity() const { return this->velocity; }
-  Vec3 &getVelocity() { return this->velocity; }
-  void setVelocity(const Vec3 &velocity);
+  const math::Vec3 &getVelocity() const { return this->velocity; }
+  math::Vec3 &getVelocity() { return this->velocity; }
+  void setVelocity(const math::Vec3 &velocity);
 
-  const Vec3 &getAngularVelocity() const { return this->angularVelocity; }
-  Vec3 &getAngularVelocity() { return this->angularVelocity; }
-  void setAngularVelocity(const Vec3 &angularVelocity);
+  const math::Vec3 &getAngularVelocity() const { return this->angularVelocity; }
+  math::Vec3 &getAngularVelocity() { return this->angularVelocity; }
+  void setAngularVelocity(const math::Vec3 &angularVelocity);
 
   void setGravityScale(float scale) { this->gravityScale = scale; }
   float getGravityScale() const { return this->gravityScale; }
@@ -90,48 +93,30 @@ public:
   void setMass(float mass);
   float getMass() const { return this->mass; }
   float getInverseMass() const {
-    return this->mode == BodyMode::Dynamic && this->enabled
-               ? this->inverseMass
-               : 0.0f;
-  }
-
-  void setInertia(float inertia);
-  float getInertia() const { return this->inertia; }
-  float getInverseInertia() const {
-    return this->mode == BodyMode::Dynamic && this->enabled &&
-                   !this->fixedRotation
-               ? this->inverseInertia
-               : 0.0f;
+    return this->mode == BodyMode::Dynamic && this->enabled ? this->inverseMass
+                                                            : 0.0f;
   }
 
   void setFixedRotation(bool fixed) { this->fixedRotation = fixed; }
   bool isFixedRotation() const { return this->fixedRotation; }
-  void setContinuous(bool continuous) { this->continuous = continuous; }
-  bool isContinuous() const { return this->continuous; }
 
   CollisionFilter &getFilter() { return this->filter; }
   const CollisionFilter &getFilter() const { return this->filter; }
 
-  Collider3D &addCollider(Shape3DPtr shape, const Vec3 &offset = {},
-                          const Quat &rotation = {});
-  Collider3D &addBoxCollider(const Vec3 &size, const Vec3 &offset = {});
+  Collider3D &addCollider(Shape3DPtr shape, const math::Vec3 &offset = {},
+                          const math::Quat &rotation = {});
+  Collider3D &addBoxCollider(const math::Vec3 &size, const math::Vec3 &offset = {});
   void clearColliders();
-  const std::vector<Collider3D> &getColliders() const {
-    return this->colliders;
-  }
-  std::vector<Collider3D> &getColliders() { return this->colliders; }
+  const std::deque<Collider3D> &getColliders() const { return this->colliders; }
 
   AABB3D getBounds() const;
-  Vec3 getBoundsSize() const;
+  math::Vec3 getBoundsSize() const;
 
-  void applyForce(const Vec3 &force);
-  void applyImpulse(const Vec3 &impulse);
+  void applyForce(const math::Vec3 &force);
+  void applyImpulse(const math::Vec3 &impulse);
 
-  void markExternallyDriven(bool driven) { this->externallyDriven = driven; }
-  bool isExternallyDriven() const { return this->externallyDriven; }
-
-  void beginStep();
+private:
   void integratePosition(float dt);
-
-  friend class PhysicsWorld3D;
 };
+
+} // namespace celeste::physics

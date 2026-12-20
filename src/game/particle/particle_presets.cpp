@@ -2,6 +2,12 @@
 
 #include "game/asset/texture_atlas.h"
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::math;
+using namespace celeste::render;
+
 bool ParticlePresets::load(const TextureAtlas &atlas) {
   const Subtexture *smoke0 = atlas.get("particles/smoke0");
   const Subtexture *smoke1 = atlas.get("particles/smoke1");
@@ -64,3 +70,5 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
 
   return true;
 }
+
+} // namespace celeste::game

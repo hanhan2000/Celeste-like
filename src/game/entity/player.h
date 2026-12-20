@@ -2,7 +2,7 @@
 
 #include "engine/animation/animation_machine.h"
 #include "engine/asset/texture.h"
-#include "engine/entity/entity.h"
+#include "engine/entity/physics_entity.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
 #include "engine/physics/character2d.h"
@@ -13,54 +13,65 @@
 #include <memory>
 #include <string>
 
+namespace celeste::asset {
 class AssetScope;
+}
+
+namespace celeste::input {
 class InputContext;
-class PlayerFrame;
+}
+
+namespace celeste::physics {
 class PhysicsWorld2D;
+}
+
+namespace celeste::game {
+
+class PlayerFrame;
 
 class PlayerHair {
 private:
   static constexpr int NODE_COUNT = 4;
 
-  static constexpr Color NORMAL_COLOR = Color::fromHex(0xAC3232);
-  static constexpr Color USED_COLOR = Color::fromHex(0x44B7FF);
-  static constexpr Color TWO_DASH_COLOR = Color::fromHex(0xFF6DEF);
-  static constexpr Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
+  static constexpr render::Color NORMAL_COLOR = render::Color::fromHex(0xAC3232);
+  static constexpr render::Color USED_COLOR = render::Color::fromHex(0x44B7FF);
+  static constexpr render::Color TWO_DASH_COLOR = render::Color::fromHex(0xFF6DEF);
+  static constexpr render::Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
 
   static constexpr float FLASH_TIME = .05f;
 
-  Texture *hairTexture = nullptr;
-  Texture *bangsTexture = nullptr;
+  asset::Texture *hairTexture = nullptr;
+  asset::Texture *bangsTexture = nullptr;
 
-  Vec2 nodes[NODE_COUNT];
-  Vec2 previousNode[NODE_COUNT];
-  Vec2 displayNodes[NODE_COUNT];
+  math::Vec2 nodes[NODE_COUNT];
+  math::Vec2 previousNode[NODE_COUNT];
+  math::Vec2 displayNodes[NODE_COUNT];
 
   bool facingRight = false;
   bool initialized = false;
 
-  Color color = PlayerHair::NORMAL_COLOR;
+  render::Color color = PlayerHair::NORMAL_COLOR;
 
   int lastDashes = 0;
   float flashTimer = 0.0f;
   bool colorInitialized = false;
 
 public:
-  explicit PlayerHair(AssetScope &assets);
+  explicit PlayerHair(asset::AssetScope &assets);
 
-  void update(float dt, const Vec2 &head, bool facingRight);
+  void update(float dt, const math::Vec2 &head, bool facingRight);
 
   void updateColor(float dt, int dashes, int maxDashes);
 
-  void present(float alpha, const Vec2 &head, bool facingRight);
+  void present(float alpha, const math::Vec2 &head, bool facingRight);
 
-  void draw(Canvas2D &canvas, int depth, float horizontalScale) const;
+  void draw(render::Canvas2D &canvas, int depth, float horizontalScale) const;
 };
 
 class PlayerFlash {
 private:
   static constexpr float INTERVAL = .05f;
-  static constexpr Color TIRED_COLOR{1.0f, 0.0f, 0.0f, 1.0f};
+  static constexpr render::Color TIRED_COLOR{1.0f, 0.0f, 0.0f, 1.0f};
 
   float timer = 0.0f;
   bool visible = false;
@@ -68,7 +79,7 @@ private:
 public:
   void update(float dt);
 
-  Color getColor(bool tired) const;
+  render::Color getColor(bool tired) const;
 };
 
 // 暂时定义到 Player.h 中，之后会迁移到 engine
@@ -135,7 +146,7 @@ public:
   }
 };
 
-class Player : public PhysicsEntity2D {
+class Player : public entity::PhysicsEntity2D {
 private:
   static constexpr float BODY_WIDTH = 8.0f;
   static constexpr float BODY_HEIGHT = 11.0f;
@@ -143,17 +154,19 @@ private:
   static constexpr float UNDUCK_CHECK_INSET = .01f;
   static constexpr float SCALE_RECOVERY = 1.75f;
 
-  PhysicsWorld2D *physics = nullptr;
+  physics::PhysicsWorld2D *physics = nullptr;
 
-  CharacterController2D controller;
+  physics::CharacterController2D controller;
+
+  PlayerAttribute playerAttribute;
 
   Direction direction = Direction::NONE;
 
   PlayerInput input;
 
-  EntityStateMachine<Player> stateMachine;
+  entity::EntityStateMachine<Player> stateMachine;
 
-  AnimationStateMachine animator;
+  animation::AnimationStateMachine animator;
 
   const PlayerFrame *previousFrame = nullptr;
 
@@ -161,9 +174,9 @@ private:
 
   PlayerFlash flash;
 
-  Vec2 renderPosition;
+  math::Vec2 renderPosition;
 
-  Vec2 scale{1.0f, 1.0f};
+  math::Vec2 scale{1.0f, 1.0f};
 
   bool fastJump = false;
 
@@ -195,42 +208,42 @@ private:
 
   void updateFootsteps(const PlayerFrame &frame);
 
-  bool isBlockedAtOffset(const Vec2 &offset) const;
+  bool isBlockedAtOffset(const math::Vec2 &offset) const;
 
 public:
   ~Player() override {}
 
   Player();
 
-  PlayerAttribute &getAttribute() override;
-  const PlayerAttribute &getAttribute() const override;
+  PlayerAttribute &getAttribute();
+  const PlayerAttribute &getAttribute() const;
 
   void onAttach() override;
 
-  void bind(InputContext &inputContext);
+  void bind(input::InputContext &inputContext);
 
   void update(float dt) override;
   void lastUpdate(float dt);
 
   void present(float alpha);
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 
   void setAnimationBool(const std::string &name, bool value);
   void setAnimationFloat(const std::string &name, float value);
   void setAnimationTrigger(const std::string &name);
 
-  bool isBlocked(const Vec2 &direction) const;
-  bool isBlocked(const Vec2 &direction, float distance) const;
-  bool isSolidAt(const Vec2 &point) const;
+  bool isBlocked(const math::Vec2 &direction) const;
+  bool isBlocked(const math::Vec2 &direction, float distance) const;
+  bool isSolidAt(const math::Vec2 &point) const;
 
   bool isDucking() const { return this->ducking; }
   void setDucking(bool value);
   bool canUnduck() const;
-  void setScale(const Vec2 &value) { this->scale = value; }
+  void setScale(const math::Vec2 &value) { this->scale = value; }
 
-  CharacterController2D &getController() { return this->controller; }
-  const CharacterController2D &getController() const {
+  physics::CharacterController2D &getController() { return this->controller; }
+  const physics::CharacterController2D &getController() const {
     return this->controller;
   }
 
@@ -287,9 +300,11 @@ public:
 
   PlayerInput &getInput();
 
-  Vec2 getCenter() const;
+  math::Vec2 getCenter() const;
 
-  Vec2 getFoot() const;
+  math::Vec2 getFoot() const;
 
-  Vec2 getRenderFoot() const;
+  math::Vec2 getRenderFoot() const;
 };
+
+} // namespace celeste::game

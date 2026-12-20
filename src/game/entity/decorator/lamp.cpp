@@ -4,6 +4,12 @@
 #include "game/asset/texture_atlas.h"
 #include "game/render/depth.h"
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::math;
+using namespace celeste::render;
+
 Lamp::Lamp(const Vec2 &position, bool broken, const TextureAtlas &atlas) {
   this->getTransform().setPosition(position);
 
@@ -34,3 +40,5 @@ void Lamp::draw(Canvas2D &canvas) {
               this->getY() - this->frame.getSourceHeight(), Color::WHITE,
               depth);
 }
+
+} // namespace celeste::game

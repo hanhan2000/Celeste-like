@@ -4,6 +4,8 @@
 
 #include <cstdint>
 
+namespace celeste::physics {
+
 class Body2D;
 class Collider2D;
 class Body3D;
@@ -24,8 +26,8 @@ struct QueryFilter3D {
 struct RaycastHit2D {
   bool hit = false;
   float distance = 0.0f;
-  Vec2 point;
-  Vec2 normal;
+  math::Vec2 point;
+  math::Vec2 normal;
   Body2D *body = nullptr;
   Collider2D *collider = nullptr;
 };
@@ -33,8 +35,8 @@ struct RaycastHit2D {
 struct RaycastHit3D {
   bool hit = false;
   float distance = 0.0f;
-  Vec3 point;
-  Vec3 normal;
+  math::Vec3 point;
+  math::Vec3 normal;
   Body3D *body = nullptr;
   Collider3D *collider = nullptr;
 };
@@ -42,8 +44,8 @@ struct RaycastHit3D {
 struct ShapeCastHit2D {
   bool hit = false;
   float time = 1.0f;
-  Vec2 point;
-  Vec2 normal;
+  math::Vec2 point;
+  math::Vec2 normal;
   Body2D *body = nullptr;
   Collider2D *collider = nullptr;
 };
@@ -51,8 +53,8 @@ struct ShapeCastHit2D {
 struct ShapeCastHit3D {
   bool hit = false;
   float time = 1.0f;
-  Vec3 point;
-  Vec3 normal;
+  math::Vec3 point;
+  math::Vec3 normal;
   Body3D *body = nullptr;
   Collider3D *collider = nullptr;
 };
@@ -66,3 +68,5 @@ struct OverlapResult3D {
   Body3D *body = nullptr;
   Collider3D *collider = nullptr;
 };
+
+} // namespace celeste::physics

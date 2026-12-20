@@ -1,5 +1,7 @@
 #include "engine/service/service_host.h"
 
+namespace celeste::service {
+
 ServiceHost::~ServiceHost() { this->shutdown(); }
 
 std::size_t ServiceHost::find(std::type_index type) const {
@@ -17,9 +19,6 @@ bool ServiceHost::initializeEntry(std::size_t index) {
   if (entry.state == State::Initialized)
     return true;
 
-  if (entry.state == State::Failed)
-    return false;
-
   if (entry.state == State::Initializing)
     return false;
 
@@ -28,7 +27,8 @@ bool ServiceHost::initializeEntry(std::size_t index) {
   const bool ok = entry.service->initialize(*this);
 
   if (!ok || this->dependencyFailed) {
-    entry.state = State::Failed;
+    entry.service->shutdown();
+    entry.state = State::Registered;
     return false;
   }
 
@@ -70,3 +70,5 @@ void ServiceHost::shutdown() {
   this->initialized = false;
   this->initializing = false;
 }
+
+} // namespace celeste::service

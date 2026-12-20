@@ -6,6 +6,12 @@
 #include <cmath>
 #include <cstddef>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::math;
+using namespace celeste::render;
+
 namespace {
 
 float randomRange(std::mt19937 &random, float min, float max) {
@@ -95,3 +101,5 @@ void SpriteParticle::draw(Canvas2D &canvas, int depth) {
               color.withAlpha(alpha), depth);
   canvas.pop();
 }
+
+} // namespace celeste::game

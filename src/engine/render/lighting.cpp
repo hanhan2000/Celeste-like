@@ -2,6 +2,8 @@
 
 #include "engine/render/render_space.h"
 
+namespace celeste::render {
+
 DirectionalLight::~DirectionalLight() { this->detach(); }
 
 void DirectionalLight::attach(RenderSpace &space) {
@@ -20,3 +22,5 @@ void DirectionalLight::detach() {
   this->space->removeLight(this);
   this->space = nullptr;
 }
+
+} // namespace celeste::render

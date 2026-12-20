@@ -2,6 +2,8 @@
 
 #include "engine/math/vec.h"
 
+namespace celeste::math {
+
 struct Quat {
   float x = 0.0f;
   float y = 0.0f;
@@ -21,3 +23,5 @@ struct Quat {
 
   static Quat interpolate(const Quat &from, const Quat &to, float alpha);
 };
+
+} // namespace celeste::math

@@ -22,11 +22,13 @@ add_library(engine STATIC
 
   src/engine/core/time.cpp
   src/engine/core/time.h
+  src/engine/core/frame_info.h
+  src/engine/core/easing.cpp
+  src/engine/core/easing.h
+  src/engine/core/tween.h
   src/engine/core/transform.h
   src/engine/core/transform.cpp
   src/engine/core/camera3d.h
-  src/engine/core/viewport.cpp
-  src/engine/core/viewport.h
   src/engine/core/camera.cpp
   src/engine/core/camera.h
   src/engine/core/camera_transition.cpp
@@ -42,7 +44,6 @@ add_library(engine STATIC
   src/engine/math/mat4.h
 
   src/engine/event/event.h
-  src/engine/event/entity_land.h
   src/engine/event/event_manager.h
 
   src/engine/service/service.h
@@ -51,6 +52,13 @@ add_library(engine STATIC
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
+  src/engine/rhi/types.h
+  src/engine/rhi/command_list.h
+  src/engine/rhi/device.h
+  src/engine/rhi/opengl/opengl_device.h
+  src/engine/rhi/opengl/opengl_device.cpp
+  src/engine/rhi/opengl/opengl_command_list.h
+  src/engine/rhi/opengl/opengl_command_list.cpp
   src/engine/render/color.h
   src/engine/render/renderer2d.cpp
   src/engine/render/renderer2d.h
@@ -58,38 +66,54 @@ add_library(engine STATIC
   src/engine/render/renderer3d.h
   src/engine/render/render_service.cpp
   src/engine/render/render_service.h
+  src/engine/render/render_presentation.h
   src/engine/render/canvas2d.cpp
   src/engine/render/canvas2d.h
   src/engine/render/canvas_item.cpp
   src/engine/render/canvas_item.h
-  src/engine/render/render_frame.h
   src/engine/render/render_target.cpp
   src/engine/render/render_target.h
   src/engine/render/render_view.h
-  src/engine/render/render_state.cpp
   src/engine/render/render_state.h
   src/engine/render/render_space.cpp
   src/engine/render/render_space.h
   src/engine/render/render_pipeline.h
+  src/engine/render/canvas_pipeline.cpp
+  src/engine/render/canvas_pipeline.h
+  src/engine/render/forward_pipeline.cpp
+  src/engine/render/forward_pipeline.h
+  src/engine/render/viewport.cpp
+  src/engine/render/viewport.h
   src/engine/render/canvas_pass.cpp
   src/engine/render/canvas_pass.h
+  src/engine/render/blend_mode.h
   src/engine/render/forward_pass.cpp
   src/engine/render/forward_pass.h
   src/engine/render/composite_pass.cpp
   src/engine/render/composite_pass.h
+  src/engine/render/overlay_pass.cpp
+  src/engine/render/overlay_pass.h
   src/engine/render/lighting.cpp
   src/engine/render/lighting.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
+  src/engine/render/mesh_data.h
   src/engine/render/material.cpp
   src/engine/render/material.h
+  src/engine/render/material_desc.h
+  src/engine/render/importer/json_material_importer.cpp
+  src/engine/render/importer/json_material_importer.h
+  src/engine/render/importer/obj_mesh_importer.cpp
+  src/engine/render/importer/obj_mesh_importer.h
   src/engine/render/mesh_instance.cpp
   src/engine/render/mesh_instance.h
   src/engine/render/shadow_map.cpp
   src/engine/render/shadow_map.h
 
-  src/engine/physics/sweep.cpp
-  src/engine/physics/sweep.h
+  src/engine/effect/screen_effect.h
+  src/engine/effect/screen_effects.cpp
+  src/engine/effect/screen_effects.h
+
   src/engine/physics/physics_defs.h
   src/engine/physics/physics_space.h
   src/engine/physics/shape2d.cpp
@@ -116,6 +140,7 @@ add_library(engine STATIC
   src/engine/physics/broadphase.h
   src/engine/physics/queries.h
   src/engine/physics/listeners.h
+  src/engine/physics/listeners.cpp
   src/engine/physics/world2d.cpp
   src/engine/physics/world2d.h
   src/engine/physics/world3d.cpp
@@ -127,22 +152,33 @@ add_library(engine STATIC
 
   src/engine/asset/asset.cpp
   src/engine/asset/asset.h
+  src/engine/asset/asset_importer.h
   src/engine/asset/asset_scope.h
   src/engine/asset/bitmap_font.cpp
   src/engine/asset/bitmap_font.h
+  src/engine/asset/importer/json_bitmap_font_importer.cpp
+  src/engine/asset/importer/json_bitmap_font_importer.h
+  src/engine/asset/importer/png_texture_importer.cpp
+  src/engine/asset/importer/png_texture_importer.h
   src/engine/asset/texture.cpp
   src/engine/asset/texture.h
 
   src/engine/audio/audio_backend.h
+  src/engine/audio/audio_buffer.h
   src/engine/audio/audio_clip.cpp
   src/engine/audio/audio_clip.h
   src/engine/audio/audio_decoder.h
   src/engine/audio/audio_manager.cpp
   src/engine/audio/audio_manager.h
+  src/engine/audio/audio_mixer.cpp
+  src/engine/audio/audio_mixer.h
   src/engine/audio/audio_output.h
+  src/engine/audio/audio_source.h
   src/engine/audio/audio_types.h
   src/engine/audio/default_audio_backend.cpp
   src/engine/audio/default_audio_backend.h
+  src/engine/audio/importer/file_audio_clip_importer.cpp
+  src/engine/audio/importer/file_audio_clip_importer.h
   src/engine/audio/miniaudio_decoder.cpp
   src/engine/audio/miniaudio_decoder.h
   src/engine/audio/miniaudio_impl.cpp
@@ -158,18 +194,13 @@ add_library(engine STATIC
   src/engine/animation/animation_player.cpp
   src/engine/animation/animation_player.h
   src/engine/animation/animation_state.h
-  src/engine/animation/easing.cpp
-  src/engine/animation/easing.h
-  src/engine/animation/tween.h
-
-  src/engine/component/component.cpp
-  src/engine/component/component.h
-  src/engine/component/texture_component.cpp
-  src/engine/component/texture_component.h
-
-  src/engine/entity/entity.cpp
   src/engine/entity/entity.h
-  src/engine/entity/attribute.h
+  src/engine/entity/entity2d.cpp
+  src/engine/entity/entity2d.h
+  src/engine/entity/entity3d.cpp
+  src/engine/entity/entity3d.h
+  src/engine/entity/physics_entity.cpp
+  src/engine/entity/physics_entity.h
   src/engine/entity/state.h
 
   src/engine/input/action.h
@@ -182,17 +213,17 @@ add_library(engine STATIC
 
   src/engine/ui/menu.cpp
   src/engine/ui/menu.h
-  src/engine/ui/screen_fade.cpp
-  src/engine/ui/screen_fade.h
-  src/engine/ui/screen.h
-  src/engine/ui/screen_context.h
-  src/engine/ui/screen_stack.cpp
-  src/engine/ui/screen_stack.h
 
-  src/engine/scenes/scene.h
-  src/engine/scenes/scene_context.h
-  src/engine/scenes/scene_manager.cpp
-  src/engine/scenes/scene_manager.h
+  src/engine/scene/scene.h
+  src/engine/scene/scene_context.h
+  src/engine/scene/scene_layer.h
+  src/engine/scene/scene_layer_context.h
+  src/engine/scene/scene_layer_stack.cpp
+  src/engine/scene/scene_layer_stack.h
+  src/engine/scene/scene_manager.cpp
+  src/engine/scene/scene_manager.h
+  src/engine/scene/scene_transition.cpp
+  src/engine/scene/scene_transition.h
 )
 
 target_include_directories(engine PUBLIC
@@ -231,11 +262,15 @@ add_executable(Celeste-like
   src/game/entity/decorator/decorator.h
   src/game/entity/decorator/lamp.cpp
   src/game/entity/decorator/lamp.h
+  src/game/entity/decorator/pavement.cpp
+  src/game/entity/decorator/pavement.h
   src/game/entity/decorator/wire.cpp
   src/game/entity/decorator/wire.h
   src/game/entity/obstacle/obstacle.h
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
+  src/game/entity/vehicle/car.cpp
+  src/game/entity/vehicle/car.h
 
   src/game/event/player_wall_slide.h
   src/game/event/player_dash.h
@@ -245,6 +280,7 @@ add_executable(Celeste-like
   src/game/event/player_footstep.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
+  src/game/event/entity_land.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
@@ -263,6 +299,12 @@ add_executable(Celeste-like
 
   src/game/asset/autotiler.cpp
   src/game/asset/autotiler.h
+  src/game/asset/importer/binary_map_importer.cpp
+  src/game/asset/importer/binary_map_importer.h
+  src/game/asset/importer/json_player_animation_importer.cpp
+  src/game/asset/importer/json_player_animation_importer.h
+  src/game/asset/importer/json_texture_atlas_importer.cpp
+  src/game/asset/importer/json_texture_atlas_importer.h
   src/game/asset/level_asset.cpp
   src/game/asset/level_asset.h
   src/game/asset/map_asset.cpp
@@ -279,6 +321,9 @@ add_executable(Celeste-like
   src/game/map/surface.cpp
   src/game/map/surface.h
 
+  src/game/effect/hires_snow.cpp
+  src/game/effect/hires_snow.h
+
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
   src/game/scene/level_painter.cpp
@@ -289,10 +334,10 @@ add_executable(Celeste-like
   src/game/scene/particle_canvas_item.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
-  src/game/scene/title/logo_screen.cpp
-  src/game/scene/title/logo_screen.h
-  src/game/scene/title/menu_screen.cpp
-  src/game/scene/title/menu_screen.h
+  src/game/scene/title/logo_layer.cpp
+  src/game/scene/title/logo_layer.h
+  src/game/scene/title/menu_layer.cpp
+  src/game/scene/title/menu_layer.h
   src/game/scene/title/title_backdrop.cpp
   src/game/scene/title/title_backdrop.h
   src/game/scene/title/title_scene.cpp

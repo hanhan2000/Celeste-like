@@ -5,7 +5,12 @@
 #include "engine/physics/world2d.h"
 
 #include <algorithm>
-#include <cmath>
+
+namespace celeste::physics {
+
+using namespace celeste::math;
+
+CharacterController2D::~CharacterController2D() { this->detach(); }
 
 void CharacterController2D::attach(PhysicsWorld2D &world, Body2D &body) {
   if (this->world != nullptr)
@@ -15,12 +20,13 @@ void CharacterController2D::attach(PhysicsWorld2D &world, Body2D &body) {
   this->body = &body;
   this->velocity = {};
   this->grounded = false;
-  this->wasGrounded = false;
+  this->previousGrounded = false;
   this->landingSpeed = 0.0f;
+  this->hitCeiling = false;
 
   body.attach(world);
   body.setMode(BodyMode::Kinematic);
-  body.markExternallyDriven(true);
+  body.externallyDriven = true;
   world.addController(this);
 }
 
@@ -30,16 +36,9 @@ void CharacterController2D::detach() {
 
   this->world->removeController(this);
   if (this->body != nullptr)
-    this->body->markExternallyDriven(false);
+    this->body->externallyDriven = false;
   this->body = nullptr;
   this->world = nullptr;
-}
-
-bool CharacterController2D::isBlocked(const Vec2 &direction) {
-  if (this->world == nullptr || this->body == nullptr)
-    return false;
-
-  return this->world->isBlocked(*this->body, direction);
 }
 
 void CharacterController2D::step(float dt) {
@@ -51,22 +50,20 @@ void CharacterController2D::step(float dt) {
   if (this->body->getMode() != BodyMode::Kinematic || !this->body->isEnabled())
     return;
 
-  this->wasGrounded = this->grounded;
+  this->previousGrounded = this->grounded;
   this->grounded = false;
   this->landingSpeed = 0.0f;
 
-  if (this->applyGravity) {
-    const Vec2 gravity = this->world->getGravity() * this->gravityScale;
-    this->velocity.setX(this->velocity.getX() + gravity.getX() * dt);
+  const Vec2 gravity = this->world->getGravity() * this->gravityScale;
+  this->velocity.setX(this->velocity.getX() + gravity.getX() * dt);
 
-    const float gravityStep = gravity.getY() * dt;
-    if (this->velocity.getY() < this->maxFallSpeed)
-      this->velocity.setY(
-          std::min(this->velocity.getY() + gravityStep, this->maxFallSpeed));
-    else if (this->velocity.getY() > this->maxFallSpeed)
-      this->velocity.setY(
-          std::max(this->velocity.getY() + gravityStep, this->maxFallSpeed));
-  }
+  const float gravityStep = gravity.getY() * dt;
+  if (this->velocity.getY() < this->maxFallSpeed)
+    this->velocity.setY(
+        std::min(this->velocity.getY() + gravityStep, this->maxFallSpeed));
+  else if (this->velocity.getY() > this->maxFallSpeed)
+    this->velocity.setY(
+        std::max(this->velocity.getY() + gravityStep, this->maxFallSpeed));
 
   QueryFilter2D filter;
   filter.exclude = this->body;
@@ -84,7 +81,7 @@ void CharacterController2D::step(float dt) {
   if (this->world->sweepBody(*this->body, vertical, hit, filter)) {
     this->body->setPosition(this->body->getPosition() + vertical * hit.time);
     if (this->velocity.getY() > 0.0f) {
-      if (!this->wasGrounded)
+      if (!this->previousGrounded)
         this->landingSpeed = this->velocity.getY();
       this->grounded = true;
     }
@@ -96,7 +93,10 @@ void CharacterController2D::step(float dt) {
   }
 
   if (!this->grounded && this->velocity.getY() >= 0.0f) {
-    if (this->world->isBlocked(*this->body, {0.0f, 1.0f}, filter))
+    ShapeCastHit2D probeHit;
+    if (this->world->sweepBody(*this->body, {0.0f, 0.01f}, probeHit, filter))
       this->grounded = true;
   }
 }
+
+} // namespace celeste::physics

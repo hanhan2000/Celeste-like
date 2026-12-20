@@ -1,46 +1,64 @@
 #pragma once
 
-#include "engine/core/viewport.h"
-#include "engine/render/render_pipeline.h"
-#include "engine/render/render_target.h"
+#include "engine/render/render_presentation.h"
 #include "engine/render/renderer2d.h"
 #include "engine/render/renderer3d.h"
+#include "engine/render/viewport.h"
+#include "engine/rhi/types.h"
 #include "engine/service/service.h"
 
 #include <memory>
 #include <string>
 
-class RenderSpace;
-struct RenderFrame;
+namespace celeste::rhi {
+class RenderDevice;
+class CommandList;
+}
 
-class RenderService : public Service {
+namespace celeste::window {
+class Window;
+}
+
+namespace celeste::render {
+
+class RenderSpace;
+class RenderPipeline;
+struct RenderViews;
+
+
+class RenderService : public service::Service {
 private:
+  std::unique_ptr<rhi::RenderDevice> device;
+  std::unique_ptr<rhi::CommandList> commandList;
+  rhi::SwapChainHandle swapChain;
+
   Renderer2D renderer2D;
   Renderer3D renderer3D;
 
-  RenderTarget target3D;
-  RenderTarget target2D;
-
   std::unique_ptr<Viewport> viewport;
+  std::unique_ptr<RenderPipeline> activePipeline;
 
-  std::unique_ptr<RenderPipeline> pipeline2D;
-  std::unique_ptr<RenderPipeline> pipelineForward;
-  RenderPipeline *activePipeline = nullptr;
+  bool recording = false;
 
   std::string assetRoot;
-  Window *window = nullptr;
+  window::Window *window = nullptr;
+
+  std::unique_ptr<RenderPipeline> createPipeline(RenderPipelineType type);
 
 public:
   explicit RenderService(std::string assetRoot);
-  ~RenderService() override = default;
+  ~RenderService() override;
 
-  bool initialize(ServiceHost &host) override;
+  bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
-  bool setViewportConfig(const ViewportConfig &config);
-  void setPipeline(RenderPipelineType type);
+  bool setPresentation(const RenderPresentation &presentation);
 
-  void beginFrame();
-  void render(RenderSpace &space, const RenderFrame &frame);
-  void endFrame(float sceneFadeAlpha = 0.0f);
+  void render(RenderSpace &space, const RenderViews &views,
+              RenderSpace *overlaySpace);
+  void endFrame();
+
+  rhi::RenderDevice &getDevice();
 };
+
+} // namespace celeste::render

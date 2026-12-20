@@ -3,15 +3,19 @@
 #include "engine/event/event.h"
 #include "engine/math/vec.h"
 
-class PlayerDashEvent : public Event {
+namespace celeste::game {
+
+class PlayerDashEvent : public event::Event {
 private:
-  Vec2 direction;
+  math::Vec2 direction;
   bool dashB = false;
 
 public:
-  PlayerDashEvent(const Vec2 &direction, bool dashB)
+  PlayerDashEvent(const math::Vec2 &direction, bool dashB)
       : direction(direction), dashB(dashB) {}
 
-  const Vec2 &getDirection() const { return this->direction; }
+  const math::Vec2 &getDirection() const { return this->direction; }
   bool isDashB() const { return this->dashB; }
 };
+
+} // namespace celeste::game

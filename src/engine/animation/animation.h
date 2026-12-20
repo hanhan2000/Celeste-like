@@ -6,27 +6,29 @@
 #include <string>
 #include <vector>
 
+namespace celeste::animation {
+
 class Frame {
 protected:
   float in = 0.0f;
   float out = 0.0f;
 
-  Subtexture subtexture;
+  asset::Subtexture subtexture;
 
 public:
   virtual ~Frame() = default;
 
-  Frame(float in, float out, Subtexture subtexture)
+  Frame(float in, float out, asset::Subtexture subtexture)
       : in(in), out(out), subtexture(subtexture) {}
 
-  Subtexture getSubtexture() const { return this->subtexture; }
+  asset::Subtexture getSubtexture() const { return this->subtexture; }
 
   float getIn() const { return this->in; }
 
   float getOut() const { return this->out; }
 };
 
-class Animation : public Asset {
+class Animation : public asset::Asset {
 protected:
   std::vector<std::unique_ptr<Frame>> frames;
 
@@ -44,13 +46,4 @@ public:
   bool isLoop() const;
 };
 
-class SimpleAnimation : public Animation {
-private:
-  std::shared_ptr<Texture> texture;
-
-public:
-  SimpleAnimation() = default;
-  ~SimpleAnimation() override = default;
-
-  bool load(AssetManager &assetManager, const std::string &path) override;
-};
+} // namespace celeste::animation

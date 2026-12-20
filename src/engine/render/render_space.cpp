@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace celeste::render {
+
 void RenderSpace::addCanvasItem(CanvasItem *item) {
   if (item == nullptr)
     return;
@@ -62,13 +64,20 @@ RenderLighting RenderSpace::getLighting() const {
     if (light == nullptr)
       continue;
 
-    lighting.lightDirection = light->getDirection().normalized();
-    lighting.lightColor =
-        light->getColor() * light->getIntensity();
-    lighting.hasDirectional = true;
-    lighting.castShadow = light->castsShadow();
-    break;
+    if (lighting.directionalLightCount >= MAX_DIRECTIONAL_LIGHTS)
+      break;
+
+    const int index = lighting.directionalLightCount++;
+    DirectionalLightData &data = lighting.directionalLights[index];
+    data.direction = light->getDirection().normalized();
+    data.color = light->getColor() * light->getIntensity();
+    data.castShadow = light->castsShadow();
+
+    if (data.castShadow && lighting.shadowLightIndex < 0)
+      lighting.shadowLightIndex = index;
   }
 
   return lighting;
 }
+
+} // namespace celeste::render

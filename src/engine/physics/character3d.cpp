@@ -5,7 +5,12 @@
 #include "engine/physics/world3d.h"
 
 #include <algorithm>
-#include <cmath>
+
+namespace celeste::physics {
+
+using namespace celeste::math;
+
+CharacterController3D::~CharacterController3D() { this->detach(); }
 
 void CharacterController3D::attach(PhysicsWorld3D &world, Body3D &body) {
   if (this->world != nullptr)
@@ -15,12 +20,13 @@ void CharacterController3D::attach(PhysicsWorld3D &world, Body3D &body) {
   this->body = &body;
   this->velocity = {};
   this->grounded = false;
-  this->wasGrounded = false;
+  this->previousGrounded = false;
   this->landingSpeed = 0.0f;
+  this->hitCeiling = false;
 
   body.attach(world);
   body.setMode(BodyMode::Kinematic);
-  body.markExternallyDriven(true);
+  body.externallyDriven = true;
   world.addController(this);
 }
 
@@ -30,41 +36,35 @@ void CharacterController3D::detach() {
 
   this->world->removeController(this);
   if (this->body != nullptr)
-    this->body->markExternallyDriven(false);
+    this->body->externallyDriven = false;
   this->body = nullptr;
   this->world = nullptr;
-}
-
-bool CharacterController3D::isBlocked(const Vec3 &direction) {
-  if (this->world == nullptr || this->body == nullptr)
-    return false;
-
-  return this->world->isBlocked(*this->body, direction);
 }
 
 void CharacterController3D::step(float dt) {
   if (this->world == nullptr || this->body == nullptr)
     return;
+
+  this->hitCeiling = false;
+
   if (this->body->getMode() != BodyMode::Kinematic || !this->body->isEnabled())
     return;
 
-  this->wasGrounded = this->grounded;
+  this->previousGrounded = this->grounded;
   this->grounded = false;
   this->landingSpeed = 0.0f;
 
-  if (this->applyGravity) {
-    const Vec3 gravity = this->world->getGravity() * this->gravityScale;
-    this->velocity.x += gravity.x * dt;
-    this->velocity.z += gravity.z * dt;
+  const Vec3 gravity = this->world->getGravity() * this->gravityScale;
+  this->velocity.x += gravity.x * dt;
+  this->velocity.z += gravity.z * dt;
 
-    const float gravityStep = gravity.y * dt;
-    if (this->velocity.y < this->maxFallSpeed)
-      this->velocity.y =
-          std::min(this->velocity.y + gravityStep, this->maxFallSpeed);
-    else if (this->velocity.y > this->maxFallSpeed)
-      this->velocity.y =
-          std::max(this->velocity.y + gravityStep, this->maxFallSpeed);
-  }
+  const float gravityStep = gravity.y * dt;
+  if (this->velocity.y < this->maxFallSpeed)
+    this->velocity.y =
+        std::min(this->velocity.y + gravityStep, this->maxFallSpeed);
+  else if (this->velocity.y > this->maxFallSpeed)
+    this->velocity.y =
+        std::max(this->velocity.y + gravityStep, this->maxFallSpeed);
 
   QueryFilter3D filter;
   filter.exclude = this->body;
@@ -90,17 +90,23 @@ void CharacterController3D::step(float dt) {
   if (this->world->sweepBody(*this->body, yMotion, hit, filter)) {
     this->body->setPosition(this->body->getPosition() + yMotion * hit.time);
     if (this->velocity.y > 0.0f) {
-      if (!this->wasGrounded)
+      if (!this->previousGrounded)
         this->landingSpeed = this->velocity.y;
       this->grounded = true;
     }
+    if (this->velocity.y < 0.0f)
+      this->hitCeiling = true;
     this->velocity.y = 0.0f;
   } else {
     this->body->setPosition(this->body->getPosition() + yMotion);
   }
 
   if (!this->grounded && this->velocity.y >= 0.0f) {
-    if (this->world->isBlocked(*this->body, {0.0f, 1.0f, 0.0f}, filter))
+    ShapeCastHit3D probeHit;
+    if (this->world->sweepBody(*this->body, {0.0f, 0.01f, 0.0f}, probeHit,
+                               filter))
       this->grounded = true;
   }
 }
+
+} // namespace celeste::physics

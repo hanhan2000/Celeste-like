@@ -6,17 +6,19 @@
 
 #include <vector>
 
+namespace celeste::game {
+
 struct ParticleType {
   enum class FadeMode { None, Late };
   enum class ColorMode { Static, Blink };
 
-  std::vector<Subtexture> frames;
+  std::vector<asset::Subtexture> frames;
 
-  Color color = Color::WHITE;
-  Color color2 = Color::WHITE;
+  render::Color color = render::Color::WHITE;
+  render::Color color2 = render::Color::WHITE;
   ColorMode colorMode = ColorMode::Static;
 
-  Vec2 acceleration;
+  math::Vec2 acceleration;
 
   float directionRange = 0.0f;
 
@@ -34,3 +36,5 @@ struct ParticleType {
 
   FadeMode fadeMode = FadeMode::None;
 };
+
+} // namespace celeste::game

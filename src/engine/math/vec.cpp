@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+namespace celeste::math {
+
 Vec2::Vec2(float x, float y) : x(x), y(y) {}
 
 Vec2 Vec2::operator+(const Vec2 &other) const {
@@ -116,3 +118,5 @@ Vec3 Vec3::cross(const Vec3 &a, const Vec3 &b) {
 Vec3 operator*(float scalar, const Vec3 &vector) {
   return vector * scalar;
 }
+
+} // namespace celeste::math

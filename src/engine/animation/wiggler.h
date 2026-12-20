@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+namespace celeste::animation {
+
 class Wiggler {
 private:
   float counter = 0.0f;
@@ -43,3 +45,5 @@ public:
 
   float getValue() const { return this->value; }
 };
+
+} // namespace celeste::animation

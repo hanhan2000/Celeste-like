@@ -1,10 +1,17 @@
 #pragma once
 
+#include "engine/event/event_manager.h"
+
 #include <random>
+#include <vector>
+
+namespace celeste::particle {
+class ParticleManager;
+}
+
+namespace celeste::game {
 
 class EntityLandEvent;
-class EventManager;
-class ParticleManager;
 class ParticlePresets;
 class PlayerDashParticleEvent;
 class PlayerWallSlideEvent;
@@ -13,10 +20,12 @@ class SnowWallLandEvent;
 
 class ParticleListener {
 private:
-  ParticleManager &particles;
+  particle::ParticleManager &particles;
   ParticlePresets &presets;
 
   std::mt19937 &random;
+
+  std::vector<event::EventManager::Subscription> subscriptions;
 
   void onEntityLand(const EntityLandEvent &event);
 
@@ -29,8 +38,10 @@ private:
   void onSnowWallLand(const SnowWallLandEvent &event);
 
 public:
-  ParticleListener(ParticleManager &particles, ParticlePresets &presets,
+  ParticleListener(particle::ParticleManager &particles, ParticlePresets &presets,
                    std::mt19937 &random);
 
-  void subscribe(EventManager &events);
+  void subscribe(event::EventManager &events);
 };
+
+} // namespace celeste::game

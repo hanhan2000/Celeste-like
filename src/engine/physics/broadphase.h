@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace celeste::physics {
+
 class SpatialHash2D {
 private:
   struct Cell {
@@ -19,10 +21,8 @@ private:
 
   struct CellHash {
     std::size_t operator()(const Cell &cell) const {
-      const std::uint64_t x =
-          static_cast<std::uint32_t>(cell.x) * 73856093u;
-      const std::uint64_t y =
-          static_cast<std::uint32_t>(cell.y) * 19349663u;
+      const std::uint64_t x = static_cast<std::uint32_t>(cell.x) * 73856093u;
+      const std::uint64_t y = static_cast<std::uint32_t>(cell.y) * 19349663u;
       return static_cast<std::size_t>(x ^ (y << 1));
     }
   };
@@ -52,12 +52,9 @@ private:
 
   struct CellHash {
     std::size_t operator()(const Cell &cell) const {
-      const std::uint64_t x =
-          static_cast<std::uint32_t>(cell.x) * 73856093u;
-      const std::uint64_t y =
-          static_cast<std::uint32_t>(cell.y) * 19349663u;
-      const std::uint64_t z =
-          static_cast<std::uint32_t>(cell.z) * 83492791u;
+      const std::uint64_t x = static_cast<std::uint32_t>(cell.x) * 73856093u;
+      const std::uint64_t y = static_cast<std::uint32_t>(cell.y) * 19349663u;
+      const std::uint64_t z = static_cast<std::uint32_t>(cell.z) * 83492791u;
       return static_cast<std::size_t>(x ^ (y << 1) ^ (z << 2));
     }
   };
@@ -72,3 +69,5 @@ public:
   void insert(int proxy, const AABB3D &bounds);
   void query(const AABB3D &bounds, std::vector<int> &result) const;
 };
+
+} // namespace celeste::physics

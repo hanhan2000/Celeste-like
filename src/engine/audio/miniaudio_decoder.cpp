@@ -1,6 +1,6 @@
 #include "engine/audio/miniaudio_decoder.h"
 
-#include "engine/audio/audio_clip.h"
+#include "engine/audio/audio_source.h"
 
 #include <cstddef>
 #include <cstdio>
@@ -9,17 +9,19 @@
 
 #include <miniaudio.h>
 
-bool MiniaudioDecoder::decode(const AudioClip &clip, AudioBuffer &buffer) {
-  if (clip.getSize() == 0)
+namespace celeste::audio {
+
+bool MiniaudioDecoder::decode(const AudioSource &source, AudioBuffer &buffer) {
+  if (source.getData() == nullptr || source.getSize() == 0)
     return false;
 
   ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
   ma_decoder decoder;
 
-  if (ma_decoder_init_memory(clip.getData(), clip.getSize(), &config,
+  if (ma_decoder_init_memory(source.getData(), source.getSize(), &config,
                              &decoder) != MA_SUCCESS) {
     std::fprintf(stderr, "音频解码器初始化失败: %s\n",
-                 clip.getSourcePath().c_str());
+                 source.getKey().c_str());
     return false;
   }
 
@@ -31,7 +33,7 @@ bool MiniaudioDecoder::decode(const AudioClip &clip, AudioBuffer &buffer) {
 
   if (format != ma_format_f32 || channels == 0 || sampleRate == 0) {
     std::fprintf(stderr, "音频格式不支持: %s\n",
-                 clip.getSourcePath().c_str());
+                 source.getKey().c_str());
     ma_decoder_uninit(&decoder);
     return false;
   }
@@ -69,7 +71,7 @@ bool MiniaudioDecoder::decode(const AudioClip &clip, AudioBuffer &buffer) {
   ma_decoder_uninit(&decoder);
 
   if (!ok || samples.empty()) {
-    std::fprintf(stderr, "音频解码失败: %s\n", clip.getSourcePath().c_str());
+    std::fprintf(stderr, "音频解码失败: %s\n", source.getKey().c_str());
     return false;
   }
 
@@ -81,3 +83,5 @@ bool MiniaudioDecoder::decode(const AudioClip &clip, AudioBuffer &buffer) {
 
   return true;
 }
+
+} // namespace celeste::audio

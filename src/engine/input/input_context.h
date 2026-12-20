@@ -2,6 +2,8 @@
 
 #include "engine/input/mapping.h"
 
+namespace celeste::input {
+
 class InputContext {
 private:
   InputMapping mapping;
@@ -17,3 +19,5 @@ public:
 
   void releaseAll() { this->mapping.releaseAll(); }
 };
+
+} // namespace celeste::input

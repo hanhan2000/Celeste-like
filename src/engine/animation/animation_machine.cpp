@@ -2,6 +2,8 @@
 
 #include <utility>
 
+namespace celeste::animation {
+
 void AnimationStateMachine::addState(AnimationState state) {
   this->states.insert_or_assign(state.name, std::move(state));
 }
@@ -100,3 +102,5 @@ const Frame *AnimationStateMachine::getCurrentFrame() const {
 const std::string &AnimationStateMachine::getCurrentState() const {
   return this->currentState;
 }
+
+} // namespace celeste::animation

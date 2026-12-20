@@ -2,6 +2,8 @@
 
 #include "game/particle/particle_type.h"
 
+namespace celeste::game {
+
 class TextureAtlas;
 
 class ParticlePresets {
@@ -21,3 +23,5 @@ public:
   const ParticleType &getDashA() const { return this->dashA; }
   const ParticleType &getDashB() const { return this->dashB; }
 };
+
+} // namespace celeste::game

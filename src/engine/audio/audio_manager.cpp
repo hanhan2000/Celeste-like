@@ -1,11 +1,25 @@
 #include "engine/audio/audio_manager.h"
 
 #include "engine/audio/audio_clip.h"
+#include "engine/audio/audio_source.h"
 #include "engine/audio/default_audio_backend.h"
 
 #include <cstdio>
 #include <memory>
 #include <utility>
+
+namespace celeste::audio {
+
+using namespace celeste::service;
+
+namespace {
+
+AudioSource makeSource(const AudioClip &clip) {
+  return AudioSource(clip.getData(), clip.getSize(), clip.getSourcePath(),
+                     clip.weak_from_this().lock());
+}
+
+} // namespace
 
 AudioManager::AudioManager(AudioBackendFactory factory)
     : factory(std::move(factory)) {}
@@ -50,7 +64,7 @@ bool AudioManager::preload(const AudioClip &clip) {
   if (!this->available || this->backend == nullptr)
     return false;
 
-  return this->backend->preload(clip);
+  return this->backend->preload(makeSource(clip));
 }
 
 AudioHandle AudioManager::play(const AudioClip &clip,
@@ -58,7 +72,7 @@ AudioHandle AudioManager::play(const AudioClip &clip,
   if (!this->available || this->backend == nullptr)
     return INVALID_AUDIO_HANDLE;
 
-  return this->backend->play(clip, options);
+  return this->backend->play(makeSource(clip), options);
 }
 
 void AudioManager::stop(AudioHandle handle) {
@@ -130,3 +144,5 @@ void AudioManager::update() {
   if (this->backend != nullptr)
     this->backend->update();
 }
+
+} // namespace celeste::audio

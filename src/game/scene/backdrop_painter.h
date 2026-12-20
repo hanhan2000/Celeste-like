@@ -8,10 +8,12 @@
 
 #include <vector>
 
-class BackdropPainter : public CanvasItem {
+namespace celeste::game {
+
+class BackdropPainter : public render::CanvasItem {
 private:
   struct Layer {
-    Subtexture frame;
+    asset::Subtexture frame;
 
     float x = 0.0f;
     float y = 0.0f;
@@ -30,7 +32,7 @@ private:
 
   static float wrap(float value, float period);
 
-  void drawLayers(Canvas2D &canvas, const View2D &view,
+  void drawLayers(render::Canvas2D &canvas, const render::View2D &view,
                   const std::vector<Layer> &layers, int depth) const;
 
 public:
@@ -40,5 +42,7 @@ public:
             const std::vector<StyleLayerData> &foregrounds,
             const TextureAtlas &atlas);
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

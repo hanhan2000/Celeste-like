@@ -3,20 +3,27 @@
 #include <memory>
 #include <vector>
 
+namespace celeste::rhi {
+class CommandList;
+class RenderDevice;
+}
+
+namespace celeste::render {
+
 class RenderSpace;
 class RenderTarget;
-struct RenderFrame;
+
+struct RenderViews;
+struct ViewportConfig;
+
 
 struct RenderContext {
   RenderSpace &space;
-  const RenderFrame &frame;
-  RenderTarget *target3D = nullptr;
-  RenderTarget *target2D = nullptr;
+  const RenderViews &views;
+  RenderSpace *overlaySpace = nullptr;
   RenderTarget *finalTarget = nullptr;
-  int width = 0;
-  int height = 0;
-  float renderScale = 1.0f;
-  bool pixelSnap = true;
+  const ViewportConfig *viewport = nullptr;
+  rhi::CommandList &commandList;
 };
 
 class RenderPass {
@@ -34,13 +41,25 @@ class RenderPipeline {
 private:
   std::vector<std::unique_ptr<RenderPass>> passes;
 
-public:
+protected:
   void addPass(std::unique_ptr<RenderPass> pass) {
     this->passes.push_back(std::move(pass));
   }
 
-  void execute(RenderContext &context) {
+  void clearPasses() { this->passes.clear(); }
+
+  void executePasses(RenderContext &context) {
     for (auto &pass : this->passes)
       pass->execute(context);
   }
+
+public:
+  virtual ~RenderPipeline() = default;
+
+  virtual bool create(rhi::RenderDevice &device,
+                      const ViewportConfig &config) = 0;
+
+  virtual void execute(RenderContext &context) = 0;
 };
+
+} // namespace celeste::render

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace celeste::animation {
+
 struct AnimationState {
   std::string name;
 
@@ -36,3 +38,5 @@ struct AnimationTransition {
 
   std::vector<AnimationCondition> conditions;
 };
+
+} // namespace celeste::animation

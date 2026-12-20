@@ -7,8 +7,13 @@
 #include <string>
 #include <vector>
 
-class Renderer2D;
+namespace celeste::asset {
 class BitmapFont;
+}
+
+namespace celeste::render {
+
+class Renderer2D;
 class CanvasItem;
 
 class Canvas2D {
@@ -58,28 +63,30 @@ public:
 
   void setAlpha(float alpha);
 
-  void draw(unsigned int texture, float x, float y, float width, float height,
-            const Color &color = Color::WHITE, int depth = 0);
+  void draw(const asset::Texture &texture, float x, float y, float width,
+            float height, const Color &color = Color::WHITE, int depth = 0);
 
-  void draw(const Subtexture &subtexture, float x, float y,
+  void draw(const asset::Subtexture &subtexture, float x, float y,
             const Color &color = Color::WHITE, int depth = 0);
 
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
 
-  void drawString(const BitmapFont &font, const std::string &text, float x,
+  void drawString(const asset::BitmapFont &font, const std::string &text, float x,
                   float y, const Color &color = Color::WHITE, int depth = 0);
 
-  void drawRotated(const Subtexture &subtexture, float centerX, float centerY,
+  void drawRotated(const asset::Subtexture &subtexture, float centerX, float centerY,
                    float angle, const Color &color = Color::WHITE,
                    int depth = 0);
 
-  float measureString(const BitmapFont &font, const std::string &text) const;
+  float measureString(const asset::BitmapFont &font, const std::string &text) const;
 
-  void drawRegion(unsigned int texture, float x, float y, float width,
+  void drawRegion(const asset::Texture &texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,
                   const Color &color = Color::WHITE, int depth = 0);
 
   void drawLine(float x1, float y1, float x2, float y2, float width,
                 const Color &color = Color::WHITE, int depth = 0);
 };
+
+} // namespace celeste::render

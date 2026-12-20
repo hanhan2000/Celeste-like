@@ -14,6 +14,13 @@
 
 #include <cstddef>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::audio;
+using namespace celeste::event;
+using namespace celeste::math;
+
 namespace {
 
 constexpr float PLAYER_SFX_VOLUME = 0.4f;
@@ -112,16 +119,17 @@ AudioClip *SoundListener::load(AssetManager &assets, const char *path) {
 }
 
 void SoundListener::subscribe(EventManager &events) {
-  events.subscribe<PlayerJumpEvent>(
-      [this](const PlayerJumpEvent &event) { this->onPlayerJump(event); });
-  events.subscribe<PlayerDashEvent>(
-      [this](const PlayerDashEvent &event) { this->onPlayerDash(event); });
-  events.subscribe<PlayerDuckEvent>(
-      [this](const PlayerDuckEvent &event) { this->onPlayerDuck(event); });
-  events.subscribe<PlayerFootstepEvent>(
+  this->subscriptions.clear();
+  this->subscriptions.push_back(events.subscribe<PlayerJumpEvent>(
+      [this](const PlayerJumpEvent &event) { this->onPlayerJump(event); }));
+  this->subscriptions.push_back(events.subscribe<PlayerDashEvent>(
+      [this](const PlayerDashEvent &event) { this->onPlayerDash(event); }));
+  this->subscriptions.push_back(events.subscribe<PlayerDuckEvent>(
+      [this](const PlayerDuckEvent &event) { this->onPlayerDuck(event); }));
+  this->subscriptions.push_back(events.subscribe<PlayerFootstepEvent>(
       [this](const PlayerFootstepEvent &event) {
         this->onPlayerFootstep(event);
-      });
+      }));
 }
 
 void SoundListener::onPlayerDash(const PlayerDashEvent &event) {
@@ -204,3 +212,5 @@ void SoundListener::onPlayerJump(const PlayerJumpEvent &event) {
 
   this->audio.play(*clip, AudioPlayOptions{.volume = PLAYER_SFX_VOLUME});
 }
+
+} // namespace celeste::game

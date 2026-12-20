@@ -10,13 +10,14 @@
 #include <utility>
 #include <vector>
 
+namespace celeste::service {
+
 class ServiceHost {
 private:
   enum class State {
     Registered,
     Initializing,
     Initialized,
-    Failed,
   };
 
   struct Entry {
@@ -107,3 +108,5 @@ public:
 
   void shutdown();
 };
+
+} // namespace celeste::service

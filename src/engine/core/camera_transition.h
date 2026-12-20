@@ -1,15 +1,17 @@
 #pragma once
 
-#include "engine/animation/tween.h"
+#include "engine/core/tween.h"
 #include "engine/math/vec.h"
+
+namespace celeste::core {
 
 class CameraTransition {
 private:
-  Tween<Vec2> tween;
-  Vec2 targetPosition;
+  Tween<math::Vec2> tween;
+  math::Vec2 targetPosition;
 
 public:
-  void start(const Vec2 &start, const Vec2 &target, float duration);
+  void start(const math::Vec2 &start, const math::Vec2 &target, float duration);
 
   void stop();
 
@@ -17,5 +19,7 @@ public:
 
   bool isActive() const;
 
-  Vec2 getPosition() const;
+  math::Vec2 getPosition() const;
 };
+
+} // namespace celeste::core

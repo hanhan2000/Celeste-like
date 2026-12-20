@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstdint>
 
+namespace celeste::physics {
+
 enum class BodyMode {
   Static,
   Dynamic,
@@ -16,8 +18,7 @@ struct CollisionFilter {
   uint32_t mask = 0xFFFFFFFFu;
 
   bool collidesWith(const CollisionFilter &other) const {
-    return (this->layer & other.mask) != 0u &&
-           (other.layer & this->mask) != 0u;
+    return (this->layer & other.mask) != 0u && (other.layer & this->mask) != 0u;
   }
 };
 
@@ -27,8 +28,8 @@ struct PhysicsMaterial {
 };
 
 struct AABB2D {
-  Vec2 min;
-  Vec2 max;
+  math::Vec2 min;
+  math::Vec2 max;
 
   bool overlaps(const AABB2D &other) const {
     return this->min.getX() < other.max.getX() &&
@@ -37,7 +38,7 @@ struct AABB2D {
            this->max.getY() > other.min.getY();
   }
 
-  void expand(const Vec2 &point) {
+  void expand(const math::Vec2 &point) {
     this->min.setX(std::min(this->min.getX(), point.getX()));
     this->min.setY(std::min(this->min.getY(), point.getY()));
     this->max.setX(std::max(this->max.getX(), point.getX()));
@@ -53,16 +54,16 @@ struct AABB2D {
 };
 
 struct AABB3D {
-  Vec3 min;
-  Vec3 max;
+  math::Vec3 min;
+  math::Vec3 max;
 
   bool overlaps(const AABB3D &other) const {
-    return this->min.x < other.max.x && this->max.x > other.min.x &&
-           this->min.y < other.max.y && this->max.y > other.min.y &&
-           this->min.z < other.max.z && this->max.z > other.min.z;
+    return this->min.x<other.max.x &&this->max.x> other.min.x &&
+           this->min.y<other.max.y &&this->max.y> other.min.y &&
+           this->min.z<other.max.z &&this->max.z> other.min.z;
   }
 
-  void expand(const Vec3 &point) {
+  void expand(const math::Vec3 &point) {
     this->min.x = std::min(this->min.x, point.x);
     this->min.y = std::min(this->min.y, point.y);
     this->min.z = std::min(this->min.z, point.z);
@@ -80,3 +81,5 @@ struct AABB3D {
     this->max.z = std::max(this->max.z, other.max.z);
   }
 };
+
+} // namespace celeste::physics

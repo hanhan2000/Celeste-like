@@ -2,10 +2,14 @@
 
 #include "engine/math/vec.h"
 
+namespace celeste::physics {
+
 class Body2D;
 class Collider2D;
 class Body3D;
 class Collider3D;
+class PhysicsWorld2D;
+class PhysicsWorld3D;
 
 enum class ContactPhase {
   Begin,
@@ -19,8 +23,8 @@ struct Contact2D {
   Collider2D *ca = nullptr;
   Collider2D *cb = nullptr;
 
-  Vec2 normal;
-  Vec2 point;
+  math::Vec2 normal;
+  math::Vec2 point;
   float penetration = 0.0f;
   float friction = 0.5f;
   float restitution = 0.0f;
@@ -33,8 +37,8 @@ struct Contact3D {
   Collider3D *ca = nullptr;
   Collider3D *cb = nullptr;
 
-  Vec3 normal;
-  Vec3 point;
+  math::Vec3 normal;
+  math::Vec3 point;
   float penetration = 0.0f;
   float friction = 0.5f;
   float restitution = 0.0f;
@@ -42,17 +46,29 @@ struct Contact3D {
 };
 
 class PhysicsListener2D {
+  friend class PhysicsWorld2D;
+
+private:
+  PhysicsWorld2D *world = nullptr;
+
 public:
-  virtual ~PhysicsListener2D() = default;
+  virtual ~PhysicsListener2D();
 
   virtual void onContact(ContactPhase phase, const Contact2D &contact) {}
   virtual void onTrigger(ContactPhase phase, const Contact2D &contact) {}
 };
 
 class PhysicsListener3D {
+  friend class PhysicsWorld3D;
+
+private:
+  PhysicsWorld3D *world = nullptr;
+
 public:
-  virtual ~PhysicsListener3D() = default;
+  virtual ~PhysicsListener3D();
 
   virtual void onContact(ContactPhase phase, const Contact3D &contact) {}
   virtual void onTrigger(ContactPhase phase, const Contact3D &contact) {}
 };
+
+} // namespace celeste::physics

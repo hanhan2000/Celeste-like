@@ -2,6 +2,8 @@
 
 #include "engine/engine.h"
 
+namespace celeste::game {
+
 class Game : public Engine {
 public:
   Game();
@@ -9,3 +11,5 @@ public:
 protected:
   void onStartup() override;
 };
+
+} // namespace celeste::game

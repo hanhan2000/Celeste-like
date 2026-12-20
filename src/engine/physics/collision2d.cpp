@@ -1,11 +1,14 @@
 #include "engine/physics/collision2d.h"
 
-#include "engine/physics/sweep.h"
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <vector>
+
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
 
 namespace {
 
@@ -20,16 +23,14 @@ Vec2 rotateVector(const Vec2 &vector, float angle) {
 
 Vec2 supportWorld(const Shape2D &shape, const Transform2D &transform,
                   const Vec2 &direction) {
-  const Vec2 localDirection =
-      rotateVector(direction, -transform.getRotation());
+  const Vec2 localDirection = rotateVector(direction, -transform.getRotation());
   const Vec2 localSupport = shape.support(localDirection);
   return transform.getPosition() +
          rotateVector(localSupport, transform.getRotation());
 }
 
-Vec2 supportMinkowski(const Shape2D &a, const Transform2D &ta,
-                      const Shape2D &b, const Transform2D &tb,
-                      const Vec2 &direction) {
+Vec2 supportMinkowski(const Shape2D &a, const Transform2D &ta, const Shape2D &b,
+                      const Transform2D &tb, const Vec2 &direction) {
   return supportWorld(a, ta, direction) -
          supportWorld(b, tb, direction * -1.0f);
 }
@@ -66,8 +67,8 @@ bool originInsideTriangle(const Vec2 &a, const Vec2 &b, const Vec2 &c) {
          (c1 <= EPSILON && c2 <= EPSILON && c3 <= EPSILON);
 }
 
-Gjk2DResult gjk2D(const Shape2D &a, const Transform2D &ta,
-                  const Shape2D &b, const Transform2D &tb) {
+Gjk2DResult gjk2D(const Shape2D &a, const Transform2D &ta, const Shape2D &b,
+                  const Transform2D &tb) {
   Gjk2DResult result;
 
   Vec2 direction = tb.getPosition() - ta.getPosition();
@@ -208,8 +209,7 @@ bool epa2D(const Gjk2DResult &gjk, const Shape2D &a, const Transform2D &ta,
       }
     }
 
-    const Vec2 support =
-        supportMinkowski(a, ta, b, tb, bestNormal);
+    const Vec2 support = supportMinkowski(a, ta, b, tb, bestNormal);
     const float advance = Vec2::dot(support, bestNormal) - bestDistance;
 
     if (advance <= 0.0001f || iteration == 63) {
@@ -226,34 +226,106 @@ bool epa2D(const Gjk2DResult &gjk, const Shape2D &a, const Transform2D &ta,
   return false;
 }
 
-} // namespace
+struct SweepHit2D {
+  bool hit = false;
+  float time = 1.0f;
+  Vec2 normal;
+  Vec2 topLeft;
+};
 
-void CollisionDispatcher2D::registerPair(std::type_index a,
-                                         std::type_index b, CollideFn fn) {
-  this->handlers[{a, b}] = [fn](const Shape2D &shapeA, const Transform2D &ta,
-                                const Shape2D &shapeB,
-                                const Transform2D &tb) {
-    return fn(shapeA, ta, shapeB, tb);
-  };
-}
+SweepHit2D sweepAABB(const Vec2 &from, const Vec2 &size, const Vec2 &motion,
+                     const Vec2 &otherTopLeft, const Vec2 &otherSize) {
+  SweepHit2D result;
 
-std::optional<Manifold2D> CollisionDispatcher2D::collide(
-    const Shape2D &a, const Transform2D &ta, const Shape2D &b,
-    const Transform2D &tb) const {
-  const auto handler = this->handlers.find({typeid(a), typeid(b)});
-  if (handler != this->handlers.end())
-    return handler->second(a, ta, b, tb);
+  if (motion.getX() == 0.0f && motion.getY() == 0.0f)
+    return result;
 
-  const auto reversed = this->handlers.find({typeid(b), typeid(a)});
-  if (reversed != this->handlers.end()) {
-    std::optional<Manifold2D> manifold = reversed->second(b, tb, a, ta);
-    if (manifold.has_value())
-      manifold->normal = manifold->normal * -1.0f;
-    return manifold;
+  const Vec2 fromMax = from + size;
+  const Vec2 otherMin = otherTopLeft;
+  const Vec2 otherMax = otherTopLeft + otherSize;
+
+  float entry = -std::numeric_limits<float>::infinity();
+  float exit = 1.0f;
+  int axis = -1;
+
+  if (motion.getX() == 0.0f) {
+    if (fromMax.getX() <= otherMin.getX() || from.getX() >= otherMax.getX())
+      return result;
+  } else {
+    const float entryDistance = motion.getX() > 0.0f
+                                    ? otherMin.getX() - fromMax.getX()
+                                    : otherMax.getX() - from.getX();
+    const float exitDistance = motion.getX() > 0.0f
+                                   ? otherMax.getX() - from.getX()
+                                   : otherMin.getX() - fromMax.getX();
+    const float axisEntry = entryDistance / motion.getX();
+    const float axisExit = exitDistance / motion.getX();
+
+    if (axisEntry > entry) {
+      entry = axisEntry;
+      axis = 0;
+    }
+
+    exit = std::min(exit, axisExit);
+
+    if (entry > exit)
+      return result;
   }
 
-  return collideConvex2D(a, ta, b, tb);
+  if (motion.getY() == 0.0f) {
+    if (fromMax.getY() <= otherMin.getY() || from.getY() >= otherMax.getY())
+      return result;
+  } else {
+    const float entryDistance = motion.getY() > 0.0f
+                                    ? otherMin.getY() - fromMax.getY()
+                                    : otherMax.getY() - from.getY();
+    const float exitDistance = motion.getY() > 0.0f
+                                   ? otherMax.getY() - from.getY()
+                                   : otherMin.getY() - fromMax.getY();
+    const float axisEntry = entryDistance / motion.getY();
+    const float axisExit = exitDistance / motion.getY();
+
+    if (axisEntry > entry) {
+      entry = axisEntry;
+      axis = 1;
+    }
+
+    exit = std::min(exit, axisExit);
+
+    if (entry > exit)
+      return result;
+  }
+
+  if (exit <= 0.0f || entry > 1.0f)
+    return result;
+
+  const bool overlap = entry < 0.0f;
+  const float time = overlap ? 0.0f : entry;
+
+  result.hit = true;
+  result.time = time;
+  result.topLeft = from + motion * time;
+
+  if (axis == 0)
+    result.normal = motion.getX() > 0.0f ? Vec2{-1.0f, 0.0f} : Vec2{1.0f, 0.0f};
+  else
+    result.normal = motion.getY() > 0.0f ? Vec2{0.0f, -1.0f} : Vec2{0.0f, 1.0f};
+
+  if (overlap)
+    return result;
+
+  if (axis == 0) {
+    result.topLeft.setX(motion.getX() > 0.0f ? otherMin.getX() - size.getX()
+                                             : otherMax.getX());
+  } else {
+    result.topLeft.setY(motion.getY() > 0.0f ? otherMin.getY() - size.getY()
+                                             : otherMax.getY());
+  }
+
+  return result;
 }
+
+} // namespace
 
 std::optional<Manifold2D> collideConvex2D(const Shape2D &a,
                                           const Transform2D &ta,
@@ -284,13 +356,12 @@ std::optional<Manifold2D> collideConvex2D(const Shape2D &a,
       std::min(boundsA.max.getY(), boundsB.max.getY()),
   };
 
-  const Vec2 point =
-      overlapMax.getX() >= overlapMin.getX() &&
-              overlapMax.getY() >= overlapMin.getY()
-          ? (overlapMin + overlapMax) * 0.5f
-          : (supportWorld(a, ta, normal) +
-             supportWorld(b, tb, normal * -1.0f)) *
-                0.5f;
+  const Vec2 point = overlapMax.getX() >= overlapMin.getX() &&
+                             overlapMax.getY() >= overlapMin.getY()
+                         ? (overlapMin + overlapMax) * 0.5f
+                         : (supportWorld(a, ta, normal) +
+                            supportWorld(b, tb, normal * -1.0f)) *
+                               0.5f;
 
   return Manifold2D{normal, point, penetration};
 }
@@ -300,9 +371,8 @@ bool overlap2D(const Shape2D &a, const Transform2D &ta, const Shape2D &b,
   return gjk2D(a, ta, b, tb).overlap;
 }
 
-bool sweepShape2D(const Shape2D &a, const Transform2D &ta,
-                  const Vec2 &motion, const Shape2D &b, const Transform2D &tb,
-                  const CollisionDispatcher2D &dispatcher, float &time,
+bool sweepShape2D(const Shape2D &a, const Transform2D &ta, const Vec2 &motion,
+                  const Shape2D &b, const Transform2D &tb, float &time,
                   Vec2 &normal, Vec2 &point) {
   const BoxShape2D *boxA = dynamic_cast<const BoxShape2D *>(&a);
   const BoxShape2D *boxB = dynamic_cast<const BoxShape2D *>(&b);
@@ -329,7 +399,7 @@ bool sweepShape2D(const Shape2D &a, const Transform2D &ta,
   auto collideAt = [&](float t, Manifold2D &manifold) {
     Transform2D moved = ta;
     moved.setPosition(ta.getPosition() + motion * t);
-    std::optional<Manifold2D> result = dispatcher.collide(a, moved, b, tb);
+    std::optional<Manifold2D> result = collideConvex2D(a, moved, b, tb);
     if (!result.has_value())
       return false;
     manifold = *result;
@@ -350,18 +420,17 @@ bool sweepShape2D(const Shape2D &a, const Transform2D &ta,
 
   const float step = std::max(
       0.05f, std::min(a.getBoundingRadius(), b.getBoundingRadius()) * 0.5f);
-  const int steps = std::clamp(
-      static_cast<int>(std::ceil(length / step)), 1, 256);
+  const int steps =
+      std::clamp(static_cast<int>(std::ceil(length / step)), 1, 256);
 
   float previous = 0.0f;
   for (int i = 1; i <= steps; i++) {
     const float current = static_cast<float>(i) / static_cast<float>(steps);
     Manifold2D manifold;
-    if (!collideAt(current, manifold))
-      {
-        previous = current;
-        continue;
-      }
+    if (!collideAt(current, manifold)) {
+      previous = current;
+      continue;
+    }
 
     float low = previous;
     float high = current;
@@ -384,166 +453,4 @@ bool sweepShape2D(const Shape2D &a, const Transform2D &ta,
   return false;
 }
 
-bool pointInShape2D(const Shape2D &shape, const Transform2D &transform,
-                    const Vec2 &point) {
-  const Vec2 local = rotateVector(point - transform.getPosition(),
-                                   -transform.getRotation());
-
-  if (const auto *box = dynamic_cast<const BoxShape2D *>(&shape)) {
-    const Vec2 half = box->getHalfSize();
-    return local.getX() >= -half.getX() && local.getX() < half.getX() &&
-           local.getY() >= -half.getY() && local.getY() < half.getY();
-  }
-
-  if (const auto *circle = dynamic_cast<const CircleShape2D *>(&shape)) {
-    return local.length() <= circle->getRadius();
-  }
-
-  if (const auto *capsule = dynamic_cast<const CapsuleShape2D *>(&shape)) {
-    const float y = std::clamp(local.getY(), -capsule->getHalfHeight(),
-                               capsule->getHalfHeight());
-    const Vec2 closest{0.0f, y};
-    return (local - closest).length() <= capsule->getRadius();
-  }
-
-  if (const auto *polygon = dynamic_cast<const PolygonShape2D *>(&shape)) {
-    const auto &vertices = polygon->getVertices();
-    if (vertices.size() < 3)
-      return false;
-    for (std::size_t i = 0; i < vertices.size(); i++) {
-      const Vec2 &a = vertices[i];
-      const Vec2 &b = vertices[(i + 1) % vertices.size()];
-      if (Vec2::cross(b - a, local - a) < -EPSILON)
-        return false;
-    }
-    return true;
-  }
-
-  const AABB2D bounds = shape.computeAABB(transform);
-  return point.getX() >= bounds.min.getX() && point.getX() <= bounds.max.getX() &&
-         point.getY() >= bounds.min.getY() && point.getY() <= bounds.max.getY();
-}
-
-bool raycastShape2D(const Shape2D &shape, const Transform2D &transform,
-                    const Vec2 &origin, const Vec2 &direction,
-                    float maxDistance, float &distance, Vec2 &normal,
-                    Vec2 &point) {
-  const Vec2 rayDirection = direction.normalized();
-  if (rayDirection.length() <= EPSILON)
-    return false;
-
-  const Vec2 localOrigin =
-      rotateVector(origin - transform.getPosition(), -transform.getRotation());
-  const Vec2 localDirection =
-      rotateVector(rayDirection, -transform.getRotation());
-
-  auto finish = [&](float t, const Vec2 &localNormal) {
-    if (t < 0.0f || t > maxDistance)
-      return false;
-    distance = t;
-    point = origin + rayDirection * t;
-    normal = rotateVector(localNormal, transform.getRotation());
-    return true;
-  };
-
-  if (const auto *box = dynamic_cast<const BoxShape2D *>(&shape)) {
-    const Vec2 half = box->getHalfSize();
-    float tMin = 0.0f;
-    float tMax = maxDistance;
-    Vec2 hitNormal{1.0f, 0.0f};
-
-    const float origins[2] = {localOrigin.getX(), localOrigin.getY()};
-    const float directions[2] = {localDirection.getX(), localDirection.getY()};
-    const float extents[2] = {half.getX(), half.getY()};
-
-    for (int axis = 0; axis < 2; axis++) {
-      if (std::fabs(directions[axis]) <= EPSILON) {
-        if (std::fabs(origins[axis]) > extents[axis])
-          return false;
-        continue;
-      }
-
-      const float inverse = 1.0f / directions[axis];
-      float t1 = (-extents[axis] - origins[axis]) * inverse;
-      float t2 = (extents[axis] - origins[axis]) * inverse;
-      Vec2 axisNormal = axis == 0 ? Vec2{1.0f, 0.0f} : Vec2{0.0f, 1.0f};
-      if (t1 > t2) {
-        std::swap(t1, t2);
-        axisNormal = axisNormal * -1.0f;
-      }
-
-      if (t1 > tMin) {
-        tMin = t1;
-        hitNormal = axisNormal * -1.0f;
-      }
-
-      tMax = std::min(tMax, t2);
-      if (tMin > tMax)
-        return false;
-    }
-
-    return finish(tMin, hitNormal);
-  }
-
-  if (const auto *circle = dynamic_cast<const CircleShape2D *>(&shape)) {
-    const float radius = circle->getRadius();
-    const float b = 2.0f * Vec2::dot(localOrigin, localDirection);
-    const float c = Vec2::dot(localOrigin, localOrigin) - radius * radius;
-    const float discriminant = b * b - 4.0f * c;
-    if (discriminant < 0.0f)
-      return false;
-
-    const float root = std::sqrt(discriminant);
-    float t = (-b - root) * 0.5f;
-    if (t < 0.0f)
-      t = (-b + root) * 0.5f;
-    if (t < 0.0f)
-      return false;
-
-    const Vec2 localPoint = localOrigin + localDirection * t;
-    return finish(t, localPoint.normalized());
-  }
-
-  const AABB2D bounds = shape.computeAABB(transform);
-  const float origins[2] = {origin.getX(), origin.getY()};
-  const float directions[2] = {rayDirection.getX(), rayDirection.getY()};
-  const float mins[2] = {bounds.min.getX(), bounds.min.getY()};
-  const float maxs[2] = {bounds.max.getX(), bounds.max.getY()};
-  float tMin = 0.0f;
-  float tMax = maxDistance;
-  Vec2 hitNormal{1.0f, 0.0f};
-
-  for (int axis = 0; axis < 2; axis++) {
-    if (std::fabs(directions[axis]) <= EPSILON) {
-      if (origins[axis] < mins[axis] || origins[axis] > maxs[axis])
-        return false;
-      continue;
-    }
-
-    const float inverse = 1.0f / directions[axis];
-    float t1 = (mins[axis] - origins[axis]) * inverse;
-    float t2 = (maxs[axis] - origins[axis]) * inverse;
-    Vec2 axisNormal = axis == 0 ? Vec2{1.0f, 0.0f} : Vec2{0.0f, 1.0f};
-    if (t1 > t2) {
-      std::swap(t1, t2);
-      axisNormal = axisNormal * -1.0f;
-    }
-
-    if (t1 > tMin) {
-      tMin = t1;
-      hitNormal = axisNormal * -1.0f;
-    }
-
-    tMax = std::min(tMax, t2);
-    if (tMin > tMax)
-      return false;
-  }
-
-  if (tMin > maxDistance)
-    return false;
-
-  distance = tMin;
-  point = origin + rayDirection * tMin;
-  normal = hitNormal;
-  return true;
-}
+} // namespace celeste::physics

@@ -1,9 +1,9 @@
 #include "game/listener/particle_listener.h"
 
-#include "engine/event/entity_land.h"
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
 #include "game/event/player_dash_particle.h"
+#include "game/event/entity_land.h"
 #include "game/event/player_wall_slide.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
@@ -14,6 +14,12 @@
 #include <cmath>
 #include <numbers>
 #include <random>
+
+namespace celeste::game {
+
+using namespace celeste::event;
+using namespace celeste::math;
+using namespace celeste::particle;
 
 namespace {
 
@@ -35,20 +41,23 @@ ParticleListener::ParticleListener(ParticleManager &particles,
     : particles(particles), presets(presets), random(random) {}
 
 void ParticleListener::subscribe(EventManager &events) {
-  events.subscribe<EntityLandEvent>(
-      [this](const EntityLandEvent &event) { this->onEntityLand(event); });
-  events.subscribe<PlayerDashParticleEvent>(
+  this->subscriptions.clear();
+  this->subscriptions.push_back(events.subscribe<EntityLandEvent>(
+      [this](const EntityLandEvent &event) { this->onEntityLand(event); }));
+  this->subscriptions.push_back(events.subscribe<PlayerDashParticleEvent>(
       [this](const PlayerDashParticleEvent &event) {
         this->onPlayerDashParticle(event);
-      });
-  events.subscribe<PlayerWallSlideEvent>(
+      }));
+  this->subscriptions.push_back(events.subscribe<PlayerWallSlideEvent>(
       [this](const PlayerWallSlideEvent &event) {
         this->onPlayerWallSlide(event);
-      });
-  events.subscribe<SnowWallFallEvent>(
-      [this](const SnowWallFallEvent &event) { this->onSnowWallFall(event); });
-  events.subscribe<SnowWallLandEvent>(
-      [this](const SnowWallLandEvent &event) { this->onSnowWallLand(event); });
+      }));
+  this->subscriptions.push_back(events.subscribe<SnowWallFallEvent>(
+      [this](const SnowWallFallEvent &event) { this->onSnowWallFall(event); }));
+  this->subscriptions.push_back(events.subscribe<SnowWallLandEvent>(
+      [this](const SnowWallLandEvent &event) {
+        this->onSnowWallLand(event);
+      }));
 }
 
 void ParticleListener::onEntityLand(const EntityLandEvent &event) {
@@ -157,3 +166,5 @@ void ParticleListener::onSnowWallLand(const SnowWallLandEvent &event) {
                                                this->random));
   }
 }
+
+} // namespace celeste::game

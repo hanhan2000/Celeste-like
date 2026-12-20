@@ -1,71 +1,115 @@
 #include "engine/render/composite_pass.h"
 
 #include "engine/render/render_target.h"
+#include "engine/rhi/command_list.h"
+#include "engine/rhi/device.h"
 
-#include <glad/gl.h>
+#include <cstdint>
+
+namespace celeste::render {
+
+using namespace celeste::math;
+
+namespace {
+
+struct CompositePushConstants {
+  float background[4];
+  int32_t flags[4];
+};
+
+} // namespace
+
+CompositePass::CompositePass(RenderTarget *scene3D, RenderTarget &canvas2D,
+                             Vec3 background)
+    : scene3D(scene3D), canvas2D(canvas2D), background(background) {}
 
 CompositePass::~CompositePass() { this->destroy(); }
 
-bool CompositePass::create(const std::string &assetRoot) {
-  if (!this->shader.load(assetRoot + "/shaders/composite.vert",
-                         assetRoot + "/shaders/composite.frag"))
+bool CompositePass::create(rhi::RenderDevice &device,
+                           const std::string &assetRoot) {
+  this->destroy();
+  this->device = &device;
+
+  ShaderLayout layout;
+  layout.textures = {{"uScene3D", 0}, {"uCanvas2D", 1}};
+  layout.pushConstantSize = 32;
+  if (!this->shader.load(device, assetRoot + "/shaders/composite.vert",
+                         assetRoot + "/shaders/composite.frag", layout)) {
+    this->destroy();
     return false;
+  }
 
   const float vertices[] = {
       -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f,
   };
+  const rhi::BufferDesc vertexDesc{sizeof(vertices), rhi::BufferUsage::Vertex,
+                                   false};
+  this->vertexBuffer = device.createBuffer(vertexDesc, vertices);
 
-  glGenVertexArrays(1, &this->vao);
-  glBindVertexArray(this->vao);
+  rhi::PipelineDesc pipelineDesc;
+  pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.vertexLayout = rhi::VertexLayout{
+      sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
+  pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
+  pipelineDesc.blend = rhi::BlendMode::None;
+  pipelineDesc.cull = rhi::CullMode::None;
+  pipelineDesc.depthTest = false;
+  pipelineDesc.depthWrite = false;
+  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.hasColor = true;
+  pipelineDesc.hasDepth = false;
+  this->pipeline = device.createPipeline(pipelineDesc);
 
-  glGenBuffers(1, &this->vbo);
-  glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
-  glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+  if (!this->vertexBuffer || !this->pipeline) {
+    this->destroy();
+    return false;
+  }
 
-  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
-  glEnableVertexAttribArray(0);
-
-  glBindVertexArray(0);
   return true;
 }
 
 void CompositePass::destroy() {
-  if (this->vbo != 0) {
-    glDeleteBuffers(1, &this->vbo);
-    this->vbo = 0;
+  if (this->device != nullptr) {
+    if (this->pipeline)
+      this->device->destroyPipeline(this->pipeline);
+    if (this->vertexBuffer)
+      this->device->destroyBuffer(this->vertexBuffer);
   }
-
-  if (this->vao != 0) {
-    glDeleteVertexArrays(1, &this->vao);
-    this->vao = 0;
-  }
-
   this->shader.destroy();
+  this->device = nullptr;
+  this->pipeline = {};
+  this->vertexBuffer = {};
 }
 
 void CompositePass::execute(RenderContext &context) {
-  if (context.finalTarget == nullptr || context.target3D == nullptr ||
-      context.target2D == nullptr)
+  if (context.finalTarget == nullptr || !this->pipeline)
     return;
 
-  context.finalTarget->bind();
+  rhi::CommandList &commandList = context.commandList;
+  const bool hasScene3D = this->scene3D != nullptr;
+  commandList.beginRenderTarget(context.finalTarget->getHandle(),
+                                rhi::ClearDesc{});
+  commandList.bindPipeline(this->pipeline);
 
-  glDisable(GL_DEPTH_TEST);
-  glDisable(GL_CULL_FACE);
-  glDisable(GL_BLEND);
+  commandList.bindTexture(
+      0, hasScene3D ? this->scene3D->getColorTextureHandle()
+                    : this->canvas2D.getColorTextureHandle());
+  commandList.bindSampler(
+      0, hasScene3D ? this->scene3D->getSampler() : this->canvas2D.getSampler());
+  commandList.bindTexture(1, this->canvas2D.getColorTextureHandle());
+  commandList.bindSampler(1, this->canvas2D.getSampler());
 
-  this->shader.use();
-  this->shader.setInt("uScene3D", 0);
-  this->shader.setInt("uCanvas2D", 1);
+  CompositePushConstants push{};
+  push.background[0] = this->background.x;
+  push.background[1] = this->background.y;
+  push.background[2] = this->background.z;
+  push.background[3] = 1.0f;
+  push.flags[0] = hasScene3D ? 1 : 0;
+  commandList.setPushConstants(&push, sizeof(push));
 
-  glActiveTexture(GL_TEXTURE0);
-  glBindTexture(GL_TEXTURE_2D, context.target3D->getColorTexture());
-
-  glActiveTexture(GL_TEXTURE1);
-  glBindTexture(GL_TEXTURE_2D, context.target2D->getColorTexture());
-
-  glBindVertexArray(this->vao);
-  glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-  glBindVertexArray(0);
-  glActiveTexture(GL_TEXTURE0);
+  commandList.bindVertexBuffer(this->vertexBuffer);
+  commandList.draw(4);
+  commandList.endRenderTarget();
 }
+
+} // namespace celeste::render

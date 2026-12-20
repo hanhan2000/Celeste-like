@@ -2,16 +2,25 @@
 
 #include "engine/render/canvas_item.h"
 
+namespace celeste::render {
 class Canvas2D;
-class ParticleManager;
+}
 
-class ParticleCanvasItem : public CanvasItem {
+namespace celeste::particle {
+class ParticleManager;
+}
+
+namespace celeste::game {
+
+class ParticleCanvasItem : public render::CanvasItem {
 private:
-  ParticleManager &particles;
+  particle::ParticleManager &particles;
 
 public:
-  explicit ParticleCanvasItem(ParticleManager &particles)
+  explicit ParticleCanvasItem(particle::ParticleManager &particles)
       : particles(particles) {}
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

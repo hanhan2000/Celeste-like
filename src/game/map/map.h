@@ -6,13 +6,18 @@
 #include <memory>
 #include <vector>
 
+namespace celeste::scene {
+class Scene;
+}
+
+namespace celeste::game {
+
 class Level;
 class MapAsset;
-class Scene;
 
 class Map {
 private:
-  Scene &scene;
+  scene::Scene &scene;
 
   Player &player;
 
@@ -23,11 +28,10 @@ private:
   bool levelSwitching = false;
   float levelSwitchElapsed = 0.0f;
 
-  BodyMode savedPlayerMode = BodyMode::Dynamic;
-  bool savedPlayerGrounded = false;
+  physics::BodyMode savedPlayerMode = physics::BodyMode::Dynamic;
 
 public:
-  Map(const MapAsset &mapAsset, Scene &scene);
+  Map(const MapAsset &mapAsset, scene::Scene &scene);
 
   ~Map();
 
@@ -37,7 +41,7 @@ public:
 
   void present(float alpha);
 
-  void updateVisibility(const Vec2 &viewPosition, const Vec2 &viewSize);
+  void updateVisibility(const math::Vec2 &viewPosition, const math::Vec2 &viewSize);
 
   bool isSwitchingLevel() const;
 
@@ -47,3 +51,5 @@ public:
 
   const Level &getCurrentLevel() const;
 };
+
+} // namespace celeste::game

@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+namespace celeste::math {
+
 Quat Quat::fromAxisAngle(const Vec3 &axis, float radians) {
   const Vec3 normalizedAxis = axis.normalized();
   const float halfAngle = radians * 0.5f;
@@ -52,3 +54,5 @@ Quat Quat::interpolate(const Quat &from, const Quat &to, float alpha) {
               a.z + (b.z - a.z) * alpha, a.w + (b.w - a.w) * alpha)
       .normalized();
 }
+
+} // namespace celeste::math

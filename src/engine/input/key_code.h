@@ -1,5 +1,7 @@
 #pragma once
 
+namespace celeste::input {
+
 enum class KeyCode {
   KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9,
   KEY_A, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J,
@@ -19,4 +21,8 @@ enum class KeyCode {
   KEY_KP_EQUAL, KEY_LEFT_SHIFT, KEY_LEFT_CONTROL, KEY_LEFT_ALT,
   KEY_LEFT_SUPER, KEY_RIGHT_SHIFT, KEY_RIGHT_CONTROL, KEY_RIGHT_ALT,
   KEY_RIGHT_SUPER, KEY_MENU,
+
+  KEY_COUNT,
 };
+
+} // namespace celeste::input

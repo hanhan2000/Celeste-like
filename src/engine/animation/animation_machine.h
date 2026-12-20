@@ -8,6 +8,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace celeste::animation {
+
 class AnimationStateMachine {
 private:
   std::unordered_map<std::string, AnimationState> states;
@@ -36,3 +38,5 @@ public:
   const Frame *getCurrentFrame() const;
   const std::string &getCurrentState() const;
 };
+
+} // namespace celeste::animation

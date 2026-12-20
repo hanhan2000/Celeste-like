@@ -2,6 +2,8 @@
 
 #include "engine/core/transform.h"
 
+namespace celeste::render {
+
 class RenderSpace;
 class Mesh;
 class Material;
@@ -12,7 +14,7 @@ private:
 
   const Mesh *mesh = nullptr;
   const Material *material = nullptr;
-  Transform3D transform;
+  core::Transform3D transform;
 
   bool visible = true;
   bool castShadow = true;
@@ -28,16 +30,26 @@ public:
   void detach();
 
   void setMesh(const Mesh *mesh) { this->mesh = mesh; }
+
   void setMaterial(const Material *material) { this->material = material; }
-  void setTransform(const Transform3D &transform) {
+
+  void setTransform(const core::Transform3D &transform) {
     this->transform = transform;
   }
+
   void setVisible(bool visible) { this->visible = visible; }
+
   void setCastShadow(bool castShadow) { this->castShadow = castShadow; }
 
   const Mesh *getMesh() const { return this->mesh; }
+
   const Material *getMaterial() const { return this->material; }
-  const Transform3D &getTransform() const { return this->transform; }
+
+  const core::Transform3D &getTransform() const { return this->transform; }
+
   bool isVisible() const { return this->visible; }
+
   bool castsShadow() const { return this->castShadow; }
 };
+
+} // namespace celeste::render

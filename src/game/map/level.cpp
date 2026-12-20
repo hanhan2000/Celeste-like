@@ -3,17 +3,25 @@
 #include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
 #include "game/entity/obstacle/snow_wall.h"
 #include "game/entity/player.h"
+#include "game/entity/vehicle/car.h"
 #include "game/physics_layers.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+
+namespace celeste::game {
+
+using namespace celeste::core;
+using namespace celeste::math;
+using namespace celeste::physics;
+using namespace celeste::scene;
 
 namespace {
 
@@ -73,6 +81,20 @@ void createDecorators(const LevelAsset &asset, Scene &scene,
 
     auto &wire = scene.createEntity<Wire>(from, to, entity.getBool("above"));
     decorators.push_back(&wire);
+  }
+}
+
+void createCars(const LevelAsset &asset, Scene &scene,
+                std::vector<Car *> &cars, Level &level) {
+  for (const EntityData &entity : asset.getEntities()) {
+    if (entity.name != "introCar")
+      continue;
+
+    const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
+                        static_cast<float>(asset.getY()) + entity.y};
+
+    auto &car = scene.createEntity<Car>(position, level);
+    cars.push_back(&car);
   }
 }
 
@@ -186,6 +208,7 @@ Level::Level(const LevelAsset &asset, Scene &scene)
 
   createObstacles(this->asset, scene, this->obstacles);
   createDecorators(this->asset, scene, *atlas, this->decorators);
+  createCars(this->asset, scene, this->cars, *this);
 
   if (!this->levelPainter.load(scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
@@ -206,11 +229,14 @@ void Level::activate() {
   this->terrainBody.setTransform(Transform2D{});
   for (const StaticRect &rect :
        buildStaticShapes(this->asset, this->terrainNeighbors))
-    this->terrainBody.addBoxCollider(rect.size, rect.topLeft);
+    this->terrainBody.addBoxColliderFromTopLeft(rect.size, rect.topLeft);
   this->terrainBody.attach(world);
 
   for (auto &obstacle : this->obstacles)
     obstacle->getBody()->attach(world);
+
+  for (Car *car : this->cars)
+    car->activate(world);
 
   this->active = true;
 }
@@ -224,11 +250,18 @@ void Level::deactivate() {
   for (auto &obstacle : this->obstacles)
     obstacle->getBody()->detach();
 
+  for (Car *car : this->cars)
+    car->deactivate();
+
   this->active = false;
 }
 
 void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
   this->terrainNeighbors.push_back(&neighbor);
+}
+
+void Level::addDecorator(Decorator &decorator) {
+  this->decorators.push_back(&decorator);
 }
 
 bool Level::isSolid(int col, int row) const {
@@ -282,6 +315,9 @@ void Level::update(float dt, Player &player) {
     obstacle->update(dt);
   }
 
+  for (Car *car : this->cars)
+    car->updateOneWay(player);
+
   for (auto &decorator : this->decorators)
     decorator->update(dt);
 
@@ -302,6 +338,9 @@ void Level::setVisible(bool visible) {
   for (Decorator *decorator : this->decorators)
     decorator->setVisible(visible);
 
+  for (Car *car : this->cars)
+    car->setVisible(visible);
+
   for (Obstacle *obstacle : this->obstacles)
     obstacle->setVisible(visible);
 }
@@ -314,6 +353,9 @@ void Level::setRenderOrder(int order) {
 
   for (std::size_t i = 0; i < this->obstacles.size(); i++)
     this->obstacles[i]->setOrder(order + 1000 + static_cast<int>(i));
+
+  for (std::size_t i = 0; i < this->cars.size(); i++)
+    this->cars[i]->setOrder(order + 2000 + static_cast<int>(i));
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }
@@ -329,3 +371,5 @@ float Level::getCameraBoundsHeight() const {
     return static_cast<float>(NORMALIZED_LEVEL_HEIGHT);
   return static_cast<float>(height);
 }
+
+} // namespace celeste::game

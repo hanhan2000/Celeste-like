@@ -7,7 +7,9 @@
 #include <string>
 #include <vector>
 
-class AudioClip : public Asset {
+namespace celeste::audio {
+
+class AudioClip : public asset::Asset {
 private:
   std::string sourcePath;
   std::vector<std::uint8_t> data;
@@ -15,7 +17,7 @@ private:
 public:
   static constexpr const char *TYPE_NAME = "audio_clip";
 
-  bool load(AssetManager &assetManager, const std::string &path) override;
+  bool create(std::string sourcePath, std::vector<std::uint8_t> data);
 
   const std::string &getSourcePath() const { return this->sourcePath; }
 
@@ -23,3 +25,5 @@ public:
 
   std::size_t getSize() const { return this->data.size(); }
 };
+
+} // namespace celeste::audio

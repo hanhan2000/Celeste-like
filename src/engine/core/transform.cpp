@@ -2,6 +2,10 @@
 
 #include <cmath>
 
+namespace celeste::core {
+
+using namespace celeste::math;
+
 Vec2 Transform2D::transformDirection(const Vec2 &direction) const {
   const float cosine = std::cos(this->rotation);
   const float sine = std::sin(this->rotation);
@@ -20,3 +24,5 @@ Transform2D Transform2D::operator*(const Transform2D &other) const {
   result.rotation = this->rotation + other.rotation;
   return result;
 }
+
+} // namespace celeste::core

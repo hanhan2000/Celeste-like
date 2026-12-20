@@ -5,10 +5,18 @@
 
 #include <algorithm>
 
+namespace celeste::input {
+
+using namespace celeste::service;
+using namespace celeste::window;
+
 InputRouter::Lock::Lock(InputRouter &router) : router(&router) {
   this->router->lockCount++;
-  if (this->router->lockCount == 1)
+  if (this->router->lockCount == 1) {
+    if (this->router->window != nullptr)
+      this->router->suppressHeldKeys();
     this->router->releaseAllContexts();
+  }
 }
 
 InputRouter::Lock::Lock(Lock &&other) noexcept : router(other.router) {
@@ -63,9 +71,30 @@ void InputRouter::releaseAllContexts() {
     entry.context->releaseAll();
 }
 
+void InputRouter::suppressHeldKeys() {
+  for (int i = 0; i < static_cast<int>(KeyCode::KEY_COUNT); i++) {
+    const auto key = static_cast<KeyCode>(i);
+    if (this->window->isKeyPressed(key))
+      this->suppressedKeys.insert(key);
+  }
+}
+
 void InputRouter::update() {
-  if (this->window == nullptr || this->lockCount > 0)
+  if (this->window == nullptr)
     return;
+
+  if (this->lockCount > 0) {
+    this->suppressHeldKeys();
+    return;
+  }
+
+  for (auto it = this->suppressedKeys.begin();
+       it != this->suppressedKeys.end();) {
+    if (!this->window->isKeyPressed(*it))
+      it = this->suppressedKeys.erase(it);
+    else
+      ++it;
+  }
 
   const std::vector<Entry> snapshot = this->contexts;
 
@@ -80,16 +109,30 @@ void InputRouter::update() {
       continue;
 
     InputContext &context = *it->context;
-    for (auto &[key, actions] : context.getMapping().getBinds()) {
-      const bool pressed = this->window->isKeyPressed(key);
-      for (Action &action : actions) {
-        if (this->lockCount > 0)
-          return;
-        action.update(pressed);
-      }
+    std::vector<std::function<void()>> callbacks;
+    context.getMapping().update(
+        [this](KeyCode key) {
+          return this->window->isKeyPressed(key) &&
+                 !this->suppressedKeys.contains(key);
+        },
+        callbacks);
+
+    for (const std::function<void()> &callback : callbacks) {
+      if (this->lockCount > 0)
+        return;
+      const bool stillActive =
+          std::any_of(this->contexts.begin(), this->contexts.end(),
+                      [&context](const Entry &entry) {
+                        return entry.context == &context;
+                      });
+      if (!stillActive)
+        return;
+      callback();
     }
 
     if (it->blocksLower)
       break;
   }
 }
+
+} // namespace celeste::input

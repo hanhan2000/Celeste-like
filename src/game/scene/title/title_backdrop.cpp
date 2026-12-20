@@ -7,6 +7,13 @@
 #include "engine/render/mesh.h"
 #include "engine/render/render_space.h"
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::core;
+using namespace celeste::math;
+using namespace celeste::render;
+
 namespace {
 
 constexpr float VIEW_WIDTH = 1920.0f;
@@ -60,12 +67,11 @@ void TitleBackdrop::setMode(TitleBackdropMode mode) {
     this->mountainCamera.snapToTitle();
 }
 
-void TitleBackdrop::present(RenderSpace &space, float frameDelta) {
+RenderView TitleBackdrop::present(float frameDelta) {
   this->mountainCamera.update(frameDelta);
 
   const RenderView view =
       this->mountainCamera.getView(VIEW_WIDTH / VIEW_HEIGHT);
-  space.setView3D(view);
 
   Transform3D skyboxTransform;
   skyboxTransform.setPosition(
@@ -80,4 +86,7 @@ void TitleBackdrop::present(RenderSpace &space, float frameDelta) {
       Quat::fromAxisAngle({0.0f, 1.0f, 0.0f}, this->fogAngle));
   this->fogFarInstance.setTransform(fogTransform);
   this->fogNearInstance.setTransform(fogTransform);
+  return view;
 }
+
+} // namespace celeste::game

@@ -9,18 +9,22 @@
 
 #include <vector>
 
+namespace celeste::asset {
 class AssetScope;
+}
 
-class LevelPainter : public CanvasItem {
+namespace celeste::game {
+
+class LevelPainter : public render::CanvasItem {
 private:
   struct Scenery {
     int cols = 0;
     int rows = 0;
-    std::vector<Subtexture> tiles;
+    std::vector<asset::Subtexture> tiles;
   };
 
   struct Decal {
-    Subtexture frame;
+    asset::Subtexture frame;
     float x = 0.0f;
     float y = 0.0f;
     float scaleX = 1.0f;
@@ -28,7 +32,7 @@ private:
 
     bool sway = false;
     float phase = 0.0f;
-    std::vector<Subtexture> slices;
+    std::vector<asset::Subtexture> slices;
   };
 
   const LevelAsset *level = nullptr;
@@ -44,23 +48,25 @@ private:
   std::vector<Decal> foregroundDecals;
 
   Scenery buildScenery(const SceneryLayerData &layer,
-                       const Subtexture &atlasFrame) const;
+                       const asset::Subtexture &atlasFrame) const;
 
   std::vector<Decal> buildDecals(const std::vector<DecalData> &decals,
                                  const TextureAtlas &atlas) const;
 
-  void drawTiles(Canvas2D &canvas, int cols, int rows,
-                 const std::vector<Subtexture> &tiles, float originX,
+  void drawTiles(render::Canvas2D &canvas, int cols, int rows,
+                 const std::vector<asset::Subtexture> &tiles, float originX,
                  float originY, int depth) const;
 
-  void drawDecals(Canvas2D &canvas, const std::vector<Decal> &decals,
+  void drawDecals(render::Canvas2D &canvas, const std::vector<Decal> &decals,
                   float originX, float originY, int depth) const;
 
 public:
-  bool load(AssetScope &assets, const LevelAsset &level,
+  bool load(asset::AssetScope &assets, const LevelAsset &level,
             const TextureAtlas &atlas);
 
   void update(double dt);
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

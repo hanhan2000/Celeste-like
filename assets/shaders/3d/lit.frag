@@ -4,26 +4,30 @@ in vec3 vWorldPosition;
 in vec3 vNormal;
 in vec2 vUV;
 
-uniform vec4 uBaseColor;
+layout(std140) uniform Frame {
+  mat4 uViewProjection;
+  mat4 uLightSpaceMatrix;
+  vec4 uCameraPosition;
+  vec4 uAmbientColor;
+  vec4 uLightDirections[4];
+  vec4 uLightColors[4];
+  vec4 uParams;
+};
+
+layout(std140) uniform Material {
+  vec4 uBaseColor;
+  ivec4 uFlags;
+};
+
 uniform sampler2D uBaseColorTexture;
-uniform int uHasBaseColorTexture;
-uniform int uFlipV;
-uniform int uTextureSRGB;
-
-uniform vec3 uCameraPosition;
-uniform vec3 uLightDirection;
-uniform vec3 uLightColor;
-uniform vec3 uAmbientColor;
-
 uniform sampler2D uShadowMap;
-uniform mat4 uLightSpaceMatrix;
-uniform int uHasShadow;
+
+const int MAX_DIRECTIONAL_LIGHTS = 4;
 
 out vec4 FragColor;
 
 float computeShadow(vec3 normal, vec3 lightDirection) {
-  vec4 lightSpacePosition =
-      uLightSpaceMatrix * vec4(vWorldPosition, 1.0);
+  vec4 lightSpacePosition = uLightSpaceMatrix * vec4(vWorldPosition, 1.0);
   vec3 projected = lightSpacePosition.xyz / lightSpacePosition.w;
   projected = projected * 0.5 + 0.5;
 
@@ -31,15 +35,14 @@ float computeShadow(vec3 normal, vec3 lightDirection) {
       projected.y > 1.0 || projected.z > 1.0)
     return 1.0;
 
-  float bias =
-      max(0.0015 * (1.0 - dot(normal, lightDirection)), 0.0004);
+  float bias = max(0.0015 * (1.0 - dot(normal, lightDirection)), 0.0004);
   vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
   float shadow = 0.0;
 
   for (int x = -1; x <= 1; x++) {
     for (int y = -1; y <= 1; y++) {
-      float depth = texture(
-          uShadowMap, projected.xy + vec2(x, y) * texelSize).r;
+      float depth =
+        texture(uShadowMap, projected.xy + vec2(x, y) * texelSize).r;
       if (projected.z - bias > depth)
         shadow += 1.0;
     }
@@ -51,13 +54,13 @@ float computeShadow(vec3 normal, vec3 lightDirection) {
 void main() {
   vec3 albedo = uBaseColor.rgb;
   float textureAlpha = 1.0;
-  if (uHasBaseColorTexture != 0) {
+  if (uFlags.x != 0) {
     vec2 uv = vUV;
-    if (uFlipV != 0)
+    if (uFlags.y != 0)
       uv.y = 1.0 - uv.y;
 
     vec4 sampled = texture(uBaseColorTexture, uv);
-    if (uTextureSRGB != 0)
+    if (uFlags.z != 0)
       sampled.rgb = pow(sampled.rgb, vec3(2.2));
 
     albedo *= sampled.rgb;
@@ -65,20 +68,27 @@ void main() {
   }
 
   vec3 N = normalize(vNormal);
-  vec3 L = normalize(-uLightDirection);
-  vec3 V = normalize(uCameraPosition - vWorldPosition);
-  vec3 H = normalize(L + V);
+  vec3 V = normalize(uCameraPosition.xyz - vWorldPosition);
+  vec3 color = albedo * uAmbientColor.rgb;
+  int lightCount = int(uParams.x);
+  int shadowLightIndex = int(uParams.z);
 
-  float ndl = max(dot(N, L), 0.0);
-  float specular = pow(max(dot(N, H), 0.0), 32.0) * 0.25 * ndl;
+  for (int i = 0; i < MAX_DIRECTIONAL_LIGHTS; i++) {
+    if (i >= lightCount)
+      break;
 
-  float shadow = 1.0;
-  if (uHasShadow != 0)
-    shadow = computeShadow(N, L);
+    vec3 L = normalize(-uLightDirections[i].xyz);
+    float ndl = max(dot(N, L), 0.0);
 
-  vec3 color =
-      albedo * (uAmbientColor + uLightColor * ndl * shadow) +
-      uLightColor * specular * shadow;
+    vec3 H = normalize(L + V);
+    float specular = pow(max(dot(N, H), 0.0), 32.0) * 0.25 * ndl;
+
+    float shadow = 1.0;
+    if (int(uParams.y) != 0 && i == shadowLightIndex)
+      shadow = computeShadow(N, L);
+
+    color += (albedo * ndl + vec3(specular)) * uLightColors[i].xyz * shadow;
+  }
 
   FragColor = vec4(color, uBaseColor.a * textureAlpha);
 }

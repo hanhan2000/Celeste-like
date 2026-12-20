@@ -9,14 +9,20 @@
 
 #include <vector>
 
-class Player;
+namespace celeste::scene {
 class Scene;
+}
+
+namespace celeste::game {
+
+class Player;
+class Car;
 
 class Level {
 private:
   const LevelAsset &asset;
 
-  Scene &scene;
+  scene::Scene &scene;
 
   LevelPainter levelPainter;
 
@@ -24,19 +30,22 @@ private:
 
   std::vector<Obstacle *> obstacles;
   std::vector<Decorator *> decorators;
+  std::vector<Car *> cars;
 
-  Body2D terrainBody;
+  physics::Body2D terrainBody;
 
   bool active = false;
 
 public:
-  Level(const LevelAsset &asset, Scene &scene);
+  Level(const LevelAsset &asset, scene::Scene &scene);
 
   void activate();
 
   void deactivate();
 
   void addTerrainNeighbor(const LevelAsset &neighbor);
+
+  void addDecorator(Decorator &decorator);
 
   void update(float dt, Player &player);
 
@@ -48,7 +57,7 @@ public:
 
   const LevelAsset &getAsset() const;
 
-  Vec2 getCameraOffset() const;
+  math::Vec2 getCameraOffset() const;
 
   float getCameraBoundsHeight() const;
 
@@ -56,7 +65,9 @@ public:
 
   bool isSolidAt(int worldX, int worldY) const;
 
-  SurfaceType getSurfaceAt(const Vec2 &point) const;
+  SurfaceType getSurfaceAt(const math::Vec2 &point) const;
 
-  SurfaceType getStepSurface(const Vec2 &foot, float halfWidth) const;
+  SurfaceType getStepSurface(const math::Vec2 &foot, float halfWidth) const;
 };
+
+} // namespace celeste::game

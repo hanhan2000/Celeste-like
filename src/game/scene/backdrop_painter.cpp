@@ -4,6 +4,12 @@
 
 #include <cmath>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::math;
+using namespace celeste::render;
+
 BackdropPainter::BackdropPainter() { this->setTopLevel(true); }
 
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
@@ -91,3 +97,5 @@ void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
     }
   }
 }
+
+} // namespace celeste::game

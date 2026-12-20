@@ -7,6 +7,11 @@
 #include <cmath>
 #include <random>
 
+namespace celeste::game {
+
+using namespace celeste::math;
+using namespace celeste::render;
+
 Wire::Wire(const Vec2 &from, const Vec2 &to, bool above)
     : endOffset(to - from), above(above) {
   this->getTransform().setPosition(from);
@@ -56,3 +61,5 @@ void Wire::draw(Canvas2D &canvas) {
     previous = point;
   }
 }
+
+} // namespace celeste::game

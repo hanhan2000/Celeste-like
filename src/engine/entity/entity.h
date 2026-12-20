@@ -1,65 +1,30 @@
 #pragma once
 
-#include "engine/core/transform.h"
-#include "engine/entity/attribute.h"
-#include "engine/physics/body2d.h"
-#include "engine/render/canvas_item.h"
-
-#include <memory>
-
+namespace celeste::scene {
 class Scene;
+}
 
-class Entity2D : public CanvasItem {
+namespace celeste::entity {
+
+class Entity {
 private:
-  Scene *scene = nullptr;
+  friend class scene::Scene;
 
 protected:
-  Transform2D transform;
+  scene::Scene *scene = nullptr;
+
+  virtual void bind(scene::Scene &scene) = 0;
 
 public:
-  virtual ~Entity2D();
+  virtual ~Entity() = default;
+
+  Entity() = default;
+  Entity(const Entity &) = delete;
+  Entity &operator=(const Entity &) = delete;
 
   virtual void onAttach() {}
 
-  virtual float getX() const;
-  virtual void setX(float x);
-
-  virtual float getY() const;
-  virtual void setY(float y);
-
-  virtual void update(float dt);
-
-  void draw(Canvas2D &canvas) override = 0;
-
-  Transform2D &getTransform();
-
-  const Transform2D &getTransform() const;
-
-  Scene *getScene() const { return this->scene; }
-
-private:
-  friend class Scene;
+  scene::Scene *getScene() const { return this->scene; }
 };
 
-class PhysicsEntity2D : public Entity2D {
-protected:
-  std::unique_ptr<Body2D> body;
-
-  std::unique_ptr<Attribute> attribute;
-
-public:
-  PhysicsEntity2D();
-
-  virtual Attribute &getAttribute();
-  virtual const Attribute &getAttribute() const;
-
-  float getX() const override;
-  void setX(float x) override;
-
-  float getY() const override;
-  void setY(float y) override;
-
-  Body2D *getBody();
-};
-
-class Entity3D {};
+} // namespace celeste::entity

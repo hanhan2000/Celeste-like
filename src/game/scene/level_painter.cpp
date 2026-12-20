@@ -9,6 +9,11 @@
 #include <string>
 #include <utility>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::render;
+
 bool LevelPainter::load(AssetScope &assets, const LevelAsset &level,
                         const TextureAtlas &atlas) {
   this->level = &level;
@@ -236,3 +241,5 @@ void LevelPainter::draw(Canvas2D &canvas) {
   this->drawDecals(canvas, this->foregroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapForegroundDecals));
 }
+
+} // namespace celeste::game

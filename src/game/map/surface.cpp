@@ -1,5 +1,7 @@
 #include "game/map/surface.h"
 
+namespace celeste::game {
+
 SurfaceType surfaceFromTile(char tile) {
   switch (tile) {
   case '1':
@@ -10,3 +12,5 @@ SurfaceType surfaceFromTile(char tile) {
     return SurfaceType::None;
   }
 }
+
+} // namespace celeste::game

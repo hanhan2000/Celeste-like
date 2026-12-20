@@ -1,16 +1,32 @@
 #include "engine/engine.h"
 
 #include "engine/asset/asset.h"
+#include "engine/asset/importer/json_bitmap_font_importer.h"
+#include "engine/asset/importer/png_texture_importer.h"
 #include "engine/audio/audio_manager.h"
+#include "engine/audio/importer/file_audio_clip_importer.h"
+#include "engine/core/frame_info.h"
 #include "engine/core/time.h"
 #include "engine/input/input_router.h"
-#include "engine/render/render_frame.h"
+#include "engine/render/importer/json_material_importer.h"
+#include "engine/render/importer/obj_mesh_importer.h"
 #include "engine/render/render_service.h"
 #include "engine/window/window.h"
 
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <utility>
+
+namespace celeste {
+
+using namespace celeste::asset;
+using namespace celeste::audio;
+using namespace celeste::core;
+using namespace celeste::input;
+using namespace celeste::render;
+using namespace celeste::scene;
+using namespace celeste::window;
 
 namespace {
 
@@ -26,7 +42,17 @@ Engine::Engine(EngineConfig config)
   this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
                            this->config.title);
   this->addService<RenderService>(this->config.assetRoot);
-  this->addService<AssetManager>(this->config.assetRoot);
+  AssetManager &assetManager =
+      this->addService<AssetManager>(this->config.assetRoot);
+  assetManager.registerImporter<Mesh>(std::make_shared<ObjMeshImporter>());
+  assetManager.registerImporter<Material>(
+      std::make_shared<JsonMaterialImporter>());
+  assetManager.registerImporter<Texture>(
+      std::make_shared<PngTextureImporter>());
+  assetManager.registerImporter<BitmapFont>(
+      std::make_shared<JsonBitmapFontImporter>());
+  assetManager.registerImporter<AudioClip>(
+      std::make_shared<FileAudioClipImporter>());
   this->addService<InputRouter>();
   this->addService<Time>();
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));
@@ -93,22 +119,20 @@ int Engine::run() {
 
     audio->update();
 
-    const RenderFrame frame{time->getDelta(), time->getAlpha()};
+    const FrameInfo frame{time->getDelta(), time->getAlpha()};
 
     this->sceneManager.update(frame.frameDelta);
 
     Scene *scene = this->sceneManager.getActiveScene();
 
-    render->beginFrame();
-
     if (scene != nullptr) {
-      scene->present(frame);
-      render->render(scene->getRenderSpace(), frame);
+      RenderViews views;
+      scene->present(frame, views);
+      render->render(scene->getRenderSpace(), views,
+                     &this->sceneManager.getFrameOverlaySpace());
     }
 
-    render->endFrame(this->sceneManager.getSceneFadeAlpha());
-
-    window->swapBuffers();
+    render->endFrame();
   }
 
   this->sceneManager.stop();
@@ -123,3 +147,5 @@ void Engine::quit() {
   if (window != nullptr)
     window->requestClose();
 }
+
+} // namespace celeste

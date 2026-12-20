@@ -1,9 +1,19 @@
 #pragma once
 
+#include "engine/rhi/types.h"
+
+namespace celeste::rhi {
+class RenderDevice;
+}
+
+namespace celeste::render {
+
 class ShadowMap {
 private:
-  unsigned int fbo = 0;
-  unsigned int depthTexture = 0;
+  rhi::RenderDevice *device = nullptr;
+  rhi::RenderTargetHandle target;
+  rhi::TextureHandle depthTexture;
+  rhi::SamplerHandle sampler;
   int size = 0;
 
 public:
@@ -13,12 +23,13 @@ public:
   ShadowMap(const ShadowMap &) = delete;
   ShadowMap &operator=(const ShadowMap &) = delete;
 
-  bool create(int size);
+  bool create(rhi::RenderDevice &device, int size);
   void destroy();
 
-  void bind() const;
-  void unbind() const;
-
-  unsigned int getDepthTexture() const { return this->depthTexture; }
+  rhi::RenderTargetHandle getTarget() const { return this->target; }
+  rhi::TextureHandle getDepthTexture() const { return this->depthTexture; }
+  rhi::SamplerHandle getSampler() const { return this->sampler; }
   int getSize() const { return this->size; }
 };
+
+} // namespace celeste::render

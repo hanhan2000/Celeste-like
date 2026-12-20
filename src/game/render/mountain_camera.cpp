@@ -2,6 +2,11 @@
 
 #include <cmath>
 
+namespace celeste::game {
+
+using namespace celeste::math;
+using namespace celeste::render;
+
 namespace {
 
 constexpr float FOV_Y = 45.0f * 3.14159265f / 180.0f;
@@ -69,3 +74,5 @@ RenderView MountainCamera::getView(float aspect) const {
   view.position = this->camera.getPosition();
   return view;
 }
+
+} // namespace celeste::game

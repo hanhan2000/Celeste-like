@@ -1,26 +1,39 @@
 #pragma once
 
 #include "engine/audio/audio_types.h"
-#include "engine/scenes/scene.h"
-#include "engine/ui/screen_stack.h"
+#include "engine/scene/scene.h"
 #include "game/scene/title/title_backdrop.h"
 
 #include <memory>
 
+namespace celeste::asset {
 class AssetManager;
-class SceneContext;
-class Screen;
+}
 
-class TitleScene : public Scene {
+namespace celeste::scene {
+class SceneContext;
+class SceneLayer;
+}
+
+namespace celeste::effect {
+class ScreenEffects;
+}
+
+namespace celeste::game {
+
+class HiresSnow;
+
+class TitleScene : public scene::Scene {
 private:
   TitleBackdrop backdrop;
-  AssetManager *assets = nullptr;
-  std::unique_ptr<ScreenStack> screens;
+  asset::AssetManager *assets = nullptr;
+  std::unique_ptr<effect::ScreenEffects> effects;
+  HiresSnow *snow = nullptr;
 
-  AudioHandle musicHandle = INVALID_AUDIO_HANDLE;
+  audio::AudioHandle musicHandle = audio::INVALID_AUDIO_HANDLE;
 
-  std::unique_ptr<Screen> createLogoScreen();
-  std::unique_ptr<Screen> createMenuScreen();
+  std::unique_ptr<scene::SceneLayer> createLogoLayer(bool animateEnter = true);
+  std::unique_ptr<scene::SceneLayer> createMenuLayer();
 
   void showLogo();
   void showMenu();
@@ -31,13 +44,7 @@ public:
   TitleScene();
   ~TitleScene() override;
 
-  ViewportConfig getViewportConfig() const override;
-
-  RenderPipelineType getRenderPipelineType() const override {
-    return RenderPipelineType::Forward3D;
-  }
-
-  bool onLoad(SceneContext &context) override;
+  bool onLoad(scene::SceneContext &context) override;
 
   void onEnter() override;
 
@@ -45,7 +52,9 @@ public:
 
   void onUnload() override;
 
-  void update(double dt) override;
+  void onUpdate(double dt) override;
 
-  void present(const RenderFrame &frame) override;
+  void present(const core::FrameInfo &frame, render::RenderViews &views) override;
 };
+
+} // namespace celeste::game

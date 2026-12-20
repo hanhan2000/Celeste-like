@@ -1,10 +1,12 @@
 #pragma once
 
-#include "engine/entity/entity.h"
+#include "engine/entity/physics_entity.h"
+
+namespace celeste::game {
 
 class Player;
 
-class Obstacle : public PhysicsEntity2D {
+class Obstacle : public entity::PhysicsEntity2D {
 public:
   virtual void checkTrigger(Player &player) = 0;
 
@@ -12,3 +14,5 @@ public:
 
   virtual void present(float alpha) = 0;
 };
+
+} // namespace celeste::game

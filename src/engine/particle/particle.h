@@ -2,14 +2,18 @@
 
 #include "engine/math/vec.h"
 
+namespace celeste::render {
 class Canvas2D;
+}
+
+namespace celeste::particle {
 
 class Particle {
 protected:
-  Vec2 position;
-  Vec2 previousPosition;
-  Vec2 renderPosition;
-  Vec2 velocity;
+  math::Vec2 position;
+  math::Vec2 previousPosition;
+  math::Vec2 renderPosition;
+  math::Vec2 velocity;
 
   float age = 0.0f;
   float previousAge = 0.0f;
@@ -22,7 +26,7 @@ public:
   virtual ~Particle() = default;
 
   virtual void update(float dt) = 0;
-  virtual void draw(Canvas2D &canvas, int depth) = 0;
+  virtual void draw(render::Canvas2D &canvas, int depth) = 0;
 
   void present(float alpha) {
     this->renderPosition =
@@ -35,3 +39,5 @@ public:
   bool isAlive() const { return this->alive; }
   void kill() { this->alive = false; }
 };
+
+} // namespace celeste::particle

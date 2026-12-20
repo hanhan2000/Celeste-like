@@ -5,6 +5,8 @@
 
 #include <miniaudio.h>
 
+namespace celeste::audio {
+
 struct MiniaudioOutput::Impl {
   ma_device device{};
   bool initialized = false;
@@ -68,3 +70,5 @@ void MiniaudioOutput::shutdown() {
   this->impl->callback = nullptr;
   this->impl->user = nullptr;
 }
+
+} // namespace celeste::audio

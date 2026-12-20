@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace celeste::animation {
+
 void AnimationPlayer::play(Animation *animation, float speed) {
   this->animation = animation;
   this->speed = speed;
@@ -41,3 +43,5 @@ const Frame *AnimationPlayer::getCurrentFrame() const {
 }
 
 float AnimationPlayer::getElapsed() const { return this->elapsed; }
+
+} // namespace celeste::animation

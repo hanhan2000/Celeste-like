@@ -3,13 +3,26 @@
 #include "engine/asset/asset.h"
 #include "engine/audio/audio_clip.h"
 #include "engine/audio/audio_manager.h"
-#include "engine/scenes/scene_context.h"
-#include "engine/scenes/scene_manager.h"
+#include "engine/effect/screen_effects.h"
+#include "engine/render/render_presentation.h"
+#include "engine/scene/scene_context.h"
+#include "engine/scene/scene_layer.h"
+#include "engine/scene/scene_manager.h"
+#include "game/effect/hires_snow.h"
 #include "game/scene/scene.h"
-#include "game/scene/title/logo_screen.h"
-#include "game/scene/title/menu_screen.h"
+#include "game/scene/title/logo_layer.h"
+#include "game/scene/title/menu_layer.h"
 
 #include <memory>
+
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::audio;
+using namespace celeste::core;
+using namespace celeste::effect;
+using namespace celeste::render;
+using namespace celeste::scene;
 
 namespace {
 
@@ -20,8 +33,8 @@ constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
 
 constexpr float UI_SFX_VOLUME = 1.0f;
 
-constexpr ScreenTransitionSpec LOGO_TO_MENU_TRANSITION{0.6f, 0.3f};
-constexpr ScreenTransitionSpec MENU_TO_LOGO_TRANSITION{0.2f, 0.6f};
+constexpr SceneTransitionSpec LOGO_TO_MENU_TRANSITION{0.6f, 0.3f};
+constexpr SceneTransitionSpec MENU_TO_LOGO_TRANSITION{0.2f, 0.6f};
 constexpr SceneTransitionSpec TITLE_TO_GAME_TRANSITION{0.3f, 0.3f};
 
 } // namespace
@@ -30,16 +43,6 @@ TitleScene::TitleScene() = default;
 
 TitleScene::~TitleScene() = default;
 
-ViewportConfig TitleScene::getViewportConfig() const {
-  return ViewportConfig{
-      .width = 1920,
-      .height = 1080,
-      .pixelSnap = true,
-      .fit = ViewportConfig::Fit::CONTINUOUS,
-      .filter = ViewportConfig::Filter::LINEAR,
-  };
-}
-
 bool TitleScene::onLoad(SceneContext &context) {
   AssetManager *assets = this->getService<AssetManager>();
   if (assets == nullptr)
@@ -47,14 +50,17 @@ bool TitleScene::onLoad(SceneContext &context) {
 
   this->assets = assets;
   this->backdrop.open(context.getAssets(), this->getRenderSpace());
-  this->screens = std::make_unique<ScreenStack>(*this, context);
+  this->effects = std::make_unique<ScreenEffects>(this->getRenderSpace());
+  this->snow = this->effects->add<HiresSnow>(context.getAssets());
+  if (this->snow == nullptr)
+    return false;
+
   this->musicHandle = INVALID_AUDIO_HANDLE;
   return true;
 }
 
 void TitleScene::onEnter() {
-  if (this->screens != nullptr)
-    this->screens->push([this] { return this->createLogoScreen(); });
+  this->getLayers().push([this] { return this->createLogoLayer(false); });
 
   AudioManager *audio = this->getService<AudioManager>();
   AudioClip *music = this->assets->get<AudioClip>(MUSIC_PATH);
@@ -77,49 +83,63 @@ void TitleScene::onUnload() {
     audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
 
   this->musicHandle = INVALID_AUDIO_HANDLE;
-  this->screens.reset();
+  this->effects.reset();
+  this->snow = nullptr;
 }
 
-std::unique_ptr<Screen> TitleScene::createLogoScreen() {
-  return std::make_unique<LogoScreen>(
-      [this] { this->backdrop.setMode(TitleBackdropMode::Logo); },
+std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
+  return std::make_unique<LogoLayer>(
+      [this] {
+        this->backdrop.setMode(TitleBackdropMode::Logo);
+        if (this->snow != nullptr)
+          this->snow->setParticleTarget(1.0f);
+      },
       [this] { this->showMenu(); },
-      [this](const char *path) { this->playUiSound(path); });
+      [this](const char *path) { this->playUiSound(path); }, animateEnter);
 }
 
-std::unique_ptr<Screen> TitleScene::createMenuScreen() {
-  auto screen = std::make_unique<MenuScreen>(
-      [this] { this->backdrop.setMode(TitleBackdropMode::Menu); },
+std::unique_ptr<SceneLayer> TitleScene::createMenuLayer() {
+  auto layer = std::make_unique<MenuLayer>(
+      [this] {
+        this->backdrop.setMode(TitleBackdropMode::Menu);
+        if (this->snow != nullptr)
+          this->snow->setParticleTarget(0.0f);
+      },
       [this] { this->showLogo(); },
       [this](const char *path) { this->playUiSound(path); });
 
-  screen->addItem("开始", [this] { this->startGame(); });
-  screen->addItem("选项", [] {});
-  screen->addItem("制作人员", [] {});
-  screen->addItem("退出", [this] { this->getContext().quit(); });
-  return screen;
+  layer->addItem("开始", [this] { this->startGame(); });
+  layer->addItem("选项", [] {});
+  layer->addItem("制作人员", [] {});
+  layer->addItem("退出", [this] { this->getContext().quit(); });
+  return layer;
 }
 
 void TitleScene::showLogo() {
-  if (this->screens == nullptr)
-    return;
-
-  this->screens->replace([this] { return this->createLogoScreen(); },
-                         MENU_TO_LOGO_TRANSITION);
+  this->getLayers().replace([this] { return this->createLogoLayer(); },
+                            MENU_TO_LOGO_TRANSITION);
 }
 
 void TitleScene::showMenu() {
-  if (this->screens == nullptr)
-    return;
-
-  this->screens->replace([this] { return this->createMenuScreen(); },
-                         LOGO_TO_MENU_TRANSITION);
+  this->getLayers().replace([this] { return this->createMenuLayer(); },
+                            LOGO_TO_MENU_TRANSITION);
 }
 
 void TitleScene::startGame() {
+  RenderPresentation presentation;
+  presentation.viewport = ViewportConfig{
+      .width = 320,
+      .height = 180,
+      .pixelSnap = true,
+      .fit = ViewportConfig::Fit::INTEGER_SCALE,
+      .filter = ViewportConfig::Filter::NEAREST,
+  };
+  presentation.pipeline = RenderPipelineType::Canvas2D;
+
   SceneManager &scenes = this->getContext().getSceneManager();
-  if (!scenes.requestChange([] { return std::make_unique<GameScene>(); },
-                            TITLE_TO_GAME_TRANSITION))
+  if (!scenes.requestChange(
+          presentation, [] { return std::make_unique<GameScene>(); },
+          TITLE_TO_GAME_TRANSITION))
     return;
 
   AudioManager *audio = this->getService<AudioManager>();
@@ -140,11 +160,13 @@ void TitleScene::playUiSound(const char *path) {
     audio->play(*clip, AudioPlayOptions{.volume = UI_SFX_VOLUME});
 }
 
-void TitleScene::update(double dt) {
-  if (this->screens != nullptr)
-    this->screens->update(dt);
+void TitleScene::onUpdate(double dt) {
+  if (this->effects != nullptr)
+    this->effects->update(dt);
 }
 
-void TitleScene::present(const RenderFrame &frame) {
-  this->backdrop.present(this->getRenderSpace(), frame.frameDelta);
+void TitleScene::present(const FrameInfo &frame, RenderViews &views) {
+  views.view3D = this->backdrop.present(frame.frameDelta);
 }
+
+} // namespace celeste::game

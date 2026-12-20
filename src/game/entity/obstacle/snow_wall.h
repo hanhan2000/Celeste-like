@@ -6,6 +6,8 @@
 
 #include <random>
 
+namespace celeste::game {
+
 class SnowWall : public Obstacle {
 private:
   enum class State { Idle, Shaking, Falling, Fallen };
@@ -15,8 +17,8 @@ private:
 
   State state = State::Idle;
 
-  Vec2 start;
-  Vec2 end;
+  math::Vec2 start;
+  math::Vec2 end;
 
   float triggerLeft = 0.0f;
   float triggerTop = 0.0f;
@@ -25,19 +27,19 @@ private:
 
   float shakeTimer = 0.0f;
   float fallTime = 0.0f;
-  Vec2 lastFallPosition;
-  Vec2 shakeOffset;
-  Vec2 renderPosition;
+  math::Vec2 lastFallPosition;
+  math::Vec2 shakeOffset;
+  math::Vec2 renderPosition;
 
   std::mt19937 random{0};
   Autotiler::TileMap tiles;
 
-  bool playerInTrigger(const Body2D &body) const;
+  bool playerInTrigger(const physics::Body2D &body) const;
 
   void startFalling();
 
 public:
-  SnowWall(const Vec2 &start, const Vec2 &end, float width, float height);
+  SnowWall(const math::Vec2 &start, const math::Vec2 &end, float width, float height);
 
   void onAttach() override;
 
@@ -49,5 +51,7 @@ public:
 
   void present(float alpha) override;
 
-  void draw(Canvas2D &canvas) override;
+  void draw(render::Canvas2D &canvas) override;
 };
+
+} // namespace celeste::game

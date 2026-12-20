@@ -3,7 +3,7 @@
 #include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 #include "game/entity/player.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
@@ -14,10 +14,19 @@
 #include <cstddef>
 #include <cstdio>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::event;
+using namespace celeste::math;
+using namespace celeste::physics;
+using namespace celeste::render;
+using namespace celeste::scene;
+
 SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
                    float height)
     : start(start), end(end) {
-  this->body->addBoxCollider({width, height});
+  this->body->addBoxColliderFromTopLeft({width, height});
   this->body->setMode(BodyMode::Kinematic);
   this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
   this->body->setPosition(this->start);
@@ -191,3 +200,5 @@ void SnowWall::draw(Canvas2D &canvas) {
 void SnowWall::present(float alpha) {
   this->renderPosition = this->body->getRenderPosition(alpha);
 }
+
+} // namespace celeste::game

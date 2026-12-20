@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/core/camera.h"
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_transition.h"
@@ -9,16 +9,21 @@
 #include <memory>
 #include <random>
 
+namespace celeste::scene {
+class SceneContext;
+}
+
+namespace celeste::game {
+
 class Map;
 class ParticlePresets;
 class ParticleListener;
 class ParticleCanvasItem;
-class SceneContext;
 class SoundListener;
 
-class GameScene : public Scene {
+class GameScene : public scene::Scene {
 private:
-  Camera2D camera;
+  core::Camera2D camera;
   BackdropPainter backdropPainter;
 
   std::unique_ptr<Map> map;
@@ -35,23 +40,19 @@ public:
   GameScene();
   ~GameScene() override;
 
-  ViewportConfig getViewportConfig() const override;
-
-  RenderPipelineType getRenderPipelineType() const override {
-    return RenderPipelineType::Canvas2D;
-  }
-
-  bool onLoad(SceneContext &context) override;
+  bool onLoad(scene::SceneContext &context) override;
 
   void onEnter() override;
 
   void onExit() override;
 
-  void update(double dt) override;
+  void onUpdate(double dt) override;
 
   void postPhysics(double dt) override;
 
-  void present(const RenderFrame &frame) override;
+  void present(const core::FrameInfo &frame, render::RenderViews &views) override;
 
   Map &getMap();
 };
+
+} // namespace celeste::game

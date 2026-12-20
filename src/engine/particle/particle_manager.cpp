@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <utility>
 
+namespace celeste::particle {
+
+using namespace celeste::render;
+
 void ParticleManager::shutdown() { this->clear(); }
 
 void ParticleManager::add(int depth, std::unique_ptr<Particle> particle) {
@@ -50,3 +54,5 @@ void ParticleManager::draw(Canvas2D &canvas) {
 }
 
 void ParticleManager::clear() { this->groups.clear(); }
+
+} // namespace celeste::particle

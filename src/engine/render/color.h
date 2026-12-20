@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdint>
 
+namespace celeste::render {
+
 struct Color {
   float r = 1.0f;
   float g = 1.0f;
@@ -36,3 +38,5 @@ struct Color {
 };
 
 inline constexpr Color Color::WHITE{1.0f, 1.0f, 1.0f, 1.0f};
+
+} // namespace celeste::render

@@ -1,9 +1,12 @@
 #pragma once
 
-#include "engine/entity/attribute.h"
+namespace celeste::game {
 
-class PlayerAttribute : public SimpleAttribute {
+class PlayerAttribute {
 private:
+  float moveSpeed = 90.0f;
+  float jumpSpeed = 105.0f;
+
   float maxFallSpeed = 160.0f;
   float wallSlideStartMax = 20.0f;
   float wallSlideTime = 1.2f;
@@ -46,10 +49,11 @@ private:
   float climbJumpCost = 110.0f / 4.0f;
 
 public:
-  PlayerAttribute() {
-    this->moveSpeed = 90.0f;
-    this->jumpSpeed = 105.0f;
-  }
+  float getMoveSpeed() const { return this->moveSpeed; }
+  void setMoveSpeed(float moveSpeed) { this->moveSpeed = moveSpeed; }
+
+  float getJumpSpeed() const { return this->jumpSpeed; }
+  void setJumpSpeed(float jumpSpeed) { this->jumpSpeed = jumpSpeed; }
 
   float getMaxFallSpeed() const { return this->maxFallSpeed; }
   float getWallSlideStartMax() const { return this->wallSlideStartMax; }
@@ -92,3 +96,5 @@ public:
 
   float getClimbJumpCost() const { return this->climbJumpCost; }
 };
+
+} // namespace celeste::game

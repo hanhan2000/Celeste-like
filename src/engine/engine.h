@@ -1,14 +1,24 @@
 #pragma once
 
 #include "engine/audio/audio_backend.h"
-#include "engine/scenes/scene_manager.h"
+#include "engine/scene/scene_manager.h"
 #include "engine/service/service_host.h"
 
 #include <string>
 
+namespace celeste::asset {
 class AssetManager;
+}
+
+namespace celeste::input {
 class InputRouter;
+}
+
+namespace celeste::render {
 class RenderService;
+}
+
+namespace celeste {
 
 struct EngineConfig {
   std::string title = "Engine";
@@ -16,16 +26,16 @@ struct EngineConfig {
   int windowHeight = 600;
   std::string assetRoot;
 
-  AudioBackendFactory audioBackendFactory;
+  audio::AudioBackendFactory audioBackendFactory;
 };
 
 class Engine {
 private:
   EngineConfig config;
 
-  ServiceHost services;
+  service::ServiceHost services;
 
-  SceneManager sceneManager;
+  scene::SceneManager sceneManager;
 
 public:
   explicit Engine(EngineConfig config);
@@ -36,15 +46,15 @@ public:
 
   int run();
 
-  SceneManager &getSceneManager() { return this->sceneManager; }
+  scene::SceneManager &getSceneManager() { return this->sceneManager; }
 
-  ServiceHost &getServices() { return this->services; }
+  service::ServiceHost &getServices() { return this->services; }
 
-  InputRouter &getInputRouter();
+  input::InputRouter &getInputRouter();
 
-  RenderService &getRenderService();
+  render::RenderService &getRenderService();
 
-  AssetManager &getAssetManager();
+  asset::AssetManager &getAssetManager();
 
   void quit();
 
@@ -58,3 +68,5 @@ protected:
     return this->services.add<T>(std::forward<Args>(args)...);
   }
 };
+
+} // namespace celeste

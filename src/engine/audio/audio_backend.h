@@ -5,7 +5,9 @@
 #include <functional>
 #include <memory>
 
-class AudioClip;
+namespace celeste::audio {
+
+class AudioSource;
 
 class AudioBackend {
 public:
@@ -14,9 +16,9 @@ public:
   virtual bool initialize() = 0;
   virtual void shutdown() = 0;
 
-  virtual bool preload(const AudioClip &clip) = 0;
+  virtual bool preload(const AudioSource &source) = 0;
 
-  virtual AudioHandle play(const AudioClip &clip,
+  virtual AudioHandle play(const AudioSource &source,
                            const AudioPlayOptions &options) = 0;
 
   virtual void stop(AudioHandle handle) = 0;
@@ -36,3 +38,5 @@ public:
 };
 
 using AudioBackendFactory = std::function<std::unique_ptr<AudioBackend>()>;
+
+} // namespace celeste::audio

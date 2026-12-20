@@ -1,19 +1,26 @@
 #include "engine/render/render_service.h"
 
-#include "engine/render/canvas_pass.h"
-#include "engine/render/composite_pass.h"
-#include "engine/render/forward_pass.h"
-#include "engine/render/render_frame.h"
+#include "engine/render/canvas_pipeline.h"
+#include "engine/render/forward_pipeline.h"
+#include "engine/render/render_pipeline.h"
 #include "engine/render/render_space.h"
+#include "engine/rhi/command_list.h"
+#include "engine/rhi/device.h"
 #include "engine/service/service_host.h"
 #include "engine/window/window.h"
 
-#include <glad/gl.h>
 #include <utility>
+
+namespace celeste::render {
+
+using namespace celeste::service;
+using namespace celeste::window;
 
 RenderService::RenderService(std::string assetRoot)
     : viewport(std::make_unique<SimpleTargetViewport>()),
       assetRoot(std::move(assetRoot)) {}
+
+RenderService::~RenderService() = default;
 
 bool RenderService::initialize(ServiceHost &host) {
   Window *window = host.require<Window>();
@@ -22,166 +29,152 @@ bool RenderService::initialize(ServiceHost &host) {
 
   this->window = window;
 
-  if (!this->renderer2D.create(this->assetRoot + "/shaders/component.vert",
-                               this->assetRoot + "/shaders/component.frag"))
-    return false;
-
-  if (!this->renderer3D.create(this->assetRoot)) {
-    this->renderer2D.destroy();
+  this->device = rhi::createRenderDevice(rhi::Backend::OpenGL, true);
+  if (!this->device) {
+    this->shutdown();
     return false;
   }
 
-  auto pipeline2D = std::make_unique<RenderPipeline>();
-  auto canvas2D = std::make_unique<Canvas2DPass>(this->renderer2D);
-  auto composite2D = std::make_unique<CompositePass>();
-  if (!composite2D->create(this->assetRoot)) {
-    this->renderer3D.destroy();
-    this->renderer2D.destroy();
-    this->window = nullptr;
+  rhi::SwapChainDesc swapChainDesc;
+  swapChainDesc.nativeWindow = window->getNativeHandle();
+  this->swapChain = this->device->createSwapChain(swapChainDesc);
+  if (!this->swapChain) {
+    this->shutdown();
     return false;
   }
 
-  pipeline2D->addPass(std::move(canvas2D));
-  pipeline2D->addPass(std::move(composite2D));
-  this->pipeline2D = std::move(pipeline2D);
-
-  auto pipelineForward = std::make_unique<RenderPipeline>();
-  auto forward = std::make_unique<Forward3DPass>(this->renderer3D);
-  auto canvasForward = std::make_unique<Canvas2DPass>(this->renderer2D);
-  auto compositeForward = std::make_unique<CompositePass>();
-  if (!compositeForward->create(this->assetRoot)) {
-    this->pipeline2D.reset();
-    this->renderer3D.destroy();
-    this->renderer2D.destroy();
-    this->window = nullptr;
+  this->commandList = this->device->createCommandList();
+  if (!this->commandList) {
+    this->shutdown();
     return false;
   }
 
-  pipelineForward->addPass(std::move(forward));
-  pipelineForward->addPass(std::move(canvasForward));
-  pipelineForward->addPass(std::move(compositeForward));
-  this->pipelineForward = std::move(pipelineForward);
+  if (!this->renderer2D.create(*this->device,
+                               this->assetRoot + "/shaders/component.vert",
+                               this->assetRoot + "/shaders/component.frag")) {
+    this->shutdown();
+    return false;
+  }
 
-  this->activePipeline = this->pipelineForward.get();
+  if (!this->renderer3D.create(*this->device, this->assetRoot)) {
+    this->shutdown();
+    return false;
+  }
+
   return true;
 }
 
 void RenderService::shutdown() {
-  this->activePipeline = nullptr;
-  this->pipelineForward.reset();
-  this->pipeline2D.reset();
+  this->activePipeline.reset();
   this->viewport.reset();
-  this->target3D.destroy();
-  this->target2D.destroy();
   this->renderer3D.destroy();
   this->renderer2D.destroy();
+  this->recording = false;
+  this->commandList.reset();
+  if (this->device != nullptr && this->swapChain)
+    this->device->destroySwapChain(this->swapChain);
+  this->swapChain = {};
+  this->device.reset();
   this->window = nullptr;
 }
 
-bool RenderService::setViewportConfig(const ViewportConfig &config) {
-  if (this->window == nullptr)
+std::unique_ptr<RenderPipeline>
+RenderService::createPipeline(RenderPipelineType type) {
+  if (type == RenderPipelineType::Canvas2D)
+    return std::make_unique<Canvas2DPipeline>(this->renderer2D,
+                                              this->assetRoot);
+
+  return std::make_unique<ForwardPipeline>(this->renderer2D, this->renderer3D,
+                                           this->assetRoot);
+}
+
+bool RenderService::setPresentation(const RenderPresentation &presentation) {
+  if (this->window == nullptr || this->device == nullptr ||
+      this->viewport == nullptr)
     return false;
 
-  if (!this->viewport->init(config, *this->window))
+  if (!this->viewport->init(*this->device, presentation.viewport))
     return false;
 
-  const RenderTargetConfig target3DConfig{
-      config.width,
-      config.height,
-      RenderTargetFormat::RGBA16F,
-      true,
-      false,
-  };
-  if (!this->target3D.create(target3DConfig))
+  this->activePipeline = this->createPipeline(presentation.pipeline);
+  if (this->activePipeline == nullptr)
     return false;
 
-  const RenderTargetConfig target2DConfig{
-      config.width,
-      config.height,
-      RenderTargetFormat::RGBA8,
-      false,
-      false,
-  };
-  if (!this->target2D.create(target2DConfig))
+  if (!this->activePipeline->create(*this->device, presentation.viewport)) {
+    this->activePipeline.reset();
     return false;
+  }
 
   return true;
 }
 
-void RenderService::setPipeline(RenderPipelineType type) {
-  if (type == RenderPipelineType::Canvas2D)
-    this->activePipeline = this->pipeline2D.get();
-  else
-    this->activePipeline = this->pipelineForward.get();
-}
-
-void RenderService::beginFrame() {
-  this->target3D.bind();
-  glDepthMask(GL_TRUE);
-  glDisable(GL_SCISSOR_TEST);
-  glClearColor(0.004f, 0.005f, 0.008f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-  this->target2D.bind();
-  glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
-}
-
-void RenderService::render(RenderSpace &space, const RenderFrame &frame) {
-  if (this->activePipeline == nullptr || this->viewport == nullptr)
+void RenderService::render(RenderSpace &space, const RenderViews &views,
+                           RenderSpace *overlaySpace) {
+  if (this->viewport == nullptr || this->activePipeline == nullptr ||
+      this->device == nullptr || this->commandList == nullptr)
     return;
 
   RenderTarget *finalTarget = this->viewport->getTarget();
   if (finalTarget == nullptr)
     return;
 
-  RenderContext context{
-      space,
-      frame,
-      &this->target3D,
-      &this->target2D,
-      finalTarget,
-      finalTarget->getWidth(),
-      finalTarget->getHeight(),
-      this->viewport->getRenderScale(),
-      this->viewport->getConfig().pixelSnap,
-  };
+  this->device->beginFrame(this->swapChain);
+  this->commandList->begin();
+  this->recording = true;
 
+  RenderContext context{space,
+                        views,
+                        overlaySpace,
+                        finalTarget,
+                        &this->viewport->getConfig(),
+                        *this->commandList};
   this->activePipeline->execute(context);
 }
 
-void RenderService::endFrame(float sceneFadeAlpha) {
-  if (this->window == nullptr || this->viewport == nullptr)
+void RenderService::endFrame() {
+  if (this->device == nullptr || !this->swapChain)
     return;
+
+  if (!this->recording || this->commandList == nullptr ||
+      this->viewport == nullptr || this->viewport->getTarget() == nullptr) {
+    this->device->beginFrame(this->swapChain);
+    this->device->present(this->swapChain);
+    return;
+  }
 
   RenderTarget *finalTarget = this->viewport->getTarget();
-  if (finalTarget == nullptr)
-    return;
+  const rhi::RenderTargetHandle swapTarget =
+      this->device->getSwapChainRenderTarget(this->swapChain);
+  const int frameBufferWidth = this->device->getRenderTargetWidth(swapTarget);
+  const int frameBufferHeight = this->device->getRenderTargetHeight(swapTarget);
 
-  int frameBufferWidth = 0;
-  int frameBufferHeight = 0;
-  this->window->getFrameBufferSize(frameBufferWidth, frameBufferHeight);
+  rhi::ClearDesc clear;
+  clear.color = true;
+  clear.r = 0.08f;
+  clear.g = 0.09f;
+  clear.b = 0.12f;
+  clear.a = 1.0f;
+  this->commandList->beginRenderTarget(swapTarget, clear);
 
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glViewport(0, 0, frameBufferWidth, frameBufferHeight);
-  glDisable(GL_DEPTH_TEST);
-  glDisable(GL_CULL_FACE);
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  glClearColor(0.08f, 0.09f, 0.12f, 1.0f);
-  glClear(GL_COLOR_BUFFER_BIT);
-
-  float x = 0.0f, y = 0.0f, width = 0.0f, height = 0.0f;
+  float x = 0.0f;
+  float y = 0.0f;
+  float width = 0.0f;
+  float height = 0.0f;
   this->viewport->getScreenRect(frameBufferWidth, frameBufferHeight, x, y,
                                 width, height);
 
-  this->renderer2D.begin(frameBufferWidth, frameBufferHeight);
+  this->renderer2D.begin(*this->commandList, frameBufferWidth,
+                         frameBufferHeight);
   this->renderer2D.drawFrame(*finalTarget, x, y, width, height);
-  if (sceneFadeAlpha > 0.0f) {
-    this->renderer2D.drawRect(0.0f, 0.0f,
-                              static_cast<float>(frameBufferWidth),
-                              static_cast<float>(frameBufferHeight),
-                              Color::fromHex(0x000000, sceneFadeAlpha));
-  }
   this->renderer2D.flush();
+
+  this->commandList->endRenderTarget();
+  this->commandList->end();
+  this->device->submit(*this->commandList);
+  this->device->present(this->swapChain);
+  this->recording = false;
 }
+
+rhi::RenderDevice &RenderService::getDevice() { return *this->device; }
+
+} // namespace celeste::render

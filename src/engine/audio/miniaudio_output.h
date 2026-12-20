@@ -4,6 +4,8 @@
 
 #include <memory>
 
+namespace celeste::audio {
+
 class MiniaudioOutput : public AudioOutput {
 private:
   struct Impl;
@@ -22,3 +24,5 @@ public:
 
   void shutdown() override;
 };
+
+} // namespace celeste::audio

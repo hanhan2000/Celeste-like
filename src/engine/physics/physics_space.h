@@ -3,6 +3,8 @@
 #include "engine/physics/world2d.h"
 #include "engine/physics/world3d.h"
 
+namespace celeste::physics {
+
 class PhysicsSpace {
 private:
   PhysicsWorld2D world2D;
@@ -20,3 +22,5 @@ public:
   PhysicsWorld3D &getWorld3D() { return this->world3D; }
   const PhysicsWorld3D &getWorld3D() const { return this->world3D; }
 };
+
+} // namespace celeste::physics

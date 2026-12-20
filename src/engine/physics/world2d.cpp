@@ -4,7 +4,42 @@
 
 #include <algorithm>
 #include <cmath>
-#include <limits>
+
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
+namespace {
+
+bool matchesQuery(const Body2D &body, const Collider2D &collider,
+                  const QueryFilter2D &filter, std::uint32_t mask) {
+  if (!body.isEnabled() || collider.getShape() == nullptr)
+    return false;
+  if (filter.exclude == &body)
+    return false;
+  if (!filter.includeSensors && collider.isSensor())
+    return false;
+  return (body.getFilter().layer & mask) != 0u;
+}
+
+bool matchesBodyQuery(const Body2D &source, const Body2D &other,
+                      const Collider2D &collider, const QueryFilter2D &filter) {
+  if (&source == &other)
+    return false;
+  if (!source.getFilter().collidesWith(other.getFilter()))
+    return false;
+  return matchesQuery(other, collider, filter, filter.mask);
+}
+
+} // namespace
+
+PhysicsWorld2D::~PhysicsWorld2D() {
+  for (PhysicsListener2D *listener : this->listeners) {
+    if (listener != nullptr)
+      listener->world = nullptr;
+  }
+}
 
 void PhysicsWorld2D::addBody(Body2D *body) {
   if (body == nullptr)
@@ -38,10 +73,9 @@ void PhysicsWorld2D::addController(CharacterController2D *controller) {
 }
 
 void PhysicsWorld2D::removeController(CharacterController2D *controller) {
-  this->controllers.erase(
-      std::remove(this->controllers.begin(), this->controllers.end(),
-                  controller),
-      this->controllers.end());
+  this->controllers.erase(std::remove(this->controllers.begin(),
+                                      this->controllers.end(), controller),
+                          this->controllers.end());
   this->markDirty();
 }
 
@@ -52,17 +86,24 @@ void PhysicsWorld2D::addListener(PhysicsListener2D *listener) {
   if (std::find(this->listeners.begin(), this->listeners.end(), listener) !=
       this->listeners.end())
     return;
+  if (listener->world != nullptr && listener->world != this)
+    return;
 
+  listener->world = this;
   this->listeners.push_back(listener);
 }
 
 void PhysicsWorld2D::removeListener(PhysicsListener2D *listener) {
-  this->listeners.erase(
-      std::remove(this->listeners.begin(), this->listeners.end(), listener),
-      this->listeners.end());
+  const auto it =
+      std::find(this->listeners.begin(), this->listeners.end(), listener);
+  if (it == this->listeners.end())
+    return;
+
+  listener->world = nullptr;
+  this->listeners.erase(it);
 }
 
-void PhysicsWorld2D::refreshBroadphase() {
+void PhysicsWorld2D::refreshBroadphase() const {
   if (!this->broadphaseDirty)
     return;
 
@@ -93,29 +134,30 @@ void PhysicsWorld2D::refreshBroadphase() {
   this->broadphaseDirty = false;
 }
 
-void PhysicsWorld2D::beginStep() {
+void PhysicsWorld2D::step(float dt) {
+  if (dt <= 0.0f)
+    return;
+
+  this->contacts.clear();
+
   for (Body2D *body : this->bodies) {
     if (body != nullptr)
-      body->beginStep();
+      body->previousTransform = body->transform;
   }
-}
 
-void PhysicsWorld2D::stepCharacters(float dt) {
+  this->refreshBroadphase();
+
   for (CharacterController2D *controller : this->controllers) {
     if (controller != nullptr)
       controller->step(dt);
   }
-}
 
-void PhysicsWorld2D::integrateVelocities(float dt) {
   for (Body2D *body : this->bodies) {
-    if (body == nullptr || !body->enabled ||
-        body->mode != BodyMode::Dynamic)
+    if (body == nullptr || !body->enabled || body->mode != BodyMode::Dynamic)
       continue;
 
     const Vec2 gravity = this->gravity * body->gravityScale;
-    const Vec2 acceleration =
-        gravity + body->force * body->inverseMass;
+    const Vec2 acceleration = gravity + body->force * body->inverseMass;
     body->velocity += acceleration * dt;
 
     const float linearFactor =
@@ -126,9 +168,7 @@ void PhysicsWorld2D::integrateVelocities(float dt) {
     body->angularVelocity *= angularFactor;
     body->force = {};
   }
-}
 
-void PhysicsWorld2D::moveKinematicBodies(float dt) {
   for (Body2D *body : this->bodies) {
     if (body == nullptr || !body->enabled ||
         body->mode != BodyMode::Kinematic || body->externallyDriven)
@@ -152,9 +192,7 @@ void PhysicsWorld2D::moveKinematicBodies(float dt) {
         body->setRotation(body->getRotation() + body->angularVelocity * dt);
     }
   }
-}
 
-void PhysicsWorld2D::generateContacts() {
   this->refreshBroadphase();
 
   for (std::size_t i = 0; i < this->colliderRefs.size(); i++) {
@@ -173,8 +211,7 @@ void PhysicsWorld2D::generateContacts() {
       const ColliderRef &b = this->colliderRefs[id];
       if (a.body == b.body)
         continue;
-      if (a.body->mode == BodyMode::Static &&
-          b.body->mode == BodyMode::Static)
+      if (a.body->mode == BodyMode::Static && b.body->mode == BodyMode::Static)
         continue;
       if (!a.body->filter.collidesWith(b.body->filter))
         continue;
@@ -184,8 +221,7 @@ void PhysicsWorld2D::generateContacts() {
         continue;
 
       const std::optional<Manifold2D> manifold =
-          this->dispatcher.collide(*a.collider->shape, ta, *b.collider->shape,
-                                   tb);
+          collideConvex2D(*a.collider->shape, ta, *b.collider->shape, tb);
       if (!manifold.has_value())
         continue;
 
@@ -197,20 +233,14 @@ void PhysicsWorld2D::generateContacts() {
       contact.normal = manifold->normal;
       contact.point = manifold->point;
       contact.penetration = manifold->penetration;
-      contact.friction =
-          std::sqrt(std::max(0.0f, a.collider->material.friction *
-                                      b.collider->material.friction));
-      contact.restitution =
-          std::max(a.collider->material.restitution,
-                   b.collider->material.restitution);
+      contact.friction = std::sqrt(std::max(
+          0.0f, a.collider->material.friction * b.collider->material.friction));
+      contact.restitution = std::max(a.collider->material.restitution,
+                                     b.collider->material.restitution);
       contact.sensor = a.collider->sensor || b.collider->sensor;
       this->contacts.push_back(contact);
     }
   }
-}
-
-void PhysicsWorld2D::solveContacts(float dt) {
-  (void)dt;
 
   for (int iteration = 0; iteration < 8; iteration++) {
     for (Contact2D &contact : this->contacts) {
@@ -226,15 +256,12 @@ void PhysicsWorld2D::solveContacts(float dt) {
 
       const Vec2 rA = contact.point - a->transform.getPosition();
       const Vec2 rB = contact.point - b->transform.getPosition();
-      const Vec2 velocityA =
-          a->velocity +
-          Vec2{-a->angularVelocity * rA.getY(), a->angularVelocity * rA.getX()};
-      const Vec2 velocityB =
-          b->velocity +
-          Vec2{-b->angularVelocity * rB.getY(), b->angularVelocity * rB.getX()};
+      const Vec2 velocityA = a->velocity + Vec2{-a->angularVelocity * rA.getY(),
+                                                a->angularVelocity * rA.getX()};
+      const Vec2 velocityB = b->velocity + Vec2{-b->angularVelocity * rB.getY(),
+                                                b->angularVelocity * rB.getX()};
       const Vec2 relativeVelocity = velocityB - velocityA;
-      const float normalVelocity =
-          Vec2::dot(relativeVelocity, contact.normal);
+      const float normalVelocity = Vec2::dot(relativeVelocity, contact.normal);
       if (normalVelocity > 0.0f)
         continue;
 
@@ -252,33 +279,27 @@ void PhysicsWorld2D::solveContacts(float dt) {
 
       const Vec2 tangent{-contact.normal.getY(), contact.normal.getX()};
       const Vec2 tangentVelocity = velocityB - velocityA;
-      const float tangentVelocityAlong =
-          Vec2::dot(tangentVelocity, tangent);
+      const float tangentVelocityAlong = Vec2::dot(tangentVelocity, tangent);
       const float tangentMass = invMassA + invMassB;
       if (tangentMass <= 0.0f)
         continue;
 
       float tangentImpulse = -tangentVelocityAlong / tangentMass;
       const float maxFriction = contact.friction * std::fabs(normalImpulse);
-      tangentImpulse =
-          std::clamp(tangentImpulse, -maxFriction, maxFriction);
+      tangentImpulse = std::clamp(tangentImpulse, -maxFriction, maxFriction);
       const Vec2 frictionImpulse = tangent * tangentImpulse;
 
       a->velocity -= frictionImpulse * invMassA;
       b->velocity += frictionImpulse * invMassB;
     }
   }
-}
 
-void PhysicsWorld2D::integratePositions(float dt) {
   for (Body2D *body : this->bodies) {
     if (body != nullptr)
       body->integratePosition(dt);
   }
   this->markDirty();
-}
 
-void PhysicsWorld2D::correctPositions() {
   constexpr float slop = 0.001f;
   constexpr float correctionPercent = 0.8f;
 
@@ -294,8 +315,7 @@ void PhysicsWorld2D::correctPositions() {
     if (sum <= 0.0f)
       continue;
 
-    const float penetration =
-        std::max(contact.penetration - slop, 0.0f);
+    const float penetration = std::max(contact.penetration - slop, 0.0f);
     if (penetration <= 0.0f)
       continue;
 
@@ -306,95 +326,59 @@ void PhysicsWorld2D::correctPositions() {
     if (invMassB > 0.0f)
       b->setPosition(b->getPosition() + correction * invMassB);
   }
-}
 
-std::pair<std::uintptr_t, std::uintptr_t>
-PhysicsWorld2D::contactKey(const Contact2D &contact) {
-  const auto a = reinterpret_cast<std::uintptr_t>(contact.a);
-  const auto b = reinterpret_cast<std::uintptr_t>(contact.b);
-  return a < b ? std::make_pair(a, b) : std::make_pair(b, a);
-}
+  const auto contactKey = [](const Contact2D &contact) {
+    const auto a = reinterpret_cast<std::uintptr_t>(contact.ca);
+    const auto b = reinterpret_cast<std::uintptr_t>(contact.cb);
+    return a < b ? std::make_pair(a, b) : std::make_pair(b, a);
+  };
 
-void PhysicsWorld2D::emitEvents() {
   std::map<std::pair<std::uintptr_t, std::uintptr_t>, Contact2D> current;
 
   for (const Contact2D &contact : this->contacts) {
-    if (contact.a == nullptr || contact.b == nullptr)
+    if (contact.a == nullptr || contact.b == nullptr || contact.ca == nullptr ||
+        contact.cb == nullptr)
       continue;
-    current[PhysicsWorld2D::contactKey(contact)] = contact;
+    current[contactKey(contact)] = contact;
   }
+
+  auto notify = [this](ContactPhase phase, const Contact2D &contact) {
+    const std::vector<PhysicsListener2D *> snapshot = this->listeners;
+    for (PhysicsListener2D *listener : snapshot) {
+      if (listener == nullptr)
+        continue;
+      if (std::find(this->listeners.begin(), this->listeners.end(), listener) ==
+          this->listeners.end())
+        continue;
+      if (contact.sensor)
+        listener->onTrigger(phase, contact);
+      else
+        listener->onContact(phase, contact);
+    }
+  };
 
   for (const auto &entry : current) {
     const auto it = this->activeContacts.find(entry.first);
-    const ContactPhase phase =
-        it == this->activeContacts.end() ? ContactPhase::Begin
-                                         : ContactPhase::Stay;
-
-    for (PhysicsListener2D *listener : this->listeners) {
-      if (listener == nullptr)
-        continue;
-      if (entry.second.sensor)
-        listener->onTrigger(phase, entry.second);
-      else
-        listener->onContact(phase, entry.second);
-    }
+    const ContactPhase phase = it == this->activeContacts.end()
+                                   ? ContactPhase::Begin
+                                   : ContactPhase::Stay;
+    notify(phase, entry.second);
   }
 
   for (const auto &entry : this->activeContacts) {
     if (current.find(entry.first) != current.end())
       continue;
-
-    for (PhysicsListener2D *listener : this->listeners) {
-      if (listener == nullptr)
-        continue;
-      if (entry.second.sensor)
-        listener->onTrigger(ContactPhase::End, entry.second);
-      else
-        listener->onContact(ContactPhase::End, entry.second);
-    }
+    notify(ContactPhase::End, entry.second);
   }
 
   this->activeContacts = std::move(current);
-}
-
-void PhysicsWorld2D::step(float dt) {
-  if (dt <= 0.0f)
-    return;
-
-  this->contacts.clear();
-  this->beginStep();
-  this->refreshBroadphase();
-
-  this->stepCharacters(dt);
-  this->integrateVelocities(dt);
-  this->moveKinematicBodies(dt);
 
   this->refreshBroadphase();
-  this->generateContacts();
-  this->solveContacts(dt);
-  this->integratePositions(dt);
-  this->correctPositions();
-  this->emitEvents();
-  this->refreshBroadphase();
-}
-
-bool PhysicsWorld2D::isBlocked(const Body2D &body, const Vec2 &direction,
-                               const QueryFilter2D &filter) {
-  const float length = direction.length();
-  if (length <= 0.0f)
-    return false;
-
-  QueryFilter2D query = filter;
-  query.exclude = &body;
-
-  ShapeCastHit2D hit;
-  const Vec2 motion = direction * (0.01f / length);
-  return this->sweepBody(body, motion, hit, query);
 }
 
 bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
                                ShapeCastHit2D &hit,
-                               const QueryFilter2D &filter) {
+                               const QueryFilter2D &filter) const {
   this->refreshBroadphase();
 
   bool found = false;
@@ -404,8 +388,7 @@ bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
     if (collider.shape == nullptr)
       continue;
 
-    const Transform2D transform =
-        collider.getWorldTransform(body.transform);
+    const Transform2D transform = collider.getWorldTransform(body.transform);
     AABB2D bounds = collider.shape->computeAABB(transform);
     AABB2D sweptBounds = bounds;
     sweptBounds.min += motion;
@@ -420,17 +403,8 @@ bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
         continue;
 
       const ColliderRef &other = this->colliderRefs[id];
-      if (other.body == nullptr || other.body == &body ||
-          !other.body->enabled ||
-          other.collider == nullptr || other.collider->shape == nullptr)
-        continue;
-      if (filter.exclude != nullptr && filter.exclude == other.body)
-        continue;
-      if (!filter.includeSensors && other.collider->sensor)
-        continue;
-      if ((other.body->filter.layer & filter.mask) == 0u)
-        continue;
-      if (!body.getFilter().collidesWith(other.body->filter))
+      if (other.body == nullptr || other.collider == nullptr ||
+          !matchesBodyQuery(body, *other.body, *other.collider, filter))
         continue;
 
       const Transform2D otherTransform =
@@ -440,8 +414,8 @@ bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
       Vec2 normal;
       Vec2 point;
       if (!sweepShape2D(*collider.shape, transform, motion,
-                        *other.collider->shape, otherTransform,
-                        this->dispatcher, time, normal, point))
+                        *other.collider->shape, otherTransform, time, normal,
+                        point))
         continue;
 
       if (found && time >= bestTime)
@@ -463,7 +437,7 @@ bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
 
 bool PhysicsWorld2D::sweep(const Shape2D &shape, const Transform2D &transform,
                            const Vec2 &motion, ShapeCastHit2D &hit,
-                           const QueryFilter2D &filter) {
+                           const QueryFilter2D &filter) const {
   this->refreshBroadphase();
 
   AABB2D bounds = shape.computeAABB(transform);
@@ -483,14 +457,8 @@ bool PhysicsWorld2D::sweep(const Shape2D &shape, const Transform2D &transform,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform2D otherTransform =
@@ -499,7 +467,7 @@ bool PhysicsWorld2D::sweep(const Shape2D &shape, const Transform2D &transform,
     Vec2 normal;
     Vec2 point;
     if (!sweepShape2D(shape, transform, motion, *other.collider->shape,
-                      otherTransform, this->dispatcher, time, normal, point))
+                      otherTransform, time, normal, point))
       continue;
 
     if (found && time >= bestTime)
@@ -520,15 +488,14 @@ bool PhysicsWorld2D::sweep(const Shape2D &shape, const Transform2D &transform,
 
 bool PhysicsWorld2D::raycast(const Vec2 &origin, const Vec2 &direction,
                              float maxDistance, RaycastHit2D &hit,
-                             const QueryFilter2D &filter) {
+                             const QueryFilter2D &filter) const {
   this->refreshBroadphase();
 
   const Vec2 rayDirection = direction.normalized();
   if (rayDirection.length() <= 0.000001f)
     return false;
 
-  AABB2D bounds{{origin.getX(), origin.getY()},
-                {origin.getX(), origin.getY()}};
+  AABB2D bounds{{origin.getX(), origin.getY()}, {origin.getX(), origin.getY()}};
   const Vec2 end = origin + rayDirection * maxDistance;
   bounds.expand(end);
 
@@ -543,23 +510,16 @@ bool PhysicsWorld2D::raycast(const Vec2 &origin, const Vec2 &direction,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform2D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
     float distance = 0.0f;
     Vec2 normal;
-    Vec2 point;
-    if (!raycastShape2D(*other.collider->shape, otherTransform, origin,
-                        rayDirection, maxDistance, distance, normal, point))
+    if (!other.collider->shape->raycast(otherTransform, origin, rayDirection,
+                                        maxDistance, distance, normal))
       continue;
 
     if (found && distance >= bestDistance)
@@ -569,7 +529,7 @@ bool PhysicsWorld2D::raycast(const Vec2 &origin, const Vec2 &direction,
     bestDistance = distance;
     hit.hit = true;
     hit.distance = distance;
-    hit.point = point;
+    hit.point = origin + rayDirection * distance;
     hit.normal = normal;
     hit.body = other.body;
     hit.collider = other.collider;
@@ -580,7 +540,7 @@ bool PhysicsWorld2D::raycast(const Vec2 &origin, const Vec2 &direction,
 
 std::vector<OverlapResult2D>
 PhysicsWorld2D::overlap(const Shape2D &shape, const Transform2D &transform,
-                        const QueryFilter2D &filter) {
+                        const QueryFilter2D &filter) const {
   this->refreshBroadphase();
 
   std::vector<OverlapResult2D> results;
@@ -594,21 +554,13 @@ PhysicsWorld2D::overlap(const Shape2D &shape, const Transform2D &transform,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform2D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
-    if (!this->dispatcher
-             .collide(shape, transform, *other.collider->shape, otherTransform)
-             .has_value())
+    if (!overlap2D(shape, transform, *other.collider->shape, otherTransform))
       continue;
 
     results.push_back({other.body, other.collider});
@@ -618,7 +570,7 @@ PhysicsWorld2D::overlap(const Shape2D &shape, const Transform2D &transform,
 }
 
 bool PhysicsWorld2D::isSolidAt(const Vec2 &point,
-                               const QueryFilter2D &filter) {
+                               const QueryFilter2D &filter) const {
   this->refreshBroadphase();
 
   AABB2D bounds{{point.getX(), point.getY()}, {point.getX(), point.getY()}};
@@ -630,21 +582,17 @@ bool PhysicsWorld2D::isSolidAt(const Vec2 &point,
       continue;
 
     const ColliderRef &other = this->colliderRefs[id];
-    if (other.body == nullptr || !other.body->enabled ||
-        other.collider == nullptr || other.collider->shape == nullptr)
-      continue;
-    if (filter.exclude != nullptr && filter.exclude == other.body)
-      continue;
-    if (!filter.includeSensors && other.collider->sensor)
-      continue;
-    if ((other.body->filter.layer & filter.mask) == 0u)
+    if (other.body == nullptr || other.collider == nullptr ||
+        !matchesQuery(*other.body, *other.collider, filter, filter.mask))
       continue;
 
     const Transform2D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
-    if (pointInShape2D(*other.collider->shape, otherTransform, point))
+    if (other.collider->shape->contains(otherTransform, point))
       return true;
   }
 
   return false;
 }
+
+} // namespace celeste::physics

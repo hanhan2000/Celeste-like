@@ -5,15 +5,17 @@
 
 #include <memory>
 
-class PlayerNormalState : public EntityState<Player> {
+namespace celeste::game {
+
+class PlayerNormalState : public entity::EntityState<Player> {
 public:
   void enter(Player &player) override;
 
-  std::unique_ptr<EntityState<Player>> update(Player &player,
+  std::unique_ptr<entity::EntityState<Player>> update(Player &player,
                                               float dt) override;
 };
 
-class PlayerClimbState : public EntityState<Player> {
+class PlayerClimbState : public entity::EntityState<Player> {
 private:
   float noMoveTimer = 0.0f;
 
@@ -24,32 +26,34 @@ private:
 public:
   void enter(Player &player) override;
 
-  std::unique_ptr<EntityState<Player>> update(Player &player,
+  std::unique_ptr<entity::EntityState<Player>> update(Player &player,
                                               float dt) override;
 
   void exit(Player &player) override;
 };
 
-class PlayerDashState : public EntityState<Player> {
+class PlayerDashState : public entity::EntityState<Player> {
 private:
   static constexpr float DASH_PARTICLE_INTERVAL = .02f;
 
-  Vec2 direction;
+  math::Vec2 direction;
 
   float timeLeft = 0.0f;
   float particleTimer = 0.0f;
   bool resolved = false;
   bool dashB = false;
 
-  static Vec2 resolveDirection(Player &player);
+  static math::Vec2 resolveDirection(Player &player);
 
   void finish(Player &player);
 
 public:
   void enter(Player &player) override;
 
-  std::unique_ptr<EntityState<Player>> update(Player &player,
+  std::unique_ptr<entity::EntityState<Player>> update(Player &player,
                                               float dt) override;
 
   void exit(Player &player) override;
 };
+
+} // namespace celeste::game

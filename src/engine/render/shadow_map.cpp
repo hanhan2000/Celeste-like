@@ -1,59 +1,62 @@
 #include "engine/render/shadow_map.h"
 
+#include "engine/rhi/device.h"
+
 #include <cstdio>
-#include <glad/gl.h>
 
-bool ShadowMap::create(int size) {
+namespace celeste::render {
+
+bool ShadowMap::create(rhi::RenderDevice &device, int size) {
   this->destroy();
+  this->device = &device;
 
-  glGenFramebuffers(1, &this->fbo);
-  glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
-
-  glGenTextures(1, &this->depthTexture);
-  glBindTexture(GL_TEXTURE_2D, this->depthTexture);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0,
-               GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-  const float borderColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-  glTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, borderColor);
-
-  glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
-                         this->depthTexture, 0);
-  glDrawBuffer(GL_NONE);
-  glReadBuffer(GL_NONE);
-
-  if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-    std::fprintf(stderr, "ShadowMap FBO 创建失败\n");
-    this->destroy();
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  rhi::RenderTargetDesc desc;
+  desc.width = size;
+  desc.height = size;
+  desc.hasColor = false;
+  desc.hasDepth = true;
+  desc.depthSampled = true;
+  this->target = device.createRenderTarget(desc);
+  if (!this->target) {
+    this->device = nullptr;
     return false;
   }
 
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  this->depthTexture = device.getRenderTargetDepthTexture(this->target);
+
+  rhi::SamplerDesc samplerDesc;
+  samplerDesc.minFilter = rhi::Filter::Nearest;
+  samplerDesc.magFilter = rhi::Filter::Nearest;
+  samplerDesc.wrapU = rhi::WrapMode::ClampToBorder;
+  samplerDesc.wrapV = rhi::WrapMode::ClampToBorder;
+  samplerDesc.borderWhite = true;
+  this->sampler = device.createSampler(samplerDesc);
+  if (!this->sampler) {
+    device.destroyRenderTarget(this->target);
+    this->target = {};
+    this->depthTexture = {};
+    this->device = nullptr;
+    return false;
+  }
+
   this->size = size;
   return true;
 }
 
 void ShadowMap::destroy() {
-  if (this->depthTexture != 0) {
-    glDeleteTextures(1, &this->depthTexture);
-    this->depthTexture = 0;
-  }
+  if (this->device == nullptr)
+    return;
 
-  if (this->fbo != 0) {
-    glDeleteFramebuffers(1, &this->fbo);
-    this->fbo = 0;
-  }
+  if (this->sampler)
+    this->device->destroySampler(this->sampler);
+  if (this->target)
+    this->device->destroyRenderTarget(this->target);
 
+  this->device = nullptr;
+  this->target = {};
+  this->depthTexture = {};
+  this->sampler = {};
   this->size = 0;
 }
 
-void ShadowMap::bind() const {
-  glBindFramebuffer(GL_FRAMEBUFFER, this->fbo);
-  glViewport(0, 0, this->size, this->size);
-}
-
-void ShadowMap::unbind() const { glBindFramebuffer(GL_FRAMEBUFFER, 0); }
+} // namespace celeste::render

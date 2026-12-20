@@ -1,6 +1,10 @@
 #include "engine/core/camera_transition.h"
 
-#include "engine/animation/easing.h"
+#include "engine/core/easing.h"
+
+namespace celeste::core {
+
+using namespace celeste::math;
 
 void CameraTransition::start(const Vec2 &start, const Vec2 &target,
                              float duration) {
@@ -20,3 +24,5 @@ Vec2 CameraTransition::getPosition() const {
 
   return this->tween.getValue();
 }
+
+} // namespace celeste::core

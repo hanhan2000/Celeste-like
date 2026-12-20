@@ -4,8 +4,8 @@
 #include "engine/asset/asset_scope.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/event/event_manager.h"
-#include "engine/scenes/scene_context.h"
 #include "engine/particle/particle_manager.h"
+#include "engine/scene/scene_context.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/listener/particle_listener.h"
@@ -18,6 +18,16 @@
 #include <cstdio>
 #include <memory>
 
+namespace celeste::game {
+
+using namespace celeste::asset;
+using namespace celeste::audio;
+using namespace celeste::core;
+using namespace celeste::event;
+using namespace celeste::particle;
+using namespace celeste::render;
+using namespace celeste::scene;
+
 GameScene::GameScene() {
   this->addService<EventManager>();
   this->addService<ParticleManager>();
@@ -27,16 +37,6 @@ GameScene::~GameScene() {
   this->levelTransition.reset();
   this->map.reset();
   this->clearEntities();
-}
-
-ViewportConfig GameScene::getViewportConfig() const {
-  return ViewportConfig{
-      .width = 320,
-      .height = 180,
-      .pixelSnap = true,
-      .fit = ViewportConfig::Fit::INTEGER_SCALE,
-      .filter = ViewportConfig::Filter::NEAREST,
-  };
 }
 
 bool GameScene::onLoad(SceneContext &context) {
@@ -60,13 +60,11 @@ bool GameScene::onLoad(SceneContext &context) {
 
   particles->clear();
 
-  this->particleListener =
-      std::make_unique<ParticleListener>(*particles, *this->particlePresets,
-                                         this->random);
+  this->particleListener = std::make_unique<ParticleListener>(
+      *particles, *this->particlePresets, this->random);
   this->particleListener->subscribe(*events);
 
-  MapAsset *mapAsset =
-      context.getAssets().load<MapAsset>("map/0-Intro.bin");
+  MapAsset *mapAsset = context.getAssets().load<MapAsset>("map/0-Intro.bin");
   if (mapAsset == nullptr)
     return false;
 
@@ -90,7 +88,9 @@ bool GameScene::onLoad(SceneContext &context) {
   const Level &level = this->map->getCurrentLevel();
   const LevelAsset &asset = level.getAsset();
 
-  this->camera.setViewSize(320.0f, 180.0f);
+  const ViewportConfig &viewport = context.getPresentation().viewport;
+  this->camera.setViewSize(static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
   this->camera.setBounds(
       static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
       static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
@@ -108,7 +108,7 @@ void GameScene::onEnter() {}
 
 void GameScene::onExit() {}
 
-void GameScene::update(double dt) {
+void GameScene::onUpdate(double dt) {
   if (this->map == nullptr)
     return;
 
@@ -124,7 +124,7 @@ void GameScene::postPhysics(double dt) {
     particles->update(static_cast<float>(dt));
 }
 
-void GameScene::present(const RenderFrame &frame) {
+void GameScene::present(const FrameInfo &frame, RenderViews &views) {
   if (this->map == nullptr || this->levelTransition == nullptr)
     return;
 
@@ -142,10 +142,11 @@ void GameScene::present(const RenderFrame &frame) {
   this->camera.update(frame.frameDelta, this->map->getPlayer().getRenderFoot(),
                       level.getCameraOffset());
 
-  this->getRenderSpace().setView2D(
-      View2D{this->camera.getPosition(), this->camera.getViewSize()});
+  views.view2D = View2D{this->camera.getPosition(), this->camera.getViewSize()};
   this->map->updateVisibility(this->camera.getPosition(),
                               this->camera.getViewSize());
 }
 
 Map &GameScene::getMap() { return *this->map; }
+
+} // namespace celeste::game

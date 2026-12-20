@@ -2,6 +2,8 @@
 
 #include "engine/render/render_space.h"
 
+namespace celeste::render {
+
 CanvasItem::~CanvasItem() { this->detach(); }
 
 void CanvasItem::attach(RenderSpace &space) {
@@ -20,3 +22,5 @@ void CanvasItem::detach() {
   this->space->removeCanvasItem(this);
   this->space = nullptr;
 }
+
+} // namespace celeste::render

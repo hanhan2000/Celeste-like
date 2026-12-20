@@ -4,6 +4,8 @@
 #include <memory>
 #include <utility>
 
+namespace celeste::entity {
+
 template <typename Entity> class EntityState {
 public:
   virtual ~EntityState() = default;
@@ -49,3 +51,5 @@ public:
     this->transition(entity, std::move(next));
   }
 };
+
+} // namespace celeste::entity

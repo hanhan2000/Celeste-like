@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace celeste::ui {
+
 class Menu {
 public:
   struct Item {
@@ -28,3 +30,5 @@ public:
 
   const std::vector<Item> &getItems() const { return this->items; }
 };
+
+} // namespace celeste::ui

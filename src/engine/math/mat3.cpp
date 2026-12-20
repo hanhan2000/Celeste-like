@@ -1,5 +1,7 @@
 #include "engine/math/mat3.h"
 
+namespace celeste::math {
+
 Mat3 Mat3::normalMatrix(const Mat4 &model) {
   Mat3 source;
   for (int column = 0; column < 3; column++) {
@@ -38,3 +40,5 @@ Mat3 Mat3::normalMatrix(const Mat4 &model) {
 
   return result;
 }
+
+} // namespace celeste::math

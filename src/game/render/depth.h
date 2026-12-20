@@ -1,5 +1,7 @@
 #pragma once
 
+namespace celeste::game {
+
 enum class GameDepth : int {
   BackdropBackground = 20000,
   MapBackgroundTerrain = 10000,
@@ -7,12 +9,19 @@ enum class GameDepth : int {
   BackgroundParticles = 8000,
   WireBelow = 2000,
   Lamp = 5,
+  CarBarrierBack = 5,
+  CarWheels = 3,
+  CarBody = 1,
   Player = 0,
+  CarBarrierFront = -10,
   FrontParticles = -8000,
   WireAbove = -8500,
   MapForegroundTerrain = -10000,
+  Pavement = -10001,
   MapForegroundDecals = -10500,
   SnowWall = -10501,
   ForegroundParticles = -50000,
   BackdropForeground = -1000000,
 };
+
+} // namespace celeste::game

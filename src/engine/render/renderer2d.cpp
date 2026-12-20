@@ -1,115 +1,157 @@
 #include "engine/render/renderer2d.h"
 
+#include "engine/render/render_target.h"
+#include "engine/rhi/command_list.h"
+#include "engine/rhi/device.h"
+
 #include <algorithm>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <glad/gl.h>
 
-bool Renderer2D::create(const std::string &vertexPath,
+namespace celeste::render {
+
+bool Renderer2D::create(rhi::RenderDevice &device,
+                        const std::string &vertexPath,
                         const std::string &fragmentPath) {
-  if (!this->shader.load(vertexPath, fragmentPath))
+  this->destroy();
+  this->device = &device;
+
+  ShaderLayout layout;
+  layout.textures = {{"uTexture", 0}};
+  layout.pushConstantSize = 16;
+  if (!this->shader.load(device, vertexPath, fragmentPath, layout)) {
+    this->destroy();
     return false;
+  }
 
-  glGenVertexArrays(1, &this->vao);
-  glBindVertexArray(this->vao);
+  rhi::PipelineDesc pipelineDesc;
+  pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.vertexLayout = rhi::VertexLayout{
+      sizeof(Vertex2D),
+      {
+          {0, rhi::VertexFormat::Float2, 0},
+          {1, rhi::VertexFormat::Float2, 8},
+          {2, rhi::VertexFormat::Float4, 16},
+      }};
+  pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
+  pipelineDesc.cull = rhi::CullMode::None;
+  pipelineDesc.depthTest = false;
+  pipelineDesc.depthWrite = false;
+  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.hasColor = true;
+  pipelineDesc.hasDepth = false;
 
-  glGenBuffers(1, &this->vbo);
-  glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
+  pipelineDesc.blend = rhi::BlendMode::Alpha;
+  this->alphaPipeline = device.createPipeline(pipelineDesc);
+  pipelineDesc.blend = rhi::BlendMode::Additive;
+  this->additivePipeline = device.createPipeline(pipelineDesc);
 
-  glGenBuffers(1, &this->ebo);
-  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, this->ebo);
+  const rhi::BufferDesc vertexDesc{
+      MAX_VERTICES * sizeof(Vertex2D), rhi::BufferUsage::Vertex, true};
+  this->vertexBuffer = device.createBuffer(vertexDesc, nullptr);
+  const rhi::BufferDesc indexDesc{
+      MAX_INDICES * sizeof(uint32_t), rhi::BufferUsage::Index, true};
+  this->indexBuffer = device.createBuffer(indexDesc, nullptr);
 
-  const int stride = sizeof(Vertex2D);
+  const uint32_t whitePixel = 0xFFFFFFFFu;
+  rhi::TextureDesc whiteDesc;
+  whiteDesc.width = 1;
+  whiteDesc.height = 1;
+  whiteDesc.format = rhi::TextureFormat::RGBA8;
+  this->whiteTexture = device.createTexture(whiteDesc, &whitePixel);
 
-  glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride,
-                        reinterpret_cast<const void *>(0));
-  glEnableVertexAttribArray(0);
+  rhi::SamplerDesc samplerDesc;
+  samplerDesc.minFilter = rhi::Filter::Nearest;
+  samplerDesc.magFilter = rhi::Filter::Nearest;
+  samplerDesc.wrapU = rhi::WrapMode::ClampToEdge;
+  samplerDesc.wrapV = rhi::WrapMode::ClampToEdge;
+  this->whiteSampler = device.createSampler(samplerDesc);
 
-  glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
-                        reinterpret_cast<const void *>(2 * sizeof(float)));
-  glEnableVertexAttribArray(1);
-
-  glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride,
-                        reinterpret_cast<const void *>(4 * sizeof(float)));
-  glEnableVertexAttribArray(2);
-  glBindVertexArray(0);
-
-  const uint32_t white = 0xFFFFFFFF;
-  glGenTextures(1, &this->whiteTexture);
-  glBindTexture(GL_TEXTURE_2D, this->whiteTexture);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-               &white);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+  if (!this->alphaPipeline || !this->additivePipeline || !this->vertexBuffer ||
+      !this->indexBuffer || !this->whiteTexture || !this->whiteSampler) {
+    this->destroy();
+    return false;
+  }
 
   return true;
 }
 
 void Renderer2D::destroy() {
-  if (this->whiteTexture != 0) {
-    glDeleteTextures(1, &this->whiteTexture);
-    this->whiteTexture = 0;
-  }
-
-  if (this->ebo != 0) {
-    glDeleteBuffers(1, &this->ebo);
-    this->ebo = 0;
-  }
-
-  if (this->vbo != 0) {
-    glDeleteBuffers(1, &this->vbo);
-    this->vbo = 0;
-  }
-
-  if (this->vao != 0) {
-    glDeleteVertexArrays(1, &this->vao);
-    this->vao = 0;
+  if (this->device != nullptr) {
+    if (this->alphaPipeline)
+      this->device->destroyPipeline(this->alphaPipeline);
+    if (this->additivePipeline)
+      this->device->destroyPipeline(this->additivePipeline);
+    if (this->vertexBuffer)
+      this->device->destroyBuffer(this->vertexBuffer);
+    if (this->indexBuffer)
+      this->device->destroyBuffer(this->indexBuffer);
+    if (this->whiteTexture)
+      this->device->destroyTexture(this->whiteTexture);
+    if (this->whiteSampler)
+      this->device->destroySampler(this->whiteSampler);
   }
 
   this->shader.destroy();
+  this->device = nullptr;
+  this->alphaPipeline = {};
+  this->additivePipeline = {};
+  this->vertexBuffer = {};
+  this->indexBuffer = {};
+  this->whiteTexture = {};
+  this->whiteSampler = {};
+  this->commandList = nullptr;
+  this->vertices.clear();
+  this->indices.clear();
+  this->batches.clear();
 }
 
-void Renderer2D::applyState() {
-  glViewport(0, 0, this->screenWidth, this->screenHeight);
-
-  glEnable(GL_BLEND);
-  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-  glDisable(GL_DEPTH_TEST);
-  glDisable(GL_CULL_FACE);
-
-  this->shader.use();
-  this->shader.setInt("uTexture", 0);
-  this->shader.setVec2("uResolution", static_cast<float>(this->screenWidth),
-                       static_cast<float>(this->screenHeight));
-
-  glBindVertexArray(this->vao);
-}
-
-void Renderer2D::begin(int screenWidth, int screenHeight) {
+void Renderer2D::begin(rhi::CommandList &commandList, int screenWidth,
+                       int screenHeight) {
+  this->commandList = &commandList;
   this->screenWidth = screenWidth;
   this->screenHeight = screenHeight;
-
-  this->applyState();
+  this->blendMode = BlendMode::Alpha;
 }
 
-void Renderer2D::pushBatch(unsigned int texture, int depth) {
-  if (!this->batches.empty() && this->batches.back().texture == texture &&
+void Renderer2D::setBlendMode(BlendMode blendMode) {
+  if (this->blendMode == blendMode)
+    return;
+
+  this->flush();
+  this->blendMode = blendMode;
+}
+
+void Renderer2D::ensureCapacity(size_t vertexCount, size_t indexCount) {
+  if (this->vertices.size() + vertexCount > MAX_VERTICES ||
+      this->indices.size() + indexCount > MAX_INDICES)
+    this->flush();
+}
+
+void Renderer2D::pushBatch(rhi::TextureHandle texture,
+                           rhi::SamplerHandle sampler, int depth) {
+  if (!this->batches.empty() &&
+      this->batches.back().texture == texture &&
+      this->batches.back().sampler == sampler &&
       this->batches.back().depth == depth)
     return;
 
   Batch2D batch;
   batch.texture = texture;
+  batch.sampler = sampler;
   batch.depth = depth;
   batch.indexOffset = static_cast<uint32_t>(this->indices.size());
   batch.indexCount = 0;
   this->batches.push_back(batch);
 }
 
-void Renderer2D::pushQuad(unsigned int texture, float x, float y, float width,
-                          float height, float uStart, float vStart, float uEnd,
-                          float vEnd, const Color &color, int depth) {
-  this->pushBatch(texture, depth);
+void Renderer2D::pushQuad(rhi::TextureHandle texture,
+                          rhi::SamplerHandle sampler, float x, float y,
+                          float width, float height, float uStart,
+                          float vStart, float uEnd, float vEnd,
+                          const Color &color, int depth) {
+  this->ensureCapacity(4, 6);
+  this->pushBatch(texture, sampler, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
@@ -131,10 +173,14 @@ void Renderer2D::pushQuad(unsigned int texture, float x, float y, float width,
 }
 
 void Renderer2D::flush() {
-  if (this->vertices.empty())
+  if (this->vertices.empty() || this->commandList == nullptr)
     return;
 
-  this->applyState();
+  rhi::CommandList &commandList = *this->commandList;
+  commandList.updateBuffer(this->vertexBuffer, 0, this->vertices.data(),
+                           this->vertices.size() * sizeof(Vertex2D));
+  commandList.updateBuffer(this->indexBuffer, 0, this->indices.data(),
+                           this->indices.size() * sizeof(uint32_t));
 
   for (size_t i = 0; i < this->batches.size(); ++i) {
     const uint32_t end = (i + 1 < this->batches.size())
@@ -147,24 +193,20 @@ void Renderer2D::flush() {
       this->batches.begin(), this->batches.end(),
       [](const Batch2D &a, const Batch2D &b) { return a.depth > b.depth; });
 
-  glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
-  glBufferData(GL_ARRAY_BUFFER, this->vertices.size() * sizeof(Vertex2D),
-               this->vertices.data(), GL_STREAM_DRAW);
+  commandList.bindPipeline(this->blendMode == BlendMode::Additive
+                               ? this->additivePipeline
+                               : this->alphaPipeline);
+  const float resolution[4] = {static_cast<float>(this->screenWidth),
+                               static_cast<float>(this->screenHeight), 0.0f,
+                               0.0f};
+  commandList.setPushConstants(resolution, sizeof(resolution));
+  commandList.bindVertexBuffer(this->vertexBuffer);
+  commandList.bindIndexBuffer(this->indexBuffer);
 
-  glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, this->ebo);
-  glBufferData(GL_ELEMENT_ARRAY_BUFFER, this->indices.size() * sizeof(uint32_t),
-               this->indices.data(), GL_STREAM_DRAW);
-
-  for (auto &batch : this->batches) {
-    const unsigned int tex =
-        batch.texture != 0 ? batch.texture : this->whiteTexture;
-
-    glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, tex);
-
-    glDrawElements(
-        GL_TRIANGLES, batch.indexCount, GL_UNSIGNED_INT,
-        reinterpret_cast<const void *>(batch.indexOffset * sizeof(uint32_t)));
+  for (const Batch2D &batch : this->batches) {
+    commandList.bindTexture(0, batch.texture);
+    commandList.bindSampler(0, batch.sampler);
+    commandList.drawIndexed(batch.indexCount, batch.indexOffset);
   }
 
   this->vertices.clear();
@@ -172,37 +214,42 @@ void Renderer2D::flush() {
   this->batches.clear();
 }
 
-void Renderer2D::draw(unsigned int texture, float x, float y, float width,
-                      float height, const Color &color, int depth) {
-  this->pushQuad(texture, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f, color,
-                 depth);
+void Renderer2D::draw(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
+                      float x, float y, float width, float height,
+                      const Color &color, int depth) {
+  this->pushQuad(texture, sampler, x, y, width, height, 0.0f, 0.0f, 1.0f, 1.0f,
+                 color, depth);
 }
 
 void Renderer2D::drawRect(float x, float y, float width, float height,
                           const Color &color, int depth) {
-  this->draw(0, x, y, width, height, color, depth);
+  this->pushQuad(this->whiteTexture, this->whiteSampler, x, y, width, height,
+                 0.0f, 0.0f, 1.0f, 1.0f, color, depth);
 }
 
 void Renderer2D::drawFrame(const RenderTarget &target, float x, float y,
                            float width, float height, int depth) {
-  this->pushQuad(target.getColorTexture(), x, y, width, height, 0.0f, 1.0f,
-                 1.0f, 0.0f, Color::WHITE, depth);
+  this->pushQuad(target.getColorTextureHandle(), target.getSampler(), x, y,
+                 width, height, 0.0f, 1.0f, 1.0f, 0.0f, Color::WHITE, depth);
 }
 
-void Renderer2D::drawRegion(unsigned int texture, float x, float y, float width,
-                            float height, float uStart, float vStart,
-                            float uEnd, float vEnd, const Color &color,
-                            int depth) {
-  this->pushQuad(texture, x, y, width, height, uStart, vStart, uEnd, vEnd,
-                 color, depth);
+void Renderer2D::drawRegion(rhi::TextureHandle texture,
+                            rhi::SamplerHandle sampler, float x, float y,
+                            float width, float height, float uStart,
+                            float vStart, float uEnd, float vEnd,
+                            const Color &color, int depth) {
+  this->pushQuad(texture, sampler, x, y, width, height, uStart, vStart, uEnd,
+                 vEnd, color, depth);
 }
 
-void Renderer2D::drawRegionRotated(unsigned int texture, float centerX,
+void Renderer2D::drawRegionRotated(rhi::TextureHandle texture,
+                                   rhi::SamplerHandle sampler, float centerX,
                                    float centerY, float width, float height,
                                    float angle, float uStart, float vStart,
                                    float uEnd, float vEnd, const Color &color,
                                    int depth) {
-  this->pushBatch(texture, depth);
+  this->ensureCapacity(4, 6);
+  this->pushBatch(texture, sampler, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
   const float halfWidth = width * 0.5f;
@@ -240,7 +287,8 @@ void Renderer2D::drawLine(float x1, float y1, float x2, float y2, float width,
   const float normalX = -dy / length * width * 0.5f;
   const float normalY = dx / length * width * 0.5f;
 
-  this->pushBatch(0, depth);
+  this->ensureCapacity(4, 6);
+  this->pushBatch(this->whiteTexture, this->whiteSampler, depth);
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
@@ -260,3 +308,5 @@ void Renderer2D::drawLine(float x1, float y1, float x2, float y2, float width,
   this->indices.push_back(base + 2);
   this->indices.push_back(base + 3);
 }
+
+} // namespace celeste::render

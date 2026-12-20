@@ -1,7 +1,7 @@
 #include "player_state.h"
 
 #include "engine/event/event_manager.h"
-#include "engine/scenes/scene.h"
+#include "engine/scene/scene.h"
 #include "game/entity/player_attribute.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_dash_particle.h"
@@ -11,6 +11,13 @@
 
 #include <algorithm>
 #include <cmath>
+
+namespace celeste::game {
+
+using namespace celeste::entity;
+using namespace celeste::event;
+using namespace celeste::math;
+using namespace celeste::scene;
 
 namespace {
 
@@ -125,14 +132,14 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
     }
   }
 
-  if (input.getGrab() && !player.isDucking() && !player.isTired() &&
-      vel.getY() >= 0.0f && !movingAway && player.isBlocked({facing, 0.0f}))
-    return std::make_unique<PlayerClimbState>();
-
   if (player.hasDashBuffered() && player.canUseDash()) {
     player.consumeDashBuffer();
     return std::make_unique<PlayerDashState>();
   }
+
+  if (input.getGrab() && !player.isDucking() && !player.isTired() &&
+      vel.getY() >= 0.0f && !movingAway && player.isBlocked({facing, 0.0f}))
+    return std::make_unique<PlayerClimbState>();
 
   if (player.isDucking()) {
     if (!grounded) {
@@ -492,3 +499,5 @@ void PlayerDashState::finish(Player &player) {
   if (velocity.getY() < 0.0f)
     velocity.setY(velocity.getY() * attribute.getEndDashUpMult());
 }
+
+} // namespace celeste::game

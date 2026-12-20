@@ -3,16 +3,22 @@
 #include <algorithm>
 #include <cmath>
 
+namespace celeste::physics {
+
 SpatialHash2D::SpatialHash2D(float cellSize)
     : cellSize(cellSize > 0.0f ? cellSize : 32.0f) {}
 
 void SpatialHash2D::clear() { this->cells.clear(); }
 
 void SpatialHash2D::insert(int proxy, const AABB2D &bounds) {
-  const int minX = static_cast<int>(std::floor(bounds.min.getX() / this->cellSize));
-  const int maxX = static_cast<int>(std::floor(bounds.max.getX() / this->cellSize));
-  const int minY = static_cast<int>(std::floor(bounds.min.getY() / this->cellSize));
-  const int maxY = static_cast<int>(std::floor(bounds.max.getY() / this->cellSize));
+  const int minX =
+      static_cast<int>(std::floor(bounds.min.getX() / this->cellSize));
+  const int maxX =
+      static_cast<int>(std::floor(bounds.max.getX() / this->cellSize));
+  const int minY =
+      static_cast<int>(std::floor(bounds.min.getY() / this->cellSize));
+  const int maxY =
+      static_cast<int>(std::floor(bounds.max.getY() / this->cellSize));
 
   for (int y = minY; y <= maxY; y++) {
     for (int x = minX; x <= maxX; x++)
@@ -24,10 +30,14 @@ void SpatialHash2D::query(const AABB2D &bounds,
                           std::vector<int> &result) const {
   result.clear();
 
-  const int minX = static_cast<int>(std::floor(bounds.min.getX() / this->cellSize));
-  const int maxX = static_cast<int>(std::floor(bounds.max.getX() / this->cellSize));
-  const int minY = static_cast<int>(std::floor(bounds.min.getY() / this->cellSize));
-  const int maxY = static_cast<int>(std::floor(bounds.max.getY() / this->cellSize));
+  const int minX =
+      static_cast<int>(std::floor(bounds.min.getX() / this->cellSize));
+  const int maxX =
+      static_cast<int>(std::floor(bounds.max.getX() / this->cellSize));
+  const int minY =
+      static_cast<int>(std::floor(bounds.min.getY() / this->cellSize));
+  const int maxY =
+      static_cast<int>(std::floor(bounds.max.getY() / this->cellSize));
 
   for (int y = minY; y <= maxY; y++) {
     for (int x = minX; x <= maxX; x++) {
@@ -90,3 +100,5 @@ void SpatialHash3D::query(const AABB3D &bounds,
   std::sort(result.begin(), result.end());
   result.erase(std::unique(result.begin(), result.end()), result.end());
 }
+
+} // namespace celeste::physics

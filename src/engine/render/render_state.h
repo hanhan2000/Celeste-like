@@ -1,5 +1,7 @@
 #pragma once
 
+namespace celeste::render {
+
 enum class CullMode {
   None,
   Back,
@@ -11,6 +13,6 @@ struct RenderState {
   bool depthWrite = true;
   bool blend = false;
   CullMode cull = CullMode::Back;
-
-  void apply() const;
 };
+
+} // namespace celeste::render

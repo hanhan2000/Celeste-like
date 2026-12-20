@@ -6,6 +6,11 @@
 #include <map>
 #include <vector>
 
+namespace celeste::physics {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
 namespace {
 
 constexpr float EPSILON = 0.000001f;
@@ -15,13 +20,11 @@ Vec3 supportWorld(const Shape3D &shape, const Transform3D &transform,
   const Vec3 localDirection =
       transform.getRotation().conjugate().rotate(direction);
   const Vec3 localSupport = shape.support(localDirection);
-  return transform.getPosition() +
-         transform.getRotation().rotate(localSupport);
+  return transform.getPosition() + transform.getRotation().rotate(localSupport);
 }
 
-Vec3 supportMinkowski(const Shape3D &a, const Transform3D &ta,
-                      const Shape3D &b, const Transform3D &tb,
-                      const Vec3 &direction) {
+Vec3 supportMinkowski(const Shape3D &a, const Transform3D &ta, const Shape3D &b,
+                      const Transform3D &tb, const Vec3 &direction) {
   return supportWorld(a, ta, direction) -
          supportWorld(b, tb, direction * -1.0f);
 }
@@ -111,8 +114,8 @@ bool originInsideTetrahedron(const Vec3 &a, const Vec3 &b, const Vec3 &c,
          u + v + w <= 1.0f + EPSILON;
 }
 
-Gjk3DResult gjk3D(const Shape3D &a, const Transform3D &ta,
-                  const Shape3D &b, const Transform3D &tb) {
+Gjk3DResult gjk3D(const Shape3D &a, const Transform3D &ta, const Shape3D &b,
+                  const Transform3D &tb) {
   Gjk3DResult result;
 
   Vec3 direction = tb.getPosition() - ta.getPosition();
@@ -183,8 +186,8 @@ Gjk3DResult gjk3D(const Shape3D &a, const Transform3D &ta,
       float bestT = 0.0f;
       for (int i = 0; i < 3; i++) {
         float t = 0.0f;
-        const Vec3 candidate = closestOnSegment(
-            result.simplex[i], result.simplex[(i + 1) % 3], t);
+        const Vec3 candidate =
+            closestOnSegment(result.simplex[i], result.simplex[(i + 1) % 3], t);
         const float distance = candidate.length();
         if (distance < bestDistance) {
           bestDistance = distance;
@@ -230,7 +233,10 @@ Gjk3DResult gjk3D(const Shape3D &a, const Transform3D &ta,
       }
 
       const int faces[4][3] = {
-          {0, 1, 2}, {0, 3, 1}, {0, 2, 3}, {1, 3, 2},
+          {0, 1, 2},
+          {0, 3, 1},
+          {0, 2, 3},
+          {1, 3, 2},
       };
       float bestDistance = std::numeric_limits<float>::max();
       Vec3 bestPoint;
@@ -276,9 +282,10 @@ struct EpaFace {
   float distance = 0.0f;
 };
 
-bool addEpaFace(std::vector<Vec3> &vertices, std::vector<EpaFace> &faces,
-                int a, int b, int c) {
-  Vec3 normal = Vec3::cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+bool addEpaFace(std::vector<Vec3> &vertices, std::vector<EpaFace> &faces, int a,
+                int b, int c) {
+  Vec3 normal =
+      Vec3::cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
   const float length = normal.length();
   if (length <= EPSILON)
     return false;
@@ -306,8 +313,7 @@ bool epa3D(const Gjk3DResult &gjk, const Shape3D &a, const Transform3D &ta,
   std::vector<EpaFace> faces;
 
   if (gjk.count == 4) {
-    vertices = {gjk.simplex[0], gjk.simplex[1], gjk.simplex[2],
-                gjk.simplex[3]};
+    vertices = {gjk.simplex[0], gjk.simplex[1], gjk.simplex[2], gjk.simplex[3]};
     addEpaFace(vertices, faces, 0, 1, 2);
     addEpaFace(vertices, faces, 0, 3, 1);
     addEpaFace(vertices, faces, 0, 2, 3);
@@ -316,15 +322,12 @@ bool epa3D(const Gjk3DResult &gjk, const Shape3D &a, const Transform3D &ta,
     const Vec3 &va = gjk.simplex[0];
     const Vec3 &vb = gjk.simplex[1];
     const Vec3 &vc = gjk.simplex[2];
-    Vec3 planeNormal =
-        Vec3::cross(vb - va, vc - va).normalized();
+    Vec3 planeNormal = Vec3::cross(vb - va, vc - va).normalized();
     if (planeNormal.length() <= EPSILON)
       return false;
 
-    const Vec3 plus =
-        supportMinkowski(a, ta, b, tb, planeNormal);
-    const Vec3 minus =
-        supportMinkowski(a, ta, b, tb, planeNormal * -1.0f);
+    const Vec3 plus = supportMinkowski(a, ta, b, tb, planeNormal);
+    const Vec3 minus = supportMinkowski(a, ta, b, tb, planeNormal * -1.0f);
 
     vertices = {va, vb, vc, plus, minus};
     const int edges[3][2] = {{0, 1}, {1, 2}, {2, 0}};
@@ -353,8 +356,7 @@ bool epa3D(const Gjk3DResult &gjk, const Shape3D &a, const Transform3D &ta,
       return false;
 
     const EpaFace face = faces[bestFace];
-    const Vec3 support =
-        supportMinkowski(a, ta, b, tb, face.normal);
+    const Vec3 support = supportMinkowski(a, ta, b, tb, face.normal);
     const float advance = Vec3::dot(support, face.normal) - face.distance;
 
     if (advance <= 0.0001f || iteration == 63) {
@@ -382,8 +384,7 @@ bool epa3D(const Gjk3DResult &gjk, const Shape3D &a, const Transform3D &ta,
           {current.c, current.a},
       };
       for (const auto &edge : edges) {
-        const std::pair<int, int> key =
-            std::minmax(edge[0], edge[1]);
+        const std::pair<int, int> key = std::minmax(edge[0], edge[1]);
         if (edgeCounts[key]++ == 0)
           horizonEdges.push_back({edge[0], edge[1]});
       }
@@ -418,33 +419,6 @@ bool epa3D(const Gjk3DResult &gjk, const Shape3D &a, const Transform3D &ta,
 
 } // namespace
 
-void CollisionDispatcher3D::registerPair(std::type_index a,
-                                         std::type_index b, CollideFn fn) {
-  this->handlers[{a, b}] = [fn](const Shape3D &shapeA, const Transform3D &ta,
-                                const Shape3D &shapeB,
-                                const Transform3D &tb) {
-    return fn(shapeA, ta, shapeB, tb);
-  };
-}
-
-std::optional<Manifold3D> CollisionDispatcher3D::collide(
-    const Shape3D &a, const Transform3D &ta, const Shape3D &b,
-    const Transform3D &tb) const {
-  const auto handler = this->handlers.find({typeid(a), typeid(b)});
-  if (handler != this->handlers.end())
-    return handler->second(a, ta, b, tb);
-
-  const auto reversed = this->handlers.find({typeid(b), typeid(a)});
-  if (reversed != this->handlers.end()) {
-    std::optional<Manifold3D> manifold = reversed->second(b, tb, a, ta);
-    if (manifold.has_value())
-      manifold->normal = manifold->normal * -1.0f;
-    return manifold;
-  }
-
-  return collideConvex3D(a, ta, b, tb);
-}
-
 std::optional<Manifold3D> collideConvex3D(const Shape3D &a,
                                           const Transform3D &ta,
                                           const Shape3D &b,
@@ -476,13 +450,13 @@ std::optional<Manifold3D> collideConvex3D(const Shape3D &a,
       std::min(boundsA.max.z, boundsB.max.z),
   };
 
-  const Vec3 point =
-      overlapMax.x >= overlapMin.x && overlapMax.y >= overlapMin.y &&
-              overlapMax.z >= overlapMin.z
-          ? (overlapMin + overlapMax) * 0.5f
-          : (supportWorld(a, ta, normal) +
-             supportWorld(b, tb, normal * -1.0f)) *
-                0.5f;
+  const Vec3 point = overlapMax.x >= overlapMin.x &&
+                             overlapMax.y >= overlapMin.y &&
+                             overlapMax.z >= overlapMin.z
+                         ? (overlapMin + overlapMax) * 0.5f
+                         : (supportWorld(a, ta, normal) +
+                            supportWorld(b, tb, normal * -1.0f)) *
+                               0.5f;
 
   return Manifold3D{normal, point, penetration};
 }
@@ -492,14 +466,13 @@ bool overlap3D(const Shape3D &a, const Transform3D &ta, const Shape3D &b,
   return gjk3D(a, ta, b, tb).overlap;
 }
 
-bool sweepShape3D(const Shape3D &a, const Transform3D &ta,
-                  const Vec3 &motion, const Shape3D &b, const Transform3D &tb,
-                  const CollisionDispatcher3D &dispatcher, float &time,
+bool sweepShape3D(const Shape3D &a, const Transform3D &ta, const Vec3 &motion,
+                  const Shape3D &b, const Transform3D &tb, float &time,
                   Vec3 &normal, Vec3 &point) {
   auto collideAt = [&](float t, Manifold3D &manifold) {
     Transform3D moved = ta;
     moved.setPosition(ta.getPosition() + motion * t);
-    std::optional<Manifold3D> result = dispatcher.collide(a, moved, b, tb);
+    std::optional<Manifold3D> result = collideConvex3D(a, moved, b, tb);
     if (!result.has_value())
       return false;
     manifold = *result;
@@ -520,8 +493,8 @@ bool sweepShape3D(const Shape3D &a, const Transform3D &ta,
 
   const float step = std::max(
       0.05f, std::min(a.getBoundingRadius(), b.getBoundingRadius()) * 0.5f);
-  const int steps = std::clamp(
-      static_cast<int>(std::ceil(length / step)), 1, 256);
+  const int steps =
+      std::clamp(static_cast<int>(std::ceil(length / step)), 1, 256);
 
   float previous = 0.0f;
   for (int i = 1; i <= steps; i++) {
@@ -553,162 +526,4 @@ bool sweepShape3D(const Shape3D &a, const Transform3D &ta,
   return false;
 }
 
-bool pointInShape3D(const Shape3D &shape, const Transform3D &transform,
-                    const Vec3 &point) {
-  const Vec3 local = transform.getRotation().conjugate().rotate(
-      point - transform.getPosition());
-
-  if (const auto *box = dynamic_cast<const BoxShape3D *>(&shape)) {
-    const Vec3 half = box->getHalfExtents();
-    return local.x >= -half.x && local.x < half.x &&
-           local.y >= -half.y && local.y < half.y &&
-           local.z >= -half.z && local.z < half.z;
-  }
-
-  if (const auto *sphere = dynamic_cast<const SphereShape3D *>(&shape))
-    return local.length() <= sphere->getRadius();
-
-  if (const auto *capsule = dynamic_cast<const CapsuleShape3D *>(&shape)) {
-    const float y = std::clamp(local.y, -capsule->getHalfHeight(),
-                               capsule->getHalfHeight());
-    const Vec3 closest{0.0f, y, 0.0f};
-    return (local - closest).length() <= capsule->getRadius();
-  }
-
-  const AABB3D bounds = shape.computeAABB(transform);
-  return point.x >= bounds.min.x && point.x <= bounds.max.x &&
-         point.y >= bounds.min.y && point.y <= bounds.max.y &&
-         point.z >= bounds.min.z && point.z <= bounds.max.z;
-}
-
-bool raycastShape3D(const Shape3D &shape, const Transform3D &transform,
-                    const Vec3 &origin, const Vec3 &direction,
-                    float maxDistance, float &distance, Vec3 &normal,
-                    Vec3 &point) {
-  const Vec3 rayDirection = direction.normalized();
-  if (rayDirection.length() <= EPSILON)
-    return false;
-
-  const Vec3 localOrigin = transform.getRotation().conjugate().rotate(
-      origin - transform.getPosition());
-  const Vec3 localDirection =
-      transform.getRotation().conjugate().rotate(rayDirection);
-
-  auto finish = [&](float t, const Vec3 &localNormal) {
-    if (t < 0.0f || t > maxDistance)
-      return false;
-    distance = t;
-    point = origin + rayDirection * t;
-    normal = transform.getRotation().rotate(localNormal);
-    return true;
-  };
-
-  if (const auto *box = dynamic_cast<const BoxShape3D *>(&shape)) {
-    const Vec3 half = box->getHalfExtents();
-    const float origins[3] = {localOrigin.x, localOrigin.y, localOrigin.z};
-    const float directions[3] = {localDirection.x, localDirection.y,
-                                 localDirection.z};
-    const float extents[3] = {half.x, half.y, half.z};
-    float tMin = 0.0f;
-    float tMax = maxDistance;
-    Vec3 hitNormal{1.0f, 0.0f, 0.0f};
-
-    for (int axis = 0; axis < 3; axis++) {
-      if (std::fabs(directions[axis]) <= EPSILON) {
-        if (std::fabs(origins[axis]) > extents[axis])
-          return false;
-        continue;
-      }
-
-      const float inverse = 1.0f / directions[axis];
-      float t1 = (-extents[axis] - origins[axis]) * inverse;
-      float t2 = (extents[axis] - origins[axis]) * inverse;
-      Vec3 axisNormal{0.0f, 0.0f, 0.0f};
-      if (axis == 0)
-        axisNormal = {1.0f, 0.0f, 0.0f};
-      else if (axis == 1)
-        axisNormal = {0.0f, 1.0f, 0.0f};
-      else
-        axisNormal = {0.0f, 0.0f, 1.0f};
-
-      if (t1 > t2) {
-        std::swap(t1, t2);
-        axisNormal = axisNormal * -1.0f;
-      }
-
-      if (t1 > tMin) {
-        tMin = t1;
-        hitNormal = axisNormal * -1.0f;
-      }
-
-      tMax = std::min(tMax, t2);
-      if (tMin > tMax)
-        return false;
-    }
-
-    return finish(tMin, hitNormal);
-  }
-
-  if (const auto *sphere = dynamic_cast<const SphereShape3D *>(&shape)) {
-    const float radius = sphere->getRadius();
-    const float b = 2.0f * Vec3::dot(localOrigin, localDirection);
-    const float c = Vec3::dot(localOrigin, localOrigin) - radius * radius;
-    const float discriminant = b * b - 4.0f * c;
-    if (discriminant < 0.0f)
-      return false;
-
-    const float root = std::sqrt(discriminant);
-    float t = (-b - root) * 0.5f;
-    if (t < 0.0f)
-      t = (-b + root) * 0.5f;
-    if (t < 0.0f)
-      return false;
-
-    const Vec3 localPoint = localOrigin + localDirection * t;
-    return finish(t, localPoint.normalized());
-  }
-
-  const AABB3D bounds = shape.computeAABB(transform);
-  const float origins[3] = {origin.x, origin.y, origin.z};
-  const float directions[3] = {rayDirection.x, rayDirection.y, rayDirection.z};
-  const float mins[3] = {bounds.min.x, bounds.min.y, bounds.min.z};
-  const float maxs[3] = {bounds.max.x, bounds.max.y, bounds.max.z};
-  float tMin = 0.0f;
-  float tMax = maxDistance;
-  Vec3 hitNormal{1.0f, 0.0f, 0.0f};
-
-  for (int axis = 0; axis < 3; axis++) {
-    if (std::fabs(directions[axis]) <= EPSILON) {
-      if (origins[axis] < mins[axis] || origins[axis] > maxs[axis])
-        return false;
-      continue;
-    }
-
-    const float inverse = 1.0f / directions[axis];
-    float t1 = (mins[axis] - origins[axis]) * inverse;
-    float t2 = (maxs[axis] - origins[axis]) * inverse;
-    Vec3 axisNormal{0.0f, 0.0f, 0.0f};
-    if (axis == 0)
-      axisNormal = {1.0f, 0.0f, 0.0f};
-    else if (axis == 1)
-      axisNormal = {0.0f, 1.0f, 0.0f};
-    else
-      axisNormal = {0.0f, 0.0f, 1.0f};
-
-    if (t1 > t2) {
-      std::swap(t1, t2);
-      axisNormal = axisNormal * -1.0f;
-    }
-
-    if (t1 > tMin) {
-      tMin = t1;
-      hitNormal = axisNormal * -1.0f;
-    }
-
-    tMax = std::min(tMax, t2);
-    if (tMin > tMax)
-      return false;
-  }
-
-  return finish(tMin, hitNormal);
-}
+} // namespace celeste::physics

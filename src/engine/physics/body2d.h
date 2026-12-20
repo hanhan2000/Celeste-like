@@ -2,11 +2,18 @@
 
 #include "engine/physics/collider2d.h"
 
-#include <vector>
+#include <deque>
+
+namespace celeste::physics {
 
 class PhysicsWorld2D;
+class Collider2D;
 
 class Body2D {
+  friend class Collider2D;
+  friend class PhysicsWorld2D;
+  friend class CharacterController2D;
+
 private:
   PhysicsWorld2D *world = nullptr;
 
@@ -14,12 +21,12 @@ private:
   bool enabled = true;
   bool externallyDriven = false;
 
-  Transform2D transform;
-  Transform2D previousTransform;
+  core::Transform2D transform;
+  core::Transform2D previousTransform;
 
-  Vec2 velocity;
+  math::Vec2 velocity;
   float angularVelocity = 0.0f;
-  Vec2 force;
+  math::Vec2 force;
 
   float gravityScale = 1.0f;
   float linearDamping = 0.0f;
@@ -27,14 +34,11 @@ private:
 
   float mass = 1.0f;
   float inverseMass = 1.0f;
-  float inertia = 1.0f;
-  float inverseInertia = 1.0f;
 
   bool fixedRotation = false;
-  bool continuous = false;
 
   CollisionFilter filter;
-  std::vector<Collider2D> colliders;
+  std::deque<Collider2D> colliders;
 
   void markDirty();
 
@@ -55,25 +59,24 @@ public:
   void setEnabled(bool enabled);
   bool isEnabled() const { return this->enabled; }
 
-  const Transform2D &getTransform() const { return this->transform; }
-  Transform2D &getTransform() { return this->transform; }
-  void setTransform(const Transform2D &transform);
+  const core::Transform2D &getTransform() const { return this->transform; }
+  void setTransform(const core::Transform2D &transform);
 
-  const Vec2 &getPosition() const { return this->transform.getPosition(); }
-  void setPosition(const Vec2 &position);
+  const math::Vec2 &getPosition() const { return this->transform.getPosition(); }
+  void setPosition(const math::Vec2 &position);
   float getRotation() const { return this->transform.getRotation(); }
   void setRotation(float rotation);
 
-  const Transform2D &getPreviousTransform() const {
+  const core::Transform2D &getPreviousTransform() const {
     return this->previousTransform;
   }
 
-  Vec2 getRenderPosition(float alpha) const;
+  math::Vec2 getRenderPosition(float alpha) const;
   float getRenderRotation(float alpha) const;
 
-  const Vec2 &getVelocity() const { return this->velocity; }
-  Vec2 &getVelocity() { return this->velocity; }
-  void setVelocity(const Vec2 &velocity);
+  const math::Vec2 &getVelocity() const { return this->velocity; }
+  math::Vec2 &getVelocity() { return this->velocity; }
+  void setVelocity(const math::Vec2 &velocity);
   float getAngularVelocity() const { return this->angularVelocity; }
   void setAngularVelocity(float angularVelocity);
 
@@ -88,48 +91,32 @@ public:
   void setMass(float mass);
   float getMass() const { return this->mass; }
   float getInverseMass() const {
-    return this->mode == BodyMode::Dynamic && this->enabled
-               ? this->inverseMass
-               : 0.0f;
-  }
-
-  void setInertia(float inertia);
-  float getInertia() const { return this->inertia; }
-  float getInverseInertia() const {
-    return this->mode == BodyMode::Dynamic && this->enabled &&
-                   !this->fixedRotation
-               ? this->inverseInertia
-               : 0.0f;
+    return this->mode == BodyMode::Dynamic && this->enabled ? this->inverseMass
+                                                            : 0.0f;
   }
 
   void setFixedRotation(bool fixed) { this->fixedRotation = fixed; }
   bool isFixedRotation() const { return this->fixedRotation; }
-  void setContinuous(bool continuous) { this->continuous = continuous; }
-  bool isContinuous() const { return this->continuous; }
 
   CollisionFilter &getFilter() { return this->filter; }
   const CollisionFilter &getFilter() const { return this->filter; }
 
-  Collider2D &addCollider(Shape2DPtr shape, const Vec2 &offset = {},
+  Collider2D &addCollider(Shape2DPtr shape, const math::Vec2 &offset = {},
                           float rotation = 0.0f);
-  Collider2D &addBoxCollider(const Vec2 &size, const Vec2 &offset = {});
+  Collider2D &addBoxCollider(const math::Vec2 &size, const math::Vec2 &offset = {});
+  Collider2D &addBoxColliderFromTopLeft(const math::Vec2 &size,
+                                        const math::Vec2 &topLeft = {});
   void clearColliders();
-  const std::vector<Collider2D> &getColliders() const {
-    return this->colliders;
-  }
-  std::vector<Collider2D> &getColliders() { return this->colliders; }
+  const std::deque<Collider2D> &getColliders() const { return this->colliders; }
 
   AABB2D getBounds() const;
-  Vec2 getBoundsSize() const;
+  math::Vec2 getBoundsSize() const;
 
-  void applyForce(const Vec2 &force);
-  void applyImpulse(const Vec2 &impulse);
+  void applyForce(const math::Vec2 &force);
+  void applyImpulse(const math::Vec2 &impulse);
 
-  void markExternallyDriven(bool driven) { this->externallyDriven = driven; }
-  bool isExternallyDriven() const { return this->externallyDriven; }
-
-  void beginStep();
+private:
   void integratePosition(float dt);
-
-  friend class PhysicsWorld2D;
 };
+
+} // namespace celeste::physics

@@ -2,12 +2,14 @@
 
 #include "engine/event/event.h"
 
+namespace celeste::game {
+
 enum class PlayerDuckType {
   Duck,
   Stand,
 };
 
-class PlayerDuckEvent : public Event {
+class PlayerDuckEvent : public event::Event {
 private:
   PlayerDuckType type;
 
@@ -16,3 +18,5 @@ public:
 
   PlayerDuckType getType() const { return this->type; }
 };
+
+} // namespace celeste::game

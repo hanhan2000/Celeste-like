@@ -6,9 +6,11 @@
 
 #include <memory>
 
+namespace celeste::audio {
+
 class AudioClip;
 
-class AudioManager : public Service {
+class AudioManager : public service::Service {
 private:
   AudioBackendFactory factory;
 
@@ -23,7 +25,7 @@ public:
   AudioManager(const AudioManager &) = delete;
   AudioManager &operator=(const AudioManager &) = delete;
 
-  bool initialize(ServiceHost &host) override;
+  bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
   bool preload(const AudioClip &clip);
@@ -49,3 +51,5 @@ public:
 
   void update();
 };
+
+} // namespace celeste::audio

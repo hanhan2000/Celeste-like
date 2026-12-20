@@ -3,11 +3,16 @@
 #include "engine/input/input_context.h"
 #include "engine/service/service.h"
 
+#include <unordered_set>
 #include <vector>
 
+namespace celeste::window {
 class Window;
+}
 
-class InputRouter : public Service {
+namespace celeste::input {
+
+class InputRouter : public service::Service {
 public:
   class Lock {
   public:
@@ -34,11 +39,13 @@ private:
     bool blocksLower = true;
   };
 
-  Window *window = nullptr;
+  window::Window *window = nullptr;
   std::vector<Entry> contexts;
+  std::unordered_set<KeyCode> suppressedKeys;
   int lockCount = 0;
 
   void releaseAllContexts();
+  void suppressHeldKeys();
 
 public:
   InputRouter() = default;
@@ -47,7 +54,7 @@ public:
   InputRouter(const InputRouter &) = delete;
   InputRouter &operator=(const InputRouter &) = delete;
 
-  bool initialize(ServiceHost &host) override;
+  bool initialize(service::ServiceHost &host) override;
 
   void pushContext(InputContext &context, bool blocksLower = true);
   void removeContext(InputContext &context);
@@ -56,3 +63,5 @@ public:
 
   void update();
 };
+
+} // namespace celeste::input

@@ -1,5 +1,7 @@
 #pragma once
 
+namespace celeste::math {
+
 class Vec2 {
 private:
   float x = 0.0f;
@@ -53,3 +55,5 @@ struct Vec3 {
 };
 
 Vec3 operator*(float scalar, const Vec3 &vector);
+
+} // namespace celeste::math

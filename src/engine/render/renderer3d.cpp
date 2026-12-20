@@ -3,22 +3,74 @@
 #include "engine/core/transform.h"
 #include "engine/render/material.h"
 #include "engine/render/mesh.h"
+#include "engine/render/mesh_data.h"
+#include "engine/rhi/command_list.h"
+#include "engine/rhi/device.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <glad/gl.h>
 #include <limits>
 
-bool Renderer3D::create(const std::string &assetRoot) {
+namespace celeste::render {
+
+using namespace celeste::core;
+using namespace celeste::math;
+
+namespace {
+
+Mat4 toNormalMatrix4(const Mat3 &normal) {
+  Mat4 result;
+  result.m[0] = normal.m[0];
+  result.m[1] = normal.m[1];
+  result.m[2] = normal.m[2];
+  result.m[4] = normal.m[3];
+  result.m[5] = normal.m[4];
+  result.m[6] = normal.m[5];
+  result.m[8] = normal.m[6];
+  result.m[9] = normal.m[7];
+  result.m[10] = normal.m[8];
+  return result;
+}
+
+} // namespace
+
+bool Renderer3D::create(rhi::RenderDevice &device,
+                        const std::string &assetRoot) {
   this->destroy();
+  this->device = &device;
 
-  if (!this->shadowShader.load(assetRoot + "/shaders/3d/shadow.vert",
-                               assetRoot + "/shaders/3d/shadow.frag"))
+  ShaderLayout shadowLayout;
+  shadowLayout.uniformBuffers = {{"Frame", 1}};
+  shadowLayout.pushConstantSize = 128;
+  if (!this->shadowShader.load(device,
+                               assetRoot + "/shaders/3d/shadow.vert",
+                               assetRoot + "/shaders/3d/shadow.frag",
+                               shadowLayout)) {
+    this->destroy();
     return false;
+  }
 
-  if (!this->shadowMap.create(2048)) {
-    this->shadowShader.destroy();
+  rhi::PipelineDesc pipelineDesc;
+  pipelineDesc.shader = this->shadowShader.getHandle();
+  pipelineDesc.vertexLayout = meshVertexLayout();
+  pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
+  pipelineDesc.blend = rhi::BlendMode::None;
+  pipelineDesc.cull = rhi::CullMode::Back;
+  pipelineDesc.depthTest = true;
+  pipelineDesc.depthWrite = true;
+  pipelineDesc.hasColor = false;
+  pipelineDesc.hasDepth = true;
+  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA16F;
+  this->shadowPipeline = device.createPipeline(pipelineDesc);
+
+  const rhi::BufferDesc frameDesc{sizeof(FrameUniforms),
+                                  rhi::BufferUsage::Uniform, true};
+  this->frameUniformBuffer = device.createBuffer(frameDesc, nullptr);
+
+  if (!this->shadowPipeline || !this->frameUniformBuffer ||
+      !this->shadowMap.create(device, 2048)) {
+    this->destroy();
     return false;
   }
 
@@ -27,25 +79,34 @@ bool Renderer3D::create(const std::string &assetRoot) {
 
 void Renderer3D::destroy() {
   this->shadowMap.destroy();
+  if (this->device != nullptr) {
+    if (this->shadowPipeline)
+      this->device->destroyPipeline(this->shadowPipeline);
+    if (this->frameUniformBuffer)
+      this->device->destroyBuffer(this->frameUniformBuffer);
+  }
   this->shadowShader.destroy();
+
+  this->device = nullptr;
+  this->shadowPipeline = {};
+  this->frameUniformBuffer = {};
+  this->commandList = nullptr;
+  this->active = false;
   this->items.clear();
 }
 
-void Renderer3D::begin(const RenderView &view,
+void Renderer3D::begin(rhi::CommandList &commandList,
+                       rhi::RenderTargetHandle target,
+                       const rhi::ClearDesc &clear, const RenderView &view,
                        const RenderLighting &lighting) {
+  this->commandList = &commandList;
+  this->target = target;
+  this->clear = clear;
   this->view = view;
   this->lighting = lighting;
   this->items.clear();
   this->active = true;
   this->shadowEnabled = false;
-
-  glEnable(GL_DEPTH_TEST);
-  glDepthFunc(GL_LESS);
-  glDepthMask(GL_TRUE);
-  glEnable(GL_CULL_FACE);
-  glCullFace(GL_BACK);
-  glFrontFace(GL_CCW);
-  glDisable(GL_BLEND);
 }
 
 void Renderer3D::draw(const Mesh &mesh, const Material &material,
@@ -65,6 +126,9 @@ void Renderer3D::draw(const Mesh &mesh, const Material &material,
 }
 
 bool Renderer3D::computeLightSpace(Mat4 &out) const {
+  if (this->lighting.shadowLightIndex < 0)
+    return false;
+
   Vec3 boundsMin{std::numeric_limits<float>::max(),
                  std::numeric_limits<float>::max(),
                  std::numeric_limits<float>::max()};
@@ -74,7 +138,8 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
   bool hasBounds = false;
 
   for (const DrawItem &item : this->items) {
-    if (item.mesh == nullptr)
+    if (item.mesh == nullptr || item.material == nullptr ||
+        !item.castShadow || item.material->getRenderState().blend)
       continue;
 
     const Vec3 &min = item.mesh->getBoundsMin();
@@ -105,9 +170,13 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
   const float radius =
       std::max((boundsMax - boundsMin).length() * 0.5f, 0.5f);
 
-  Vec3 lightDirection = this->lighting.lightDirection.normalized();
+  Vec3 lightDirection =
+      this->lighting.directionalLights[this->lighting.shadowLightIndex]
+          .direction;
   if (lightDirection.length() <= 0.0001f)
     lightDirection = {0.0f, -1.0f, 0.0f};
+  else
+    lightDirection = lightDirection.normalized();
 
   Vec3 up{0.0f, 1.0f, 0.0f};
   if (std::abs(Vec3::dot(lightDirection, up)) > 0.99f)
@@ -124,59 +193,27 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
 }
 
 void Renderer3D::renderShadowPass() {
-  GLint previousFramebuffer = 0;
-  GLint previousViewport[4] = {0, 0, 0, 0};
-  glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
-  glGetIntegerv(GL_VIEWPORT, previousViewport);
+  rhi::CommandList &commandList = *this->commandList;
+  rhi::ClearDesc clear;
+  clear.depth = true;
+  commandList.beginRenderTarget(this->shadowMap.getTarget(), clear);
+  commandList.bindPipeline(this->shadowPipeline);
+  commandList.bindUniformBuffer(1, this->frameUniformBuffer);
 
-  this->shadowMap.bind();
-
-  glEnable(GL_DEPTH_TEST);
-  glDepthFunc(GL_LESS);
-  glDepthMask(GL_TRUE);
-  glEnable(GL_CULL_FACE);
-  glCullFace(GL_BACK);
-  glFrontFace(GL_CCW);
-  glDisable(GL_BLEND);
-  glClear(GL_DEPTH_BUFFER_BIT);
-
-  this->shadowShader.use();
-  this->shadowShader.setMat4("uLightSpaceMatrix", this->lightSpaceMatrix);
-
+  ObjectPushConstants push{};
   for (const DrawItem &item : this->items) {
-    if (!item.castShadow || item.mesh == nullptr || item.material == nullptr)
+    if (item.mesh == nullptr || item.material == nullptr)
       continue;
-    if (item.material->getRenderState().blend)
+    if (!item.castShadow || item.material->getRenderState().blend)
       continue;
 
-    this->shadowShader.setMat4("uModel", item.model);
-    item.mesh->draw();
+    push.model = item.model;
+    push.normalMatrix = toNormalMatrix4(item.normal);
+    commandList.setPushConstants(&push, sizeof(push));
+    item.mesh->draw(commandList);
   }
 
-  glBindFramebuffer(GL_FRAMEBUFFER, previousFramebuffer);
-  glViewport(previousViewport[0], previousViewport[1], previousViewport[2],
-             previousViewport[3]);
-}
-
-void Renderer3D::applyCommonUniforms(const Shader &shader) const {
-  shader.setMat4("uViewProjection", this->view.projection * this->view.view);
-  shader.setVec3("uCameraPosition", this->view.position);
-  shader.setVec3("uLightDirection", this->lighting.lightDirection);
-  shader.setVec3("uLightColor", this->lighting.hasDirectional
-                                    ? this->lighting.lightColor
-                                    : Vec3{});
-  shader.setVec3("uAmbientColor", this->lighting.ambient);
-
-  if (this->shadowEnabled) {
-    shader.setInt("uHasShadow", 1);
-    shader.setMat4("uLightSpaceMatrix", this->lightSpaceMatrix);
-    shader.setInt("uShadowMap", 1);
-    glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D, this->shadowMap.getDepthTexture());
-    glActiveTexture(GL_TEXTURE0);
-  } else {
-    shader.setInt("uHasShadow", 0);
-  }
+  commandList.endRenderTarget();
 }
 
 void Renderer3D::renderOpaquePass() {
@@ -198,18 +235,20 @@ void Renderer3D::renderOpaquePass() {
                      return a->viewDepth < b->viewDepth;
                    });
 
+  rhi::CommandList &commandList = *this->commandList;
   const Material *current = nullptr;
   for (const DrawItem *item : opaque) {
     if (item->material != current) {
       current = item->material;
-      current->bind();
-      this->applyCommonUniforms(current->getShader());
+      current->bind(commandList);
+      commandList.bindUniformBuffer(1, this->frameUniformBuffer);
     }
 
-    const Shader &shader = current->getShader();
-    shader.setMat4("uModel", item->model);
-    shader.setMat3("uNormalMatrix", item->normal);
-    item->mesh->draw();
+    ObjectPushConstants push{};
+    push.model = item->model;
+    push.normalMatrix = toNormalMatrix4(item->normal);
+    commandList.setPushConstants(&push, sizeof(push));
+    item->mesh->draw(commandList);
   }
 }
 
@@ -229,54 +268,78 @@ void Renderer3D::renderTransparentPass() {
                      return a->viewDepth > b->viewDepth;
                    });
 
+  rhi::CommandList &commandList = *this->commandList;
   const Material *current = nullptr;
   for (const DrawItem *item : transparent) {
     if (item->material != current) {
       current = item->material;
-      current->bind();
-      this->applyCommonUniforms(current->getShader());
-
-      glDepthMask(GL_FALSE);
-      glEnable(GL_BLEND);
-      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      current->bind(commandList);
+      commandList.bindUniformBuffer(1, this->frameUniformBuffer);
     }
 
-    const Shader &shader = current->getShader();
-    shader.setMat4("uModel", item->model);
-    shader.setMat3("uNormalMatrix", item->normal);
-    item->mesh->draw();
+    ObjectPushConstants push{};
+    push.model = item->model;
+    push.normalMatrix = toNormalMatrix4(item->normal);
+    commandList.setPushConstants(&push, sizeof(push));
+    item->mesh->draw(commandList);
   }
-
-  glDepthMask(GL_TRUE);
-  glDisable(GL_BLEND);
 }
 
 void Renderer3D::end() {
   if (!this->active)
     return;
-
   this->active = false;
-  if (this->items.empty())
+
+  if (this->commandList == nullptr)
     return;
 
-  this->shadowEnabled = this->lighting.hasDirectional &&
-                        this->lighting.castShadow &&
+  rhi::CommandList &commandList = *this->commandList;
+  if (this->items.empty()) {
+    commandList.beginRenderTarget(this->target, this->clear);
+    commandList.endRenderTarget();
+    return;
+  }
+
+  this->shadowEnabled = this->lighting.shadowLightIndex >= 0 &&
                         this->computeLightSpace(this->lightSpaceMatrix);
+
+  FrameUniforms frame{};
+  frame.viewProjection = this->view.projection * this->view.view;
+  frame.lightSpaceMatrix = this->lightSpaceMatrix;
+  frame.cameraPosition[0] = this->view.position.x;
+  frame.cameraPosition[1] = this->view.position.y;
+  frame.cameraPosition[2] = this->view.position.z;
+  frame.cameraPosition[3] = 1.0f;
+  frame.ambientColor[0] = this->lighting.ambient.x;
+  frame.ambientColor[1] = this->lighting.ambient.y;
+  frame.ambientColor[2] = this->lighting.ambient.z;
+  frame.ambientColor[3] = 1.0f;
+  for (int i = 0; i < MAX_DIRECTIONAL_LIGHTS; i++) {
+    const DirectionalLightData &light = this->lighting.directionalLights[i];
+    frame.lightDirections[i][0] = light.direction.x;
+    frame.lightDirections[i][1] = light.direction.y;
+    frame.lightDirections[i][2] = light.direction.z;
+    frame.lightColors[i][0] = light.color.x;
+    frame.lightColors[i][1] = light.color.y;
+    frame.lightColors[i][2] = light.color.z;
+  }
+  frame.params[0] = static_cast<float>(this->lighting.directionalLightCount);
+  frame.params[1] = this->shadowEnabled ? 1.0f : 0.0f;
+  frame.params[2] = static_cast<float>(this->lighting.shadowLightIndex);
+  commandList.updateBuffer(this->frameUniformBuffer, 0, &frame, sizeof(frame));
 
   if (this->shadowEnabled)
     this->renderShadowPass();
 
-  glEnable(GL_DEPTH_TEST);
-  glDepthFunc(GL_LESS);
-  glDepthMask(GL_TRUE);
-  glEnable(GL_CULL_FACE);
-  glCullFace(GL_BACK);
-  glFrontFace(GL_CCW);
-  glDisable(GL_BLEND);
-
+  commandList.beginRenderTarget(this->target, this->clear);
+  commandList.bindUniformBuffer(1, this->frameUniformBuffer);
+  if (this->shadowEnabled) {
+    commandList.bindTexture(1, this->shadowMap.getDepthTexture());
+    commandList.bindSampler(1, this->shadowMap.getSampler());
+  }
   this->renderOpaquePass();
   this->renderTransparentPass();
-
-  glDepthMask(GL_TRUE);
-  glDisable(GL_BLEND);
+  commandList.endRenderTarget();
 }
+
+} // namespace celeste::render

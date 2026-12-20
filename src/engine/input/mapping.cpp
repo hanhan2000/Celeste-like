@@ -5,6 +5,8 @@
 #include <iterator>
 #include <vector>
 
+namespace celeste::input {
+
 void InputMapping::bind(KeyCode key, std::vector<Action> actions) {
   auto &vec = this->actions[std::move(key)];
 
@@ -34,3 +36,14 @@ void InputMapping::releaseAll() {
       action.update(false);
   }
 }
+
+void InputMapping::update(const std::function<bool(KeyCode)> &isPressed,
+                          std::vector<std::function<void()>> &callbacks) {
+  for (auto &[key, actions] : this->actions) {
+    const bool pressed = isPressed(key);
+    for (Action &action : actions)
+      action.update(pressed, callbacks);
+  }
+}
+
+} // namespace celeste::input

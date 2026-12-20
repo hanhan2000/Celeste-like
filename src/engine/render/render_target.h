@@ -1,5 +1,14 @@
 #pragma once
 
+#include "engine/render/color.h"
+#include "engine/rhi/types.h"
+
+namespace celeste::rhi {
+class RenderDevice;
+}
+
+namespace celeste::render {
+
 enum class RenderTargetFormat {
   RGBA8,
   RGBA16F,
@@ -15,9 +24,10 @@ struct RenderTargetConfig {
 
 class RenderTarget {
 private:
-  unsigned int fbo = 0;
-  unsigned int colorTexture = 0;
-  unsigned int depthBuffer = 0;
+  rhi::RenderDevice *device = nullptr;
+  rhi::RenderTargetHandle handle;
+  rhi::TextureHandle colorTexture;
+  rhi::SamplerHandle sampler;
 
   int width = 0;
   int height = 0;
@@ -29,14 +39,17 @@ public:
   RenderTarget(const RenderTarget &) = delete;
   RenderTarget &operator=(const RenderTarget &) = delete;
 
-  bool create(const RenderTargetConfig &config);
+  bool create(rhi::RenderDevice &device, const RenderTargetConfig &config);
   void destroy();
 
-  void bind() const;
-  void unbind();
-
-  unsigned int getColorTexture() const { return this->colorTexture; }
+  rhi::RenderTargetHandle getHandle() const { return this->handle; }
+  rhi::TextureHandle getColorTextureHandle() const {
+    return this->colorTexture;
+  }
+  rhi::SamplerHandle getSampler() const { return this->sampler; }
 
   int getWidth() const { return this->width; }
   int getHeight() const { return this->height; }
 };
+
+} // namespace celeste::render

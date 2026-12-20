@@ -2,6 +2,8 @@
 
 #include "engine/render/render_space.h"
 
+namespace celeste::render {
+
 MeshInstance::~MeshInstance() { this->detach(); }
 
 void MeshInstance::attach(RenderSpace &space) {
@@ -20,3 +22,5 @@ void MeshInstance::detach() {
   this->space->removeMeshInstance(this);
   this->space = nullptr;
 }
+
+} // namespace celeste::render

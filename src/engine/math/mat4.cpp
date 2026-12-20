@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+namespace celeste::math {
+
 Mat4 Mat4::identity() {
   Mat4 result;
   result.m[0] = 1.0f;
@@ -127,3 +129,5 @@ Vec3 Mat4::transformPoint(const Vec3 &point) const {
           this->m[2] * point.x + this->m[6] * point.y + this->m[10] * point.z +
               this->m[14]};
 }
+
+} // namespace celeste::math

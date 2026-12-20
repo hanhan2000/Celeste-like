@@ -1,7 +1,7 @@
 #include "game/game.h"
 
 int main() {
-  Game game;
+  celeste::game::Game game;
 
   return game.run();
 }
