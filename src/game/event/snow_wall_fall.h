@@ -5,15 +5,20 @@
 
 namespace celeste::game {
 
+class SnowWall;
+
 class SnowWallFallEvent : public event::Event {
 private:
+  const SnowWall *source = nullptr;
   math::Vec2 position;
   math::Vec2 size;
 
 public:
-  SnowWallFallEvent(const math::Vec2 &position, const math::Vec2 &size)
-      : position(position), size(size) {}
+  SnowWallFallEvent(const SnowWall &source, const math::Vec2 &position,
+                    const math::Vec2 &size)
+      : source(&source), position(position), size(size) {}
 
+  const SnowWall *getSource() const { return this->source; }
   const math::Vec2 &getPosition() const { return this->position; }
   const math::Vec2 &getSize() const { return this->size; }
 };

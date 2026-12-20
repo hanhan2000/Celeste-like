@@ -1,8 +1,10 @@
 #pragma once
 
+#include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
 
 #include <random>
+#include <unordered_map>
 #include <vector>
 
 namespace celeste::asset {
@@ -21,6 +23,10 @@ class PlayerDashEvent;
 class PlayerDuckEvent;
 class PlayerFootstepEvent;
 class PlayerJumpEvent;
+class SnowWall;
+class SnowWallFallEvent;
+class SnowWallLandEvent;
+class SnowWallShakeEvent;
 
 class SoundListener {
 private:
@@ -41,6 +47,11 @@ private:
   std::vector<audio::AudioClip *> footstepSnow;
   std::vector<audio::AudioClip *> duckSounds;
   std::vector<audio::AudioClip *> standSounds;
+  audio::AudioClip *snowWallShake = nullptr;
+  audio::AudioClip *snowWallRelease = nullptr;
+  audio::AudioClip *snowWallLand = nullptr;
+
+  std::unordered_map<const SnowWall *, audio::AudioHandle> snowWallShakes;
 
   std::vector<event::EventManager::Subscription> subscriptions;
 
@@ -50,10 +61,15 @@ private:
   void onPlayerDuck(const PlayerDuckEvent &event);
   void onPlayerFootstep(const PlayerFootstepEvent &event);
   void onPlayerJump(const PlayerJumpEvent &event);
+  void onSnowWallShake(const SnowWallShakeEvent &event);
+  void onSnowWallFall(const SnowWallFallEvent &event);
+  void onSnowWallLand(const SnowWallLandEvent &event);
+  void stopSnowWallShake(const SnowWall *source);
 
 public:
   SoundListener(audio::AudioManager &audio, asset::AssetManager &assets, const Map &map,
                 std::mt19937 &random);
+  ~SoundListener();
 
   void subscribe(event::EventManager &events);
 };

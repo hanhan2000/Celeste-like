@@ -7,6 +7,7 @@
 #include "game/entity/player.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
+#include "game/event/snow_wall_shake.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -90,7 +91,18 @@ void SnowWall::trigger() {
   this->shakeOffset = Vec2{};
   this->body->getVelocity() = Vec2{};
 
-  // TODO: 原版抖动音效与手柄震动
+  // TODO: 原版手柄震动
+
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
+    return;
+
+  events->emit(SnowWallShakeEvent(*this, this->body->getPosition(),
+                                  this->body->getBoundsSize()));
 }
 
 void SnowWall::startFalling() {
@@ -111,10 +123,8 @@ void SnowWall::startFalling() {
   if (events == nullptr)
     return;
 
-  events->emit(SnowWallFallEvent(this->body->getPosition(),
+  events->emit(SnowWallFallEvent(*this, this->body->getPosition(),
                                  this->body->getBoundsSize()));
-
-  // TODO: 原版抖动结束音效
 }
 
 void SnowWall::update(float dt) {
@@ -164,7 +174,7 @@ void SnowWall::update(float dt) {
     events->emit(SnowWallLandEvent(this->body->getPosition(),
                                    this->body->getBoundsSize()));
 
-    // TODO: 原版落地音效与镜头震动
+    // TODO: 原版镜头震动
     return;
   }
 

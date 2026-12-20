@@ -9,6 +9,9 @@
 #include "game/event/player_duck.h"
 #include "game/event/player_footstep.h"
 #include "game/event/player_jump.h"
+#include "game/event/snow_wall_fall.h"
+#include "game/event/snow_wall_land.h"
+#include "game/event/snow_wall_shake.h"
 #include "game/map/level.h"
 #include "game/map/map.h"
 
@@ -24,6 +27,8 @@ using namespace celeste::math;
 namespace {
 
 constexpr float PLAYER_SFX_VOLUME = 0.4f;
+constexpr float SNOW_WALL_SFX_VOLUME = 0.5f;
+constexpr float SNOW_WALL_SHAKE_FADE_OUT_SECONDS = 0.05f;
 
 constexpr const char *JUMP_PATH = "audio/sfx/player/jump.ogg";
 constexpr const char *JUMP_WALL_LEFT_PATH =
@@ -69,6 +74,12 @@ constexpr const char *STAND_PATHS[] = {
     "audio/sfx/player/stand_02.ogg",
     "audio/sfx/player/stand_03.ogg",
 };
+constexpr const char *SNOW_WALL_SHAKE_PATH =
+    "audio/sfx/world/snow_wall_shake.ogg";
+constexpr const char *SNOW_WALL_RELEASE_PATH =
+    "audio/sfx/world/snow_wall_release.ogg";
+constexpr const char *SNOW_WALL_LAND_PATH =
+    "audio/sfx/world/snow_wall_land.ogg";
 
 } // namespace
 
@@ -84,6 +95,9 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
   this->dashRedRight = this->load(assets, DASH_RED_RIGHT_PATH);
   this->dashPinkLeft = this->load(assets, DASH_PINK_LEFT_PATH);
   this->dashPinkRight = this->load(assets, DASH_PINK_RIGHT_PATH);
+  this->snowWallShake = this->load(assets, SNOW_WALL_SHAKE_PATH);
+  this->snowWallRelease = this->load(assets, SNOW_WALL_RELEASE_PATH);
+  this->snowWallLand = this->load(assets, SNOW_WALL_LAND_PATH);
 
   for (const char *path : FOOTSTEP_DIRT_PATHS) {
     AudioClip *clip = this->load(assets, path);
@@ -110,6 +124,11 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
   }
 }
 
+SoundListener::~SoundListener() {
+  for (const auto &entry : this->snowWallShakes)
+    this->audio.stop(entry.second);
+}
+
 AudioClip *SoundListener::load(AssetManager &assets, const char *path) {
   AudioClip *clip = assets.get<AudioClip>(path);
   if (clip != nullptr)
@@ -129,6 +148,18 @@ void SoundListener::subscribe(EventManager &events) {
   this->subscriptions.push_back(events.subscribe<PlayerFootstepEvent>(
       [this](const PlayerFootstepEvent &event) {
         this->onPlayerFootstep(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<SnowWallShakeEvent>(
+      [this](const SnowWallShakeEvent &event) {
+        this->onSnowWallShake(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<SnowWallFallEvent>(
+      [this](const SnowWallFallEvent &event) {
+        this->onSnowWallFall(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<SnowWallLandEvent>(
+      [this](const SnowWallLandEvent &event) {
+        this->onSnowWallLand(event);
       }));
 }
 
@@ -211,6 +242,44 @@ void SoundListener::onPlayerJump(const PlayerJumpEvent &event) {
     return;
 
   this->audio.play(*clip, AudioPlayOptions{.volume = PLAYER_SFX_VOLUME});
+}
+
+void SoundListener::onSnowWallShake(const SnowWallShakeEvent &event) {
+  if (this->snowWallShake == nullptr)
+    return;
+
+  const AudioHandle handle =
+      this->audio.play(*this->snowWallShake,
+                       AudioPlayOptions{.volume = SNOW_WALL_SFX_VOLUME});
+  if (handle != INVALID_AUDIO_HANDLE)
+    this->snowWallShakes[event.getSource()] = handle;
+}
+
+void SoundListener::onSnowWallFall(const SnowWallFallEvent &event) {
+  this->stopSnowWallShake(event.getSource());
+
+  if (this->snowWallRelease == nullptr)
+    return;
+
+  this->audio.play(*this->snowWallRelease,
+                   AudioPlayOptions{.volume = SNOW_WALL_SFX_VOLUME});
+}
+
+void SoundListener::onSnowWallLand(const SnowWallLandEvent &) {
+  if (this->snowWallLand == nullptr)
+    return;
+
+  this->audio.play(*this->snowWallLand,
+                   AudioPlayOptions{.volume = SNOW_WALL_SFX_VOLUME});
+}
+
+void SoundListener::stopSnowWallShake(const SnowWall *source) {
+  const auto it = this->snowWallShakes.find(source);
+  if (it == this->snowWallShakes.end())
+    return;
+
+  this->audio.fadeOut(it->second, SNOW_WALL_SHAKE_FADE_OUT_SECONDS);
+  this->snowWallShakes.erase(it);
 }
 
 } // namespace celeste::game
