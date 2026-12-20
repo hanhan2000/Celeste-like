@@ -7,7 +7,8 @@
 #include "engine/input/input_context.h"
 #include "engine/physics/world2d.h"
 #include "engine/scene/scene.h"
-#include "game/asset/player_animation.h"
+#include "game/asset/animation.h"
+#include "game/asset/player_frame.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
@@ -225,32 +226,32 @@ void Player::onAttach() {
 
   this->hair = std::make_unique<PlayerHair>(assets);
 
-  PlayerAnimation *idle =
-      assets.load<PlayerAnimation>("animation/player/idle.json");
-  PlayerAnimation *lookup =
-      assets.load<PlayerAnimation>("animation/player/lookup.json");
-  PlayerAnimation *run =
-      assets.load<PlayerAnimation>("animation/player/runFast.json");
-  PlayerAnimation *push =
-      assets.load<PlayerAnimation>("animation/player/push.json");
-  PlayerAnimation *jumpSlow =
-      assets.load<PlayerAnimation>("animation/player/jumpSlow.json");
-  PlayerAnimation *jumpFast =
-      assets.load<PlayerAnimation>("animation/player/jumpFast.json");
-  PlayerAnimation *fallSlow =
-      assets.load<PlayerAnimation>("animation/player/fallSlow.json");
-  PlayerAnimation *fallFast =
-      assets.load<PlayerAnimation>("animation/player/fallFast.json");
-  PlayerAnimation *dash =
-      assets.load<PlayerAnimation>("animation/player/dash.json");
-  PlayerAnimation *wallSlide =
-      assets.load<PlayerAnimation>("animation/player/wallSlide.json");
-  PlayerAnimation *climbUp =
-      assets.load<PlayerAnimation>("animation/player/climbUp.json");
-  PlayerAnimation *dangling =
-      assets.load<PlayerAnimation>("animation/player/dangling.json");
-  PlayerAnimation *duck =
-      assets.load<PlayerAnimation>("animation/player/duck.json");
+  Animation *idle =
+      assets.load<Animation>("animation/player/idle.json");
+  Animation *lookup =
+      assets.load<Animation>("animation/player/lookup.json");
+  Animation *run =
+      assets.load<Animation>("animation/player/runFast.json");
+  Animation *push =
+      assets.load<Animation>("animation/player/push.json");
+  Animation *jumpSlow =
+      assets.load<Animation>("animation/player/jumpSlow.json");
+  Animation *jumpFast =
+      assets.load<Animation>("animation/player/jumpFast.json");
+  Animation *fallSlow =
+      assets.load<Animation>("animation/player/fallSlow.json");
+  Animation *fallFast =
+      assets.load<Animation>("animation/player/fallFast.json");
+  Animation *dash =
+      assets.load<Animation>("animation/player/dash.json");
+  Animation *wallSlide =
+      assets.load<Animation>("animation/player/wallSlide.json");
+  Animation *climbUp =
+      assets.load<Animation>("animation/player/climbUp.json");
+  Animation *dangling =
+      assets.load<Animation>("animation/player/dangling.json");
+  Animation *duck =
+      assets.load<Animation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});

@@ -13,6 +13,10 @@ namespace celeste::scene {
 class Scene;
 }
 
+namespace celeste::render {
+class CanvasItem;
+}
+
 namespace celeste::game {
 
 class Player;
@@ -35,6 +39,8 @@ private:
   physics::Body2D terrainBody;
 
   bool active = false;
+
+  void applyClipRect(render::CanvasItem &item);
 
 public:
   Level(const LevelAsset &asset, scene::Scene &scene);

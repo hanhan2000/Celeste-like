@@ -3,8 +3,10 @@
 #include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
+#include "engine/render/canvas_item.h"
 #include "engine/scene/scene.h"
 #include "game/asset/texture_atlas.h"
+#include "game/entity/decorator/flutter_bird.h"
 #include "game/entity/decorator/lamp.h"
 #include "game/entity/decorator/wire.h"
 #include "game/entity/obstacle/snow_wall.h"
@@ -58,6 +60,15 @@ void createDecorators(const LevelAsset &asset, Scene &scene,
                       const TextureAtlas &textureAtlas,
                       std::vector<Decorator *> &decorators) {
   for (const EntityData &entity : asset.getEntities()) {
+    if (entity.name == "flutterbird") {
+      const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
+                          static_cast<float>(asset.getY()) + entity.y};
+
+      auto &bird = scene.createEntity<FlutterBird>(position);
+      decorators.push_back(&bird);
+      continue;
+    }
+
     if (entity.name == "lamp") {
       const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
                           static_cast<float>(asset.getY()) + entity.y};
@@ -199,6 +210,13 @@ std::vector<StaticRect> buildStaticShapes(
 
 } // namespace
 
+void Level::applyClipRect(render::CanvasItem &item) {
+  item.setClipRect(static_cast<float>(this->asset.getX()),
+                   static_cast<float>(this->asset.getY()),
+                   static_cast<float>(this->asset.getWidth()),
+                   static_cast<float>(this->asset.getHeight()));
+}
+
 Level::Level(const LevelAsset &asset, Scene &scene)
     : asset(asset), scene(scene) {
   TextureAtlas *atlas =
@@ -214,6 +232,17 @@ Level::Level(const LevelAsset &asset, Scene &scene)
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
   this->levelPainter.attach(scene.getRenderSpace());
+
+  this->applyClipRect(this->levelPainter);
+
+  for (Decorator *decorator : this->decorators)
+    this->applyClipRect(*decorator);
+
+  for (Car *car : this->cars)
+    this->applyClipRect(*car);
+
+  for (Obstacle *obstacle : this->obstacles)
+    this->applyClipRect(*obstacle);
 }
 
 void Level::activate() {
@@ -262,6 +291,7 @@ void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
 
 void Level::addDecorator(Decorator &decorator) {
   this->decorators.push_back(&decorator);
+  this->applyClipRect(decorator);
 }
 
 bool Level::isSolid(int col, int row) const {
