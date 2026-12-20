@@ -101,10 +101,6 @@ add_library(engine STATIC
   src/engine/render/material.cpp
   src/engine/render/material.h
   src/engine/render/material_desc.h
-  src/engine/render/importer/json_material_importer.cpp
-  src/engine/render/importer/json_material_importer.h
-  src/engine/render/importer/obj_mesh_importer.cpp
-  src/engine/render/importer/obj_mesh_importer.h
   src/engine/render/mesh_instance.cpp
   src/engine/render/mesh_instance.h
   src/engine/render/shadow_map.cpp
@@ -156,8 +152,14 @@ add_library(engine STATIC
   src/engine/asset/asset_scope.h
   src/engine/asset/bitmap_font.cpp
   src/engine/asset/bitmap_font.h
+  src/engine/asset/importer/file_audio_clip_importer.cpp
+  src/engine/asset/importer/file_audio_clip_importer.h
   src/engine/asset/importer/json_bitmap_font_importer.cpp
   src/engine/asset/importer/json_bitmap_font_importer.h
+  src/engine/asset/importer/json_material_importer.cpp
+  src/engine/asset/importer/json_material_importer.h
+  src/engine/asset/importer/obj_mesh_importer.cpp
+  src/engine/asset/importer/obj_mesh_importer.h
   src/engine/asset/importer/png_texture_importer.cpp
   src/engine/asset/importer/png_texture_importer.h
   src/engine/asset/texture.cpp
@@ -177,8 +179,6 @@ add_library(engine STATIC
   src/engine/audio/audio_types.h
   src/engine/audio/default_audio_backend.cpp
   src/engine/audio/default_audio_backend.h
-  src/engine/audio/importer/file_audio_clip_importer.cpp
-  src/engine/audio/importer/file_audio_clip_importer.h
   src/engine/audio/miniaudio_decoder.cpp
   src/engine/audio/miniaudio_decoder.h
   src/engine/audio/miniaudio_impl.cpp
@@ -280,6 +280,7 @@ add_executable(Celeste-like
   src/game/event/player_footstep.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
+  src/game/event/snow_wall_shake.h
   src/game/event/entity_land.h
 
   src/game/listener/particle_listener.cpp
