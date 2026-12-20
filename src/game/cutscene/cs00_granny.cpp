@@ -5,7 +5,6 @@
 #include "game/entity/player.h"
 
 #include <string>
-#include <variant>
 
 namespace celeste::game {
 

@@ -12,12 +12,12 @@
 namespace celeste::asset {
 class AssetManager;
 class AssetScope;
-}
+} // namespace celeste::asset
 
 namespace celeste::render {
 class Canvas2D;
 class CanvasItem;
-}
+} // namespace celeste::render
 
 namespace celeste::input {
 class InputContext;
@@ -81,8 +81,7 @@ public:
   bool push(SceneLayerFactory factory,
             SceneTransitionSpec transition = SceneTransitionSpec{0.0f, 0.0f});
 
-  bool replace(SceneLayerFactory factory,
-               SceneTransitionSpec transition = {});
+  bool replace(SceneLayerFactory factory, SceneTransitionSpec transition = {});
 
   bool pop(SceneTransitionSpec transition = {});
 

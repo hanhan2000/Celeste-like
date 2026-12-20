@@ -55,7 +55,6 @@ void CutscenePlayer::finish(bool skipped) {
   if (this->active == nullptr)
     return;
 
-  // 先销毁协程（嵌套 Task 及局部对象随之析构），再交给内容清理
   std::unique_ptr<Active> ended = std::move(this->active);
   ended->task.cancel();
   ended->cutscene->onEnd(skipped);

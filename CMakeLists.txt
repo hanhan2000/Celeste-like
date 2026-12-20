@@ -229,8 +229,6 @@ add_library(engine STATIC
   src/engine/script/script_asset.h
   src/engine/script/commands.h
   src/engine/script/script_runner.h
-  src/engine/script/importer/json_script_importer.cpp
-  src/engine/script/importer/json_script_importer.h
 
   src/engine/cutscene/cutscene.h
   src/engine/cutscene/cutscene_player.cpp
@@ -328,6 +326,8 @@ add_executable(Celeste-like
   src/game/asset/importer/binary_map_importer.h
   src/game/asset/importer/json_dialogue_importer.cpp
   src/game/asset/importer/json_dialogue_importer.h
+  src/game/asset/importer/json_script_importer.cpp
+  src/game/asset/importer/json_script_importer.h
   src/game/asset/importer/json_animation_importer.cpp
   src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp

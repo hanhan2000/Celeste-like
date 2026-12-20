@@ -35,8 +35,7 @@ public:
   Task() = default;
   explicit Task(Handle handle) : handle(handle) {}
 
-  Task(Task &&other) noexcept
-      : handle(std::exchange(other.handle, Handle{})) {}
+  Task(Task &&other) noexcept : handle(std::exchange(other.handle, Handle{})) {}
 
   Task &operator=(Task &&other) noexcept {
     if (this == &other)
@@ -52,7 +51,6 @@ public:
 
   ~Task() { this->destroy(); }
 
-  // 推进当前等待条件，返回任务是否结束；等待以固定 tick 为量化单位
   bool update(float dt) {
     if (this->handle == nullptr || this->handle.done())
       return true;
@@ -68,9 +66,7 @@ public:
     return this->handle.done();
   }
 
-  bool isDone() const {
-    return this->handle == nullptr || this->handle.done();
-  }
+  bool isDone() const { return this->handle == nullptr || this->handle.done(); }
 
   void cancel() { this->destroy(); }
 
@@ -92,7 +88,6 @@ inline Task TaskPromise::get_return_object() {
   return Task(Task::Handle::from_promise(*this));
 }
 
-// 作为子任务被 co_await，从而组合任意 Task
 class TaskAwaiter : public Awaiter {
 private:
   Task task;
@@ -124,8 +119,7 @@ private:
   float remaining;
 
 public:
-  explicit DelayAwaiter(float seconds)
-      : remaining(std::max(seconds, 0.0f)) {}
+  explicit DelayAwaiter(float seconds) : remaining(std::max(seconds, 0.0f)) {}
 
   bool await_ready() const noexcept { return this->remaining <= 0.0f; }
 

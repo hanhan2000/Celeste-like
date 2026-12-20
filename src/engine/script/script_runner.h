@@ -8,7 +8,6 @@
 
 namespace celeste::script {
 
-// 顺序执行脚本步骤；未知命令报错并结束脚本
 inline Task run(const ScriptAsset &script, const CommandRegistry &commands) {
   for (const Step &step : script.getSteps()) {
     const Command *command = commands.find(step.command);

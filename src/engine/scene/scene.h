@@ -90,13 +90,18 @@ public:
 
   virtual void postPhysics(double dt) { (void)dt; }
 
-  virtual void present(const core::FrameInfo &frame, render::RenderViews &views) = 0;
+  virtual void present(const core::FrameInfo &frame,
+                       render::RenderViews &views) = 0;
 
   render::RenderSpace &getRenderSpace() { return this->renderSpace; }
-  const render::RenderSpace &getRenderSpace() const { return this->renderSpace; }
+  const render::RenderSpace &getRenderSpace() const {
+    return this->renderSpace;
+  }
 
   physics::PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
-  const physics::PhysicsSpace &getPhysicsSpace() const { return this->physicsSpace; }
+  const physics::PhysicsSpace &getPhysicsSpace() const {
+    return this->physicsSpace;
+  }
 
   SceneLayerStack &getLayers() { return *this->layers; }
 
@@ -106,9 +111,7 @@ public:
 
   void skipCutscene() { this->cutscenePlayer->skip(); }
 
-  bool isCutscenePlaying() const {
-    return this->cutscenePlayer->isPlaying();
-  }
+  bool isCutscenePlaying() const { return this->cutscenePlayer->isPlaying(); }
 
   asset::AssetScope &getAssets() const { return this->context->getAssets(); }
 

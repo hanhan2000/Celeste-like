@@ -9,7 +9,6 @@
 
 namespace celeste::cutscene {
 
-// 数据脚本驱动的过场；需要额外清理时可继承并重写 onEnd
 class ScriptCutscene : public Cutscene {
 private:
   const script::ScriptAsset &asset;

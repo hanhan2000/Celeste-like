@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <utility>
 
 namespace celeste::game {
@@ -121,8 +120,7 @@ void DialogueLayer::draw(Canvas2D &canvas) const {
   const std::string visible = prefixByCodepoints(
       this->lines[this->index], static_cast<std::size_t>(this->visibleChars));
   const float lineHeight = this->font->getLineHeight();
-  const float scale =
-      lineHeight > 0.0f ? TEXT_LINE_HEIGHT / lineHeight : 1.0f;
+  const float scale = lineHeight > 0.0f ? TEXT_LINE_HEIGHT / lineHeight : 1.0f;
   canvas.push(x + TEXT_PADDING, y + TEXT_PADDING, scale, scale);
   canvas.drawString(*this->font, visible, 0.0f, 0.0f, Color::WHITE, TEXT_DEPTH);
   canvas.pop();

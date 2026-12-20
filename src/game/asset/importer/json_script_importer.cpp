@@ -1,4 +1,4 @@
-#include "engine/script/importer/json_script_importer.h"
+#include "game/asset/importer/json_script_importer.h"
 
 #include <cstdio>
 #include <fstream>
@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace celeste::script {
+namespace celeste::game {
 
 std::vector<std::string> JsonScriptImporter::getExtensions() const {
   return {"json"};
@@ -15,7 +15,7 @@ std::vector<std::string> JsonScriptImporter::getExtensions() const {
 
 bool JsonScriptImporter::import(asset::AssetManager &,
                                 const std::string &path,
-                                ScriptAsset &script) const {
+                                script::ScriptAsset &scriptAsset) const {
   std::ifstream file(path);
   if (!file.is_open()) {
     std::fprintf(stderr, "无法打开脚本: %s\n", path.c_str());
@@ -30,10 +30,10 @@ bool JsonScriptImporter::import(asset::AssetManager &,
     return false;
   }
 
-  std::vector<Step> steps;
+  std::vector<script::Step> steps;
   try {
     for (const auto &item : root.at("steps")) {
-      Step step;
+      script::Step step;
       step.command = item.at("op").get<std::string>();
 
       if (item.contains("args")) {
@@ -61,8 +61,8 @@ bool JsonScriptImporter::import(asset::AssetManager &,
     return false;
   }
 
-  script.setSteps(std::move(steps));
+  scriptAsset.setSteps(std::move(steps));
   return true;
 }
 
-} // namespace celeste::script
+} // namespace celeste::game
