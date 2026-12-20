@@ -137,6 +137,9 @@ add_library(engine STATIC
   src/engine/physics/queries.h
   src/engine/physics/listeners.h
   src/engine/physics/listeners.cpp
+  src/engine/physics/collision_interaction.h
+  src/engine/physics/contact_modifier.h
+  src/engine/physics/custom_physics.h
   src/engine/physics/world2d.cpp
   src/engine/physics/world2d.h
   src/engine/physics/world3d.cpp
@@ -263,6 +266,8 @@ add_executable(Celeste-like
   src/game/game.cpp
   src/game/game.h
   src/game/physics_layers.h
+  src/game/physics/one_way_platform_interaction.cpp
+  src/game/physics/one_way_platform_interaction.h
 
   src/game/save/save_codec.cpp
   src/game/save/save_codec.h

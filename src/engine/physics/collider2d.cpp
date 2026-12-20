@@ -2,6 +2,8 @@
 
 #include "engine/physics/body2d.h"
 
+#include <algorithm>
+
 namespace celeste::physics {
 
 using namespace celeste::core;
@@ -27,6 +29,18 @@ void Collider2D::setOffset(const Vec2 &offset) {
 void Collider2D::setRotation(float rotation) {
   this->rotation = rotation;
   this->notifyChanged();
+}
+
+void Collider2D::addInteraction(CollisionInteraction2D &interaction) {
+  if (std::find(this->interactions.begin(), this->interactions.end(),
+                &interaction) == this->interactions.end())
+    this->interactions.push_back(&interaction);
+}
+
+void Collider2D::removeInteraction(CollisionInteraction2D &interaction) {
+  this->interactions.erase(std::remove(this->interactions.begin(),
+                                       this->interactions.end(), &interaction),
+                           this->interactions.end());
 }
 
 Transform2D

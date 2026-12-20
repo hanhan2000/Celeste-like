@@ -3,11 +3,13 @@
 #include "engine/physics/collider2d.h"
 
 #include <deque>
+#include <vector>
 
 namespace celeste::physics {
 
 class PhysicsWorld2D;
 class Collider2D;
+class CustomPhysicsCallback2D;
 
 class Body2D {
   friend class Collider2D;
@@ -39,6 +41,7 @@ private:
 
   CollisionFilter filter;
   std::deque<Collider2D> colliders;
+  std::vector<CustomPhysicsCallback2D *> customPhysicsCallbacks;
 
   void markDirty();
 
@@ -62,7 +65,9 @@ public:
   const core::Transform2D &getTransform() const { return this->transform; }
   void setTransform(const core::Transform2D &transform);
 
-  const math::Vec2 &getPosition() const { return this->transform.getPosition(); }
+  const math::Vec2 &getPosition() const {
+    return this->transform.getPosition();
+  }
   void setPosition(const math::Vec2 &position);
   float getRotation() const { return this->transform.getRotation(); }
   void setRotation(float rotation);
@@ -103,7 +108,8 @@ public:
 
   Collider2D &addCollider(Shape2DPtr shape, const math::Vec2 &offset = {},
                           float rotation = 0.0f);
-  Collider2D &addBoxCollider(const math::Vec2 &size, const math::Vec2 &offset = {});
+  Collider2D &addBoxCollider(const math::Vec2 &size,
+                             const math::Vec2 &offset = {});
   Collider2D &addBoxColliderFromTopLeft(const math::Vec2 &size,
                                         const math::Vec2 &topLeft = {});
   void clearColliders();
@@ -114,6 +120,13 @@ public:
 
   void applyForce(const math::Vec2 &force);
   void applyImpulse(const math::Vec2 &impulse);
+
+  void addCustomPhysics(CustomPhysicsCallback2D &callback);
+  void removeCustomPhysics(CustomPhysicsCallback2D &callback);
+  const std::vector<CustomPhysicsCallback2D *> &
+  getCustomPhysicsCallbacks() const {
+    return this->customPhysicsCallbacks;
+  }
 
 private:
   void integratePosition(float dt);

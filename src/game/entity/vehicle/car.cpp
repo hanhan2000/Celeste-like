@@ -1,13 +1,13 @@
 #include "game/entity/vehicle/car.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/physics/body2d.h"
 #include "engine/physics/collider2d.h"
 #include "engine/physics/world2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/pavement.h"
-#include "game/entity/player.h"
 #include "game/map/level.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
@@ -28,34 +28,26 @@ constexpr float CAR_PAVEMENT_GAP = 48.0f;
 
 constexpr float ROOF_TOP = -17.0f;
 constexpr float HOOD_TOP = -11.0f;
-constexpr float ONE_WAY_TOLERANCE = 0.01f;
 
 constexpr float BARRIER_FIRST_X = 32.0f;
 constexpr float BARRIER_SECOND_X = 41.0f;
 
 constexpr Color BARRIER_BACK_COLOR = Color::fromHex(0xA9A9A9);
 
-void setupBody(Body2D &body, const Vec2 &position) {
-  body.setMode(BodyMode::Kinematic);
-  body.getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
-  body.setPosition(position);
-}
-
 } // namespace
 
 Car::Car(const Vec2 &position, Level &level) : level(&level) {
-  this->getTransform().setPosition(position);
+  this->body->setMode(BodyMode::Kinematic);
+  this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
+  this->body->setPosition(position);
 
-  setupBody(this->roofBody, position);
-  setupBody(this->hoodBody, position);
-
-  this->roofCollider = &this->roofBody.addBoxColliderFromTopLeft(
+  auto &roof = this->body->addBoxColliderFromTopLeft(
       {25.0f, 4.0f}, {-15.0f, ROOF_TOP});
-  this->hoodCollider = &this->hoodBody.addBoxColliderFromTopLeft(
-      {19.0f, 4.0f}, {8.0f, HOOD_TOP});
+  roof.addInteraction(this->oneWay);
 
-  this->roofCollider->setSensor(true);
-  this->hoodCollider->setSensor(true);
+  auto &hood = this->body->addBoxColliderFromTopLeft(
+      {19.0f, 4.0f}, {8.0f, HOOD_TOP});
+  hood.addInteraction(this->oneWay);
 }
 
 void Car::onAttach() {
@@ -92,31 +84,11 @@ void Car::onAttach() {
 }
 
 void Car::activate(PhysicsWorld2D &world) {
-  this->roofCollider->setSensor(true);
-  this->hoodCollider->setSensor(true);
-
-  this->roofBody.attach(world);
-  this->hoodBody.attach(world);
+  this->body->attach(world);
 }
 
 void Car::deactivate() {
-  this->roofBody.detach();
-  this->hoodBody.detach();
-}
-
-void Car::updateOneWay(const Player &player) {
-  const float footY = player.getBody()->getBounds().max.getY();
-
-  const auto playerAbove = [&](const Body2D &body, const Collider2D &collider) {
-    const AABB2D bounds = collider.getShape()->computeAABB(
-        collider.getWorldTransform(body.getTransform()));
-    return footY <= bounds.min.getY() + ONE_WAY_TOLERANCE;
-  };
-
-  this->roofCollider->setSensor(
-      !playerAbove(this->roofBody, *this->roofCollider));
-  this->hoodCollider->setSensor(
-      !playerAbove(this->hoodBody, *this->hoodCollider));
+  this->body->detach();
 }
 
 void Car::draw(Canvas2D &canvas) {

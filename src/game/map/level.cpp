@@ -361,9 +361,6 @@ void Level::update(float dt, Player &player) {
     obstacle->update(dt);
   }
 
-  for (Car *car : this->cars)
-    car->updateOneWay(player);
-
   for (auto &decorator : this->decorators)
     decorator->update(dt);
 

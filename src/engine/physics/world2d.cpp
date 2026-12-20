@@ -1,6 +1,10 @@
 #include "engine/physics/world2d.h"
 
 #include "engine/physics/character2d.h"
+#include "engine/physics/collision2d.h"
+#include "engine/physics/collision_interaction.h"
+#include "engine/physics/contact_modifier.h"
+#include "engine/physics/custom_physics.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,6 +34,35 @@ bool matchesBodyQuery(const Body2D &source, const Body2D &other,
   if (!source.getFilter().collidesWith(other.getFilter()))
     return false;
   return matchesQuery(other, collider, filter, filter.mask);
+}
+
+using AllowInteraction2D = bool (CollisionInteraction2D::*)(
+    const CollisionInteractionContext2D &) const;
+
+bool allowsInteractions(const Body2D &selfBody, const Collider2D &selfCollider,
+                        const Body2D *otherBody,
+                        const Collider2D *otherCollider,
+                        const AABB2D &selfBounds, const AABB2D &otherBounds,
+                        const CollisionInteractionContext2D &base,
+                        AllowInteraction2D allow) {
+  if (selfCollider.getInteractions().empty())
+    return true;
+
+  CollisionInteractionContext2D context = base;
+  context.selfBody = &selfBody;
+  context.selfCollider = &selfCollider;
+  context.otherBody = otherBody;
+  context.otherCollider = otherCollider;
+  context.selfBounds = selfBounds;
+  context.otherBounds = otherBounds;
+
+  for (const CollisionInteraction2D *interaction :
+       selfCollider.getInteractions()) {
+    if (interaction != nullptr && !(interaction->*allow)(context))
+      return false;
+  }
+
+  return true;
 }
 
 } // namespace
@@ -103,6 +136,19 @@ void PhysicsWorld2D::removeListener(PhysicsListener2D *listener) {
   this->listeners.erase(it);
 }
 
+void PhysicsWorld2D::addContactModifier(ContactModifier2D &modifier) {
+  if (std::find(this->contactModifiers.begin(), this->contactModifiers.end(),
+                &modifier) == this->contactModifiers.end())
+    this->contactModifiers.push_back(&modifier);
+}
+
+void PhysicsWorld2D::removeContactModifier(ContactModifier2D &modifier) {
+  this->contactModifiers.erase(std::remove(this->contactModifiers.begin(),
+                                           this->contactModifiers.end(),
+                                           &modifier),
+                               this->contactModifiers.end());
+}
+
 void PhysicsWorld2D::refreshBroadphase() const {
   if (!this->broadphaseDirty)
     return;
@@ -151,6 +197,8 @@ void PhysicsWorld2D::step(float dt) {
     if (controller != nullptr)
       controller->step(dt);
   }
+
+  this->applyCustomPhysics(dt);
 
   for (Body2D *body : this->bodies) {
     if (body == nullptr || !body->enabled || body->mode != BodyMode::Dynamic)
@@ -225,6 +273,34 @@ void PhysicsWorld2D::step(float dt) {
       if (!manifold.has_value())
         continue;
 
+      const bool aHasInteractions = !a.collider->getInteractions().empty();
+      const bool bHasInteractions = !b.collider->getInteractions().empty();
+
+      if (aHasInteractions || bHasInteractions) {
+        const AABB2D aBounds = a.collider->shape->computeAABB(ta);
+        const AABB2D bBounds = b.collider->shape->computeAABB(tb);
+
+        CollisionInteractionContext2D context;
+        context.normal = manifold->normal;
+        context.point = manifold->point;
+        context.penetration = manifold->penetration;
+        context.sensor = a.collider->sensor || b.collider->sensor;
+
+        if (aHasInteractions &&
+            !allowsInteractions(*a.body, *a.collider, b.body, b.collider,
+                                aBounds, bBounds, context,
+                                &CollisionInteraction2D::allowContact))
+          continue;
+
+        context.normal = manifold->normal * -1.0f;
+
+        if (bHasInteractions &&
+            !allowsInteractions(*b.body, *b.collider, a.body, a.collider,
+                                bBounds, aBounds, context,
+                                &CollisionInteraction2D::allowContact))
+          continue;
+      }
+
       Contact2D contact;
       contact.a = a.body;
       contact.b = b.body;
@@ -241,6 +317,8 @@ void PhysicsWorld2D::step(float dt) {
       this->contacts.push_back(contact);
     }
   }
+
+  this->modifyContacts(dt);
 
   for (int iteration = 0; iteration < 8; iteration++) {
     for (Contact2D &contact : this->contacts) {
@@ -376,6 +454,50 @@ void PhysicsWorld2D::step(float dt) {
   this->refreshBroadphase();
 }
 
+void PhysicsWorld2D::applyCustomPhysics(float dt) {
+  for (Body2D *body : this->bodies) {
+    if (body == nullptr || !body->enabled)
+      continue;
+    if (body->mode == BodyMode::Static || body->externallyDriven)
+      continue;
+    if (body->customPhysicsCallbacks.empty())
+      continue;
+
+    for (CustomPhysicsCallback2D *callback : body->customPhysicsCallbacks) {
+      if (callback != nullptr)
+        callback->applyCustomPhysics(*this, *body, dt);
+    }
+  }
+}
+
+void PhysicsWorld2D::modifyContacts(float dt) {
+  if (this->contactModifiers.empty())
+    return;
+
+  ContactModificationContext2D context;
+  context.world = this;
+  context.dt = dt;
+
+  for (Contact2D &contact : this->contacts) {
+    if (contact.sensor || !contact.enabled)
+      continue;
+
+    for (ContactModifier2D *modifier : this->contactModifiers) {
+      if (modifier == nullptr)
+        continue;
+
+      modifier->modifyContact(contact, context);
+      if (!contact.enabled)
+        break;
+    }
+  }
+
+  this->contacts.erase(
+      std::remove_if(this->contacts.begin(), this->contacts.end(),
+                     [](const Contact2D &contact) { return !contact.enabled; }),
+      this->contacts.end());
+}
+
 bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
                                ShapeCastHit2D &hit,
                                const QueryFilter2D &filter) const {
@@ -420,6 +542,40 @@ bool PhysicsWorld2D::sweepBody(const Body2D &body, const Vec2 &motion,
 
       if (found && time >= bestTime)
         continue;
+
+      const bool targetHasInteractions =
+          !other.collider->getInteractions().empty();
+      const bool sourceHasInteractions = !collider.getInteractions().empty();
+
+      if (targetHasInteractions || sourceHasInteractions) {
+        const AABB2D otherBounds =
+            other.collider->shape->computeAABB(otherTransform);
+
+        CollisionInteractionContext2D context;
+        context.motion = motion;
+        context.point = point;
+        context.time = time;
+
+        if (targetHasInteractions) {
+          context.normal = normal;
+          context.isSource = false;
+
+          if (!allowsInteractions(*other.body, *other.collider, &body,
+                                  &collider, otherBounds, bounds, context,
+                                  &CollisionInteraction2D::allowSweep))
+            continue;
+        }
+
+        if (sourceHasInteractions) {
+          context.normal = normal * -1.0f;
+          context.isSource = true;
+
+          if (!allowsInteractions(body, collider, other.body, other.collider,
+                                  bounds, otherBounds, context,
+                                  &CollisionInteraction2D::allowSweep))
+            continue;
+        }
+      }
 
       found = true;
       bestTime = time;
@@ -473,6 +629,22 @@ bool PhysicsWorld2D::sweep(const Shape2D &shape, const Transform2D &transform,
     if (found && time >= bestTime)
       continue;
 
+    if (!other.collider->getInteractions().empty()) {
+      const AABB2D otherBounds =
+          other.collider->shape->computeAABB(otherTransform);
+
+      CollisionInteractionContext2D context;
+      context.motion = motion;
+      context.normal = normal;
+      context.point = point;
+      context.time = time;
+
+      if (!allowsInteractions(*other.body, *other.collider, nullptr, nullptr,
+                              otherBounds, bounds, context,
+                              &CollisionInteraction2D::allowSweep))
+        continue;
+    }
+
     found = true;
     bestTime = time;
     hit.hit = true;
@@ -525,6 +697,20 @@ bool PhysicsWorld2D::raycast(const Vec2 &origin, const Vec2 &direction,
     if (found && distance >= bestDistance)
       continue;
 
+    if (!other.collider->getInteractions().empty()) {
+      const AABB2D otherBounds =
+          other.collider->shape->computeAABB(otherTransform);
+
+      CollisionInteractionContext2D context;
+      context.normal = normal;
+      context.point = origin + rayDirection * distance;
+
+      if (!allowsInteractions(*other.body, *other.collider, nullptr, nullptr,
+                              otherBounds, bounds, context,
+                              &CollisionInteraction2D::allowRaycast))
+        continue;
+    }
+
     found = true;
     bestDistance = distance;
     hit.hit = true;
@@ -563,6 +749,26 @@ PhysicsWorld2D::overlap(const Shape2D &shape, const Transform2D &transform,
     if (!overlap2D(shape, transform, *other.collider->shape, otherTransform))
       continue;
 
+    if (!other.collider->getInteractions().empty()) {
+      const AABB2D otherBounds =
+          other.collider->shape->computeAABB(otherTransform);
+
+      CollisionInteractionContext2D context;
+      const std::optional<Manifold2D> manifold = collideConvex2D(
+          shape, transform, *other.collider->shape, otherTransform);
+
+      if (manifold.has_value()) {
+        context.normal = manifold->normal * -1.0f;
+        context.point = manifold->point;
+        context.penetration = manifold->penetration;
+      }
+
+      if (!allowsInteractions(*other.body, *other.collider, nullptr, nullptr,
+                              otherBounds, bounds, context,
+                              &CollisionInteraction2D::allowOverlap))
+        continue;
+    }
+
     results.push_back({other.body, other.collider});
   }
 
@@ -588,8 +794,23 @@ bool PhysicsWorld2D::isSolidAt(const Vec2 &point,
 
     const Transform2D otherTransform =
         other.collider->getWorldTransform(other.body->transform);
-    if (other.collider->shape->contains(otherTransform, point))
-      return true;
+    if (!other.collider->shape->contains(otherTransform, point))
+      continue;
+
+    if (!other.collider->getInteractions().empty()) {
+      const AABB2D otherBounds =
+          other.collider->shape->computeAABB(otherTransform);
+
+      CollisionInteractionContext2D context;
+      context.point = point;
+
+      if (!allowsInteractions(*other.body, *other.collider, nullptr, nullptr,
+                              otherBounds, bounds, context,
+                              &CollisionInteraction2D::allowPoint))
+        continue;
+    }
+
+    return true;
   }
 
   return false;

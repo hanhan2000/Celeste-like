@@ -168,6 +168,20 @@ void Body2D::applyImpulse(const Vec2 &impulse) {
   this->velocity += impulse * this->inverseMass;
 }
 
+void Body2D::addCustomPhysics(CustomPhysicsCallback2D &callback) {
+  if (std::find(this->customPhysicsCallbacks.begin(),
+                this->customPhysicsCallbacks.end(),
+                &callback) == this->customPhysicsCallbacks.end())
+    this->customPhysicsCallbacks.push_back(&callback);
+}
+
+void Body2D::removeCustomPhysics(CustomPhysicsCallback2D &callback) {
+  this->customPhysicsCallbacks.erase(
+      std::remove(this->customPhysicsCallbacks.begin(),
+                  this->customPhysicsCallbacks.end(), &callback),
+      this->customPhysicsCallbacks.end());
+}
+
 void Body2D::integratePosition(float dt) {
   if (this->mode != BodyMode::Dynamic || !this->enabled)
     return;

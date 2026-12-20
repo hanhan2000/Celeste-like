@@ -29,6 +29,7 @@ struct Contact2D {
   float friction = 0.5f;
   float restitution = 0.0f;
   bool sensor = false;
+  bool enabled = true;
 };
 
 struct Contact3D {
