@@ -13,6 +13,7 @@
 #include "game/map/level.h"
 #include "game/map/map.h"
 #include "game/particle/particle_presets.h"
+#include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
 
@@ -51,11 +52,14 @@ bool GameScene::onLoad(SceneContext &context) {
     return false;
 
   SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
-    return false;
 
-  const SaveData &save = saves->getData();
-  this->mapKey = save.currentMap;
+  this->mapKey = DEFAULT_MAP_ID;
+  std::string startLevel;
+  if (saves != nullptr && saves->isActive()) {
+    const SaveData &save = saves->getData();
+    this->mapKey = save.currentMap;
+    startLevel = save.currentLevel;
+  }
 
   TextureAtlas *atlas =
       context.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
@@ -88,7 +92,7 @@ bool GameScene::onLoad(SceneContext &context) {
   this->particleCanvasItem->setOrder(1);
   this->particleCanvasItem->attach(this->getRenderSpace());
 
-  this->map = std::make_unique<Map>(*mapAsset, *this, save.currentLevel);
+  this->map = std::make_unique<Map>(*mapAsset, *this, startLevel);
 
   this->soundListener = std::make_unique<SoundListener>(
       *audio, *assets, *this->map, this->random);

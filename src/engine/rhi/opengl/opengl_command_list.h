@@ -27,6 +27,8 @@ public:
                          const ClearDesc &clear) override;
   void endRenderTarget() override;
   void setViewport(int x, int y, int width, int height) override;
+  void enableScissor(int x, int y, int width, int height) override;
+  void disableScissor() override;
 
   void bindPipeline(PipelineHandle pipeline) override;
   void bindVertexBuffer(BufferHandle buffer) override;

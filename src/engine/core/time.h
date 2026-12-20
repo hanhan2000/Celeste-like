@@ -16,6 +16,8 @@ private:
 
   int maxStepsPerFrame = 5;
 
+  double elapsed = 0.0;
+
 public:
   void tick(double rawNow);
 
@@ -26,6 +28,8 @@ public:
   float getFixedDelta() const;
 
   float getAlpha() const;
+
+  float getElapsed() const;
 };
 
 } // namespace celeste::core

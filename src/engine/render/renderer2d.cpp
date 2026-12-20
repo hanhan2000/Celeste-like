@@ -112,6 +112,7 @@ void Renderer2D::begin(rhi::CommandList &commandList, int screenWidth,
   this->screenWidth = screenWidth;
   this->screenHeight = screenHeight;
   this->blendMode = BlendMode::Alpha;
+  this->currentClip = ClipState{};
 }
 
 void Renderer2D::setBlendMode(BlendMode blendMode) {
@@ -132,13 +133,15 @@ void Renderer2D::pushBatch(rhi::TextureHandle texture,
                            rhi::SamplerHandle sampler, int depth) {
   if (!this->batches.empty() && this->batches.back().texture == texture &&
       this->batches.back().sampler == sampler &&
-      this->batches.back().depth == depth)
+      this->batches.back().depth == depth &&
+      this->batches.back().clip == this->currentClip)
     return;
 
   Batch2D batch;
   batch.texture = texture;
   batch.sampler = sampler;
   batch.depth = depth;
+  batch.clip = this->currentClip;
   batch.indexOffset = static_cast<uint32_t>(this->indices.size());
   batch.indexCount = 0;
   this->batches.push_back(batch);
@@ -203,15 +206,29 @@ void Renderer2D::flush() {
   commandList.bindIndexBuffer(this->indexBuffer);
 
   for (const Batch2D &batch : this->batches) {
+    if (batch.clip.enabled)
+      commandList.enableScissor(batch.clip.x, batch.clip.y, batch.clip.width,
+                                batch.clip.height);
+    else
+      commandList.disableScissor();
+
     commandList.bindTexture(0, batch.texture);
     commandList.bindSampler(0, batch.sampler);
     commandList.drawIndexed(batch.indexCount, batch.indexOffset);
   }
 
+  commandList.disableScissor();
+
   this->vertices.clear();
   this->indices.clear();
   this->batches.clear();
 }
+
+void Renderer2D::enableScissor(int x, int y, int width, int height) {
+  this->currentClip = ClipState{true, x, y, width, height};
+}
+
+void Renderer2D::disableScissor() { this->currentClip = ClipState{}; }
 
 void Renderer2D::draw(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
                       float x, float y, float width, float height,
