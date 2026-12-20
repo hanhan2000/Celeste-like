@@ -31,6 +31,7 @@ private:
   HiresSnow *snow = nullptr;
 
   audio::AudioHandle musicHandle = audio::INVALID_AUDIO_HANDLE;
+  audio::AudioHandle windHandle = audio::INVALID_AUDIO_HANDLE;
 
   std::unique_ptr<scene::SceneLayer> createLogoLayer(bool animateEnter = true);
   std::unique_ptr<scene::SceneLayer> createMenuLayer();
@@ -39,6 +40,7 @@ private:
   void showMenu();
   void startGame();
   void playUiSound(const char *path);
+  void fadeOutBackgroundAudio();
 
 public:
   TitleScene();

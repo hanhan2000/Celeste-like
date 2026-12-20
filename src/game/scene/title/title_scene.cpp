@@ -33,6 +33,11 @@ constexpr float MUSIC_VOLUME = 0.8f;
 constexpr float MUSIC_FADE_IN_SECONDS = 0.5f;
 constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
 
+constexpr const char *WIND_PATH = "audio/ambience/worldmap.ogg";
+constexpr float WIND_VOLUME = 0.8f;
+constexpr float WIND_FADE_IN_SECONDS = 0.5f;
+constexpr float WIND_FADE_OUT_SECONDS = 0.4f;
+
 constexpr float UI_SFX_VOLUME = 1.0f;
 constexpr int DEFAULT_SAVE_SLOT = 0;
 
@@ -59,6 +64,7 @@ bool TitleScene::onLoad(SceneContext &context) {
     return false;
 
   this->musicHandle = INVALID_AUDIO_HANDLE;
+  this->windHandle = INVALID_AUDIO_HANDLE;
   return true;
 }
 
@@ -66,9 +72,11 @@ void TitleScene::onEnter() {
   this->getLayers().push([this] { return this->createLogoLayer(false); });
 
   AudioManager *audio = this->getService<AudioManager>();
-  AudioClip *music = this->assets->get<AudioClip>(MUSIC_PATH);
+  if (audio == nullptr)
+    return;
 
-  if (audio != nullptr && music != nullptr)
+  AudioClip *music = this->assets->get<AudioClip>(MUSIC_PATH);
+  if (music != nullptr)
     this->musicHandle =
         audio->play(*music, AudioPlayOptions{
                                 .volume = MUSIC_VOLUME,
@@ -76,18 +84,38 @@ void TitleScene::onEnter() {
                                 .loop = true,
                                 .fadeInSeconds = MUSIC_FADE_IN_SECONDS,
                             });
+
+  AudioClip *wind = this->assets->get<AudioClip>(WIND_PATH);
+  if (wind != nullptr)
+    this->windHandle =
+        audio->play(*wind, AudioPlayOptions{
+                               .volume = WIND_VOLUME,
+                               .pitch = 1.0f,
+                               .loop = true,
+                               .fadeInSeconds = WIND_FADE_IN_SECONDS,
+                           });
 }
 
 void TitleScene::onExit() {}
 
 void TitleScene::onUnload() {
-  AudioManager *audio = this->getService<AudioManager>();
-  if (audio != nullptr && this->musicHandle != INVALID_AUDIO_HANDLE)
-    audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
+  this->fadeOutBackgroundAudio();
 
-  this->musicHandle = INVALID_AUDIO_HANDLE;
   this->effects.reset();
   this->snow = nullptr;
+}
+
+void TitleScene::fadeOutBackgroundAudio() {
+  AudioManager *audio = this->getService<AudioManager>();
+  if (audio != nullptr) {
+    if (this->musicHandle != INVALID_AUDIO_HANDLE)
+      audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
+    if (this->windHandle != INVALID_AUDIO_HANDLE)
+      audio->fadeOut(this->windHandle, WIND_FADE_OUT_SECONDS);
+  }
+
+  this->musicHandle = INVALID_AUDIO_HANDLE;
+  this->windHandle = INVALID_AUDIO_HANDLE;
 }
 
 std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
@@ -177,11 +205,7 @@ void TitleScene::startGame() {
           TITLE_TO_GAME_TRANSITION))
     return;
 
-  AudioManager *audio = this->getService<AudioManager>();
-  if (audio != nullptr && this->musicHandle != INVALID_AUDIO_HANDLE)
-    audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
-
-  this->musicHandle = INVALID_AUDIO_HANDLE;
+  this->fadeOutBackgroundAudio();
 }
 
 void TitleScene::playUiSound(const char *path) {
