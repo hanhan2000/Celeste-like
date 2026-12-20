@@ -21,6 +21,16 @@ class RenderTarget;
 
 class Renderer2D {
 private:
+  struct ClipState {
+    bool enabled = false;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+
+    bool operator==(const ClipState &other) const = default;
+  };
+
   struct Vertex2D {
     float x, y;
     float u, v;
@@ -33,6 +43,7 @@ private:
     uint32_t indexOffset = 0;
     uint32_t indexCount = 0;
     int depth = 0;
+    ClipState clip;
   };
 
   static constexpr size_t MAX_VERTICES = 16384;
@@ -58,6 +69,8 @@ private:
 
   BlendMode blendMode = BlendMode::Alpha;
 
+  ClipState currentClip;
+
   void ensureCapacity(size_t vertexCount, size_t indexCount);
 
   void pushBatch(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
@@ -78,6 +91,10 @@ public:
   void setBlendMode(BlendMode blendMode);
 
   void flush();
+
+  void enableScissor(int x, int y, int width, int height);
+
+  void disableScissor();
 
   void draw(rhi::TextureHandle texture, rhi::SamplerHandle sampler, float x,
             float y, float width, float height,

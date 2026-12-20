@@ -16,6 +16,7 @@ enum class GameDepth : int {
   CarBarrierFront = -10,
   FrontParticles = -8000,
   WireAbove = -8500,
+  FlutterBird = -9999,
   MapForegroundTerrain = -10000,
   Pavement = -10001,
   MapForegroundDecals = -10500,

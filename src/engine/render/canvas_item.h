@@ -7,6 +7,13 @@ namespace celeste::render {
 class RenderSpace;
 class Canvas2D;
 
+struct ClipRect {
+  float x = 0.0f;
+  float y = 0.0f;
+  float width = 0.0f;
+  float height = 0.0f;
+};
+
 class CanvasItem {
 private:
   RenderSpace *space = nullptr;
@@ -15,6 +22,8 @@ private:
   int layer = 0;
   int order = 0;
   BlendMode blendMode = BlendMode::Alpha;
+  bool clipEnabled = false;
+  ClipRect clipRect;
 
 public:
   virtual ~CanvasItem();
@@ -39,6 +48,17 @@ public:
 
   BlendMode getBlendMode() const { return this->blendMode; }
   void setBlendMode(BlendMode blendMode) { this->blendMode = blendMode; }
+
+  void setClipRect(float x, float y, float width, float height) {
+    this->clipEnabled = true;
+    this->clipRect = ClipRect{x, y, width, height};
+  }
+
+  void clearClipRect() { this->clipEnabled = false; }
+
+  bool hasClipRect() const { return this->clipEnabled; }
+
+  const ClipRect &getClipRect() const { return this->clipRect; }
 
   virtual void draw(Canvas2D &canvas) = 0;
 

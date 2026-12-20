@@ -1,0 +1,13 @@
+{
+  "loop": true,
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [9, 113, 6, 5],
+      "size": [10, 10],
+      "offset": [-2, -5],
+      "in": 0.0,
+      "out": 0.1
+    }
+  ]
+}

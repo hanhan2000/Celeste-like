@@ -1,5 +1,6 @@
 #include "engine/rhi/opengl/opengl_command_list.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 
@@ -81,9 +82,11 @@ void OpenGLCommandList::begin() {
   this->vertexBuffer = {};
   this->indexBuffer = {};
   this->renderTarget = {};
+  glDisable(GL_SCISSOR_TEST);
 }
 
 void OpenGLCommandList::end() {
+  glDisable(GL_SCISSOR_TEST);
   glBindVertexArray(0);
   glUseProgram(0);
 }
@@ -96,6 +99,7 @@ void OpenGLCommandList::beginRenderTarget(RenderTargetHandle target,
 
   glBindFramebuffer(GL_FRAMEBUFFER, renderTarget->fbo);
   glViewport(0, 0, renderTarget->width, renderTarget->height);
+  glDisable(GL_SCISSOR_TEST);
 
   GLbitfield clearBits = 0;
   if (clear.color && renderTarget->hasColor) {
@@ -115,12 +119,33 @@ void OpenGLCommandList::beginRenderTarget(RenderTargetHandle target,
 }
 
 void OpenGLCommandList::endRenderTarget() {
+  glDisable(GL_SCISSOR_TEST);
   this->renderTarget = {};
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
 void OpenGLCommandList::setViewport(int x, int y, int width, int height) {
   glViewport(x, y, width, height);
+}
+
+void OpenGLCommandList::enableScissor(int x, int y, int width, int height) {
+  OpenGLRenderTarget *target =
+      this->device.findRenderTarget(this->renderTarget);
+  if (target == nullptr)
+    return;
+
+  const int left = std::clamp(x, 0, target->width);
+  const int top = std::clamp(y, 0, target->height);
+  const int right = std::clamp(x + width, 0, target->width);
+  const int bottom = std::clamp(y + height, 0, target->height);
+
+  glEnable(GL_SCISSOR_TEST);
+  glScissor(left, target->height - bottom, std::max(0, right - left),
+            std::max(0, bottom - top));
+}
+
+void OpenGLCommandList::disableScissor() {
+  glDisable(GL_SCISSOR_TEST);
 }
 
 void OpenGLCommandList::bindPipeline(PipelineHandle handle) {

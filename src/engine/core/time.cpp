@@ -30,6 +30,7 @@ bool Time::consumeFixedStep() {
     return false;
 
   this->accumulator -= this->fixedDelta;
+  this->elapsed += this->fixedDelta;
 
   return true;
 }
@@ -39,5 +40,9 @@ float Time::getDelta() const { return this->delta; }
 float Time::getFixedDelta() const { return this->fixedDelta; }
 
 float Time::getAlpha() const { return this->accumulator / this->fixedDelta; }
+
+float Time::getElapsed() const {
+  return static_cast<float>(this->elapsed + this->accumulator);
+}
 
 } // namespace celeste::core

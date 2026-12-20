@@ -66,6 +66,21 @@ void Canvas2D::beginItem(const CanvasItem &item) {
     this->current.offsetX = 0.0f;
     this->current.offsetY = 0.0f;
   }
+
+  if (!item.hasClipRect()) {
+    this->renderer.disableScissor();
+    return;
+  }
+
+  const ClipRect &clip = item.getClipRect();
+  const float left = std::floor(this->toScreenX(clip.x));
+  const float top = std::floor(this->toScreenY(clip.y));
+  const float right = std::ceil(this->toScreenX(clip.x + clip.width));
+  const float bottom = std::ceil(this->toScreenY(clip.y + clip.height));
+
+  this->renderer.enableScissor(static_cast<int>(left), static_cast<int>(top),
+                               static_cast<int>(right - left),
+                               static_cast<int>(bottom - top));
 }
 
 void Canvas2D::endItem() {
