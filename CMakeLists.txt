@@ -268,6 +268,8 @@ add_executable(Celeste-like
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/decorator/decorator.h
+  src/game/entity/decorator/flutter_bird.cpp
+  src/game/entity/decorator/flutter_bird.h
   src/game/entity/decorator/lamp.cpp
   src/game/entity/decorator/lamp.h
   src/game/entity/decorator/pavement.cpp
@@ -310,16 +312,17 @@ add_executable(Celeste-like
   src/game/asset/autotiler.h
   src/game/asset/importer/binary_map_importer.cpp
   src/game/asset/importer/binary_map_importer.h
-  src/game/asset/importer/json_player_animation_importer.cpp
-  src/game/asset/importer/json_player_animation_importer.h
+  src/game/asset/importer/json_animation_importer.cpp
+  src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp
   src/game/asset/importer/json_texture_atlas_importer.h
   src/game/asset/level_asset.cpp
   src/game/asset/level_asset.h
   src/game/asset/map_asset.cpp
   src/game/asset/map_asset.h
-  src/game/asset/player_animation.cpp
-  src/game/asset/player_animation.h
+  src/game/asset/animation.cpp
+  src/game/asset/animation.h
+  src/game/asset/player_frame.h
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
 
