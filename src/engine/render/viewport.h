@@ -33,7 +33,8 @@ protected:
 public:
   virtual ~Viewport() = default;
 
-  virtual bool init(rhi::RenderDevice &device, const ViewportConfig &config) = 0;
+  virtual bool init(rhi::RenderDevice &device,
+                    const ViewportConfig &config) = 0;
 
   const ViewportConfig &getConfig() const { return this->config; }
 

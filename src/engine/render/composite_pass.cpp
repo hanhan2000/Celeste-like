@@ -48,8 +48,8 @@ bool CompositePass::create(rhi::RenderDevice &device,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->shader.getHandle();
-  pipelineDesc.vertexLayout = rhi::VertexLayout{
-      sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
+  pipelineDesc.vertexLayout =
+      rhi::VertexLayout{sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
   pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
   pipelineDesc.blend = rhi::BlendMode::None;
   pipelineDesc.cull = rhi::CullMode::None;
@@ -91,11 +91,11 @@ void CompositePass::execute(RenderContext &context) {
                                 rhi::ClearDesc{});
   commandList.bindPipeline(this->pipeline);
 
-  commandList.bindTexture(
-      0, hasScene3D ? this->scene3D->getColorTextureHandle()
-                    : this->canvas2D.getColorTextureHandle());
-  commandList.bindSampler(
-      0, hasScene3D ? this->scene3D->getSampler() : this->canvas2D.getSampler());
+  commandList.bindTexture(0, hasScene3D
+                                 ? this->scene3D->getColorTextureHandle()
+                                 : this->canvas2D.getColorTextureHandle());
+  commandList.bindSampler(0, hasScene3D ? this->scene3D->getSampler()
+                                        : this->canvas2D.getSampler());
   commandList.bindTexture(1, this->canvas2D.getColorTextureHandle());
   commandList.bindSampler(1, this->canvas2D.getSampler());
 

@@ -6,7 +6,7 @@
 namespace celeste::rhi {
 class CommandList;
 class RenderDevice;
-}
+} // namespace celeste::rhi
 
 namespace celeste::render {
 
@@ -15,7 +15,6 @@ class RenderTarget;
 
 struct RenderViews;
 struct ViewportConfig;
-
 
 struct RenderContext {
   RenderSpace &space;

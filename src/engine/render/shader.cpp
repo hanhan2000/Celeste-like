@@ -23,8 +23,7 @@ bool Shader::readFile(const std::string &path, std::string &out) {
 }
 
 bool Shader::load(rhi::RenderDevice &device, const std::string &vertexPath,
-                  const std::string &fragmentPath,
-                  const ShaderLayout &layout) {
+                  const std::string &fragmentPath, const ShaderLayout &layout) {
   this->destroy();
 
   std::string vertexSource;
@@ -36,12 +35,10 @@ bool Shader::load(rhi::RenderDevice &device, const std::string &vertexPath,
     return false;
 
   rhi::ShaderDesc desc;
-  desc.stages.push_back(
-      {rhi::ShaderStage::Vertex, rhi::ShaderFormat::GLSL,
-       std::move(vertexSource)});
-  desc.stages.push_back(
-      {rhi::ShaderStage::Fragment, rhi::ShaderFormat::GLSL,
-       std::move(fragmentSource)});
+  desc.stages.push_back({rhi::ShaderStage::Vertex, rhi::ShaderFormat::GLSL,
+                         std::move(vertexSource)});
+  desc.stages.push_back({rhi::ShaderStage::Fragment, rhi::ShaderFormat::GLSL,
+                         std::move(fragmentSource)});
   desc.uniformBuffers = layout.uniformBuffers;
   desc.textures = layout.textures;
   desc.pushConstantSize = layout.pushConstantSize;

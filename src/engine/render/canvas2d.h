@@ -72,14 +72,16 @@ public:
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
 
-  void drawString(const asset::BitmapFont &font, const std::string &text, float x,
-                  float y, const Color &color = Color::WHITE, int depth = 0);
+  void drawString(const asset::BitmapFont &font, const std::string &text,
+                  float x, float y, const Color &color = Color::WHITE,
+                  int depth = 0);
 
-  void drawRotated(const asset::Subtexture &subtexture, float centerX, float centerY,
-                   float angle, const Color &color = Color::WHITE,
-                   int depth = 0);
+  void drawRotated(const asset::Subtexture &subtexture, float centerX,
+                   float centerY, float angle,
+                   const Color &color = Color::WHITE, int depth = 0);
 
-  float measureString(const asset::BitmapFont &font, const std::string &text) const;
+  float measureString(const asset::BitmapFont &font,
+                      const std::string &text) const;
 
   void drawRegion(const asset::Texture &texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,

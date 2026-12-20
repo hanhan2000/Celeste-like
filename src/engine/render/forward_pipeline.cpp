@@ -13,8 +13,7 @@
 
 namespace celeste::render {
 
-ForwardPipeline::ForwardPipeline(Renderer2D &renderer2D,
-                                 Renderer3D &renderer3D,
+ForwardPipeline::ForwardPipeline(Renderer2D &renderer2D, Renderer3D &renderer3D,
                                  std::string assetRoot)
     : renderer2D(renderer2D), renderer3D(renderer3D),
       assetRoot(std::move(assetRoot)) {}

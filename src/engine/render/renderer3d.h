@@ -14,7 +14,7 @@
 namespace celeste::rhi {
 class RenderDevice;
 class CommandList;
-}
+} // namespace celeste::rhi
 
 namespace celeste::core {
 class Transform3D;

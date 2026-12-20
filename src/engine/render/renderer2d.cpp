@@ -26,13 +26,13 @@ bool Renderer2D::create(rhi::RenderDevice &device,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->shader.getHandle();
-  pipelineDesc.vertexLayout = rhi::VertexLayout{
-      sizeof(Vertex2D),
-      {
-          {0, rhi::VertexFormat::Float2, 0},
-          {1, rhi::VertexFormat::Float2, 8},
-          {2, rhi::VertexFormat::Float4, 16},
-      }};
+  pipelineDesc.vertexLayout =
+      rhi::VertexLayout{sizeof(Vertex2D),
+                        {
+                            {0, rhi::VertexFormat::Float2, 0},
+                            {1, rhi::VertexFormat::Float2, 8},
+                            {2, rhi::VertexFormat::Float4, 16},
+                        }};
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
@@ -46,11 +46,11 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   pipelineDesc.blend = rhi::BlendMode::Additive;
   this->additivePipeline = device.createPipeline(pipelineDesc);
 
-  const rhi::BufferDesc vertexDesc{
-      MAX_VERTICES * sizeof(Vertex2D), rhi::BufferUsage::Vertex, true};
+  const rhi::BufferDesc vertexDesc{MAX_VERTICES * sizeof(Vertex2D),
+                                   rhi::BufferUsage::Vertex, true};
   this->vertexBuffer = device.createBuffer(vertexDesc, nullptr);
-  const rhi::BufferDesc indexDesc{
-      MAX_INDICES * sizeof(uint32_t), rhi::BufferUsage::Index, true};
+  const rhi::BufferDesc indexDesc{MAX_INDICES * sizeof(uint32_t),
+                                  rhi::BufferUsage::Index, true};
   this->indexBuffer = device.createBuffer(indexDesc, nullptr);
 
   const uint32_t whitePixel = 0xFFFFFFFFu;
@@ -130,8 +130,7 @@ void Renderer2D::ensureCapacity(size_t vertexCount, size_t indexCount) {
 
 void Renderer2D::pushBatch(rhi::TextureHandle texture,
                            rhi::SamplerHandle sampler, int depth) {
-  if (!this->batches.empty() &&
-      this->batches.back().texture == texture &&
+  if (!this->batches.empty() && this->batches.back().texture == texture &&
       this->batches.back().sampler == sampler &&
       this->batches.back().depth == depth)
     return;
@@ -147,9 +146,9 @@ void Renderer2D::pushBatch(rhi::TextureHandle texture,
 
 void Renderer2D::pushQuad(rhi::TextureHandle texture,
                           rhi::SamplerHandle sampler, float x, float y,
-                          float width, float height, float uStart,
-                          float vStart, float uEnd, float vEnd,
-                          const Color &color, int depth) {
+                          float width, float height, float uStart, float vStart,
+                          float uEnd, float vEnd, const Color &color,
+                          int depth) {
   this->ensureCapacity(4, 6);
   this->pushBatch(texture, sampler, depth);
 
@@ -159,8 +158,8 @@ void Renderer2D::pushQuad(rhi::TextureHandle texture,
       {x, y, uStart, vStart, color.r, color.g, color.b, color.a});
   this->vertices.push_back(
       {x + width, y, uEnd, vStart, color.r, color.g, color.b, color.a});
-  this->vertices.push_back({x + width, y + height, uEnd, vEnd, color.r,
-                            color.g, color.b, color.a});
+  this->vertices.push_back(
+      {x + width, y + height, uEnd, vEnd, color.r, color.g, color.b, color.a});
   this->vertices.push_back(
       {x, y + height, uStart, vEnd, color.r, color.g, color.b, color.a});
 
@@ -264,8 +263,8 @@ void Renderer2D::drawRegionRotated(rhi::TextureHandle texture,
   for (int i = 0; i < 4; i++) {
     const float x = centerX + xs[i] * cosine - ys[i] * sine;
     const float y = centerY + xs[i] * sine + ys[i] * cosine;
-    this->vertices.push_back({x, y, us[i], vs[i], color.r, color.g, color.b,
-                              color.a});
+    this->vertices.push_back(
+        {x, y, us[i], vs[i], color.r, color.g, color.b, color.a});
   }
 
   this->indices.push_back(base + 0);
@@ -292,14 +291,14 @@ void Renderer2D::drawLine(float x1, float y1, float x2, float y2, float width,
 
   const uint32_t base = static_cast<uint32_t>(this->vertices.size());
 
-  this->vertices.push_back({x1 + normalX, y1 + normalY, 0.0f, 0.0f,
-                            color.r, color.g, color.b, color.a});
-  this->vertices.push_back({x2 + normalX, y2 + normalY, 0.0f, 0.0f,
-                            color.r, color.g, color.b, color.a});
-  this->vertices.push_back({x2 - normalX, y2 - normalY, 0.0f, 0.0f,
-                            color.r, color.g, color.b, color.a});
-  this->vertices.push_back({x1 - normalX, y1 - normalY, 0.0f, 0.0f,
-                            color.r, color.g, color.b, color.a});
+  this->vertices.push_back({x1 + normalX, y1 + normalY, 0.0f, 0.0f, color.r,
+                            color.g, color.b, color.a});
+  this->vertices.push_back({x2 + normalX, y2 + normalY, 0.0f, 0.0f, color.r,
+                            color.g, color.b, color.a});
+  this->vertices.push_back({x2 - normalX, y2 - normalY, 0.0f, 0.0f, color.r,
+                            color.g, color.b, color.a});
+  this->vertices.push_back({x1 - normalX, y1 - normalY, 0.0f, 0.0f, color.r,
+                            color.g, color.b, color.a});
 
   this->indices.push_back(base + 0);
   this->indices.push_back(base + 1);

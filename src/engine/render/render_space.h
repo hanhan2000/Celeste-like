@@ -35,7 +35,9 @@ public:
     return this->meshInstances;
   }
 
-  void setAmbientLight(const math::Vec3 &ambient) { this->ambientLight = ambient; }
+  void setAmbientLight(const math::Vec3 &ambient) {
+    this->ambientLight = ambient;
+  }
   const math::Vec3 &getAmbientLight() const { return this->ambientLight; }
 
   RenderLighting getLighting() const;

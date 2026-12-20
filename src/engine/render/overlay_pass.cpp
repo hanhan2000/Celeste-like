@@ -1,7 +1,6 @@
 #include "engine/render/overlay_pass.h"
 
 #include "engine/render/canvas_pass.h"
-#include "engine/render/render_space.h"
 #include "engine/render/render_target.h"
 #include "engine/render/render_view.h"
 #include "engine/render/renderer2d.h"
@@ -18,9 +17,8 @@ void OverlayPass::execute(RenderContext &context) {
   context.commandList.beginRenderTarget(context.finalTarget->getHandle(),
                                         rhi::ClearDesc{});
 
-  const float frameScale =
-      static_cast<float>(context.finalTarget->getWidth()) /
-      static_cast<float>(context.viewport->width);
+  const float frameScale = static_cast<float>(context.finalTarget->getWidth()) /
+                           static_cast<float>(context.viewport->width);
 
   drawCanvasSpace(this->renderer, *context.overlaySpace, *context.finalTarget,
                   context.commandList, View2D{}, frameScale,

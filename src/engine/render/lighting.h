@@ -42,7 +42,9 @@ public:
   void attach(RenderSpace &space);
   void detach();
 
-  void setDirection(const math::Vec3 &direction) { this->direction = direction; }
+  void setDirection(const math::Vec3 &direction) {
+    this->direction = direction;
+  }
   void setColor(const math::Vec3 &color) { this->color = color; }
   void setIntensity(float intensity) { this->intensity = intensity; }
   void setCastShadow(bool castShadow) { this->castShadow = castShadow; }

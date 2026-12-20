@@ -2,8 +2,6 @@
 
 #include "engine/rhi/device.h"
 
-#include <cstdio>
-
 namespace celeste::render {
 
 bool ShadowMap::create(rhi::RenderDevice &device, int size) {

@@ -115,10 +115,9 @@ void Material::bind(rhi::CommandList &commandList) const {
 
   commandList.bindPipeline(this->pipeline);
   commandList.bindUniformBuffer(2, this->materialUniforms);
-  commandList.bindTexture(
-      0, this->baseColorTexture != nullptr
-             ? this->baseColorTexture->getHandle()
-             : rhi::TextureHandle{});
+  commandList.bindTexture(0, this->baseColorTexture != nullptr
+                                 ? this->baseColorTexture->getHandle()
+                                 : rhi::TextureHandle{});
   commandList.bindSampler(0, this->sampler);
 }
 

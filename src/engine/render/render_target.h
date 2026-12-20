@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/render/color.h"
 #include "engine/rhi/types.h"
 
 namespace celeste::rhi {

@@ -1,7 +1,5 @@
 #include "engine/render/forward_pass.h"
 
-#include "engine/render/material.h"
-#include "engine/render/mesh.h"
 #include "engine/render/mesh_instance.h"
 #include "engine/render/render_space.h"
 #include "engine/render/render_target.h"

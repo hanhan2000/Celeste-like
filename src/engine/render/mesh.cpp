@@ -16,12 +16,11 @@ bool Mesh::create(rhi::RenderDevice &device, const MeshData &data) {
     return false;
 
   this->device = &device;
-  const rhi::BufferDesc vertexDesc{
-      data.vertices.size() * sizeof(Vertex3D), rhi::BufferUsage::Vertex, false};
-  this->vertexBuffer =
-      device.createBuffer(vertexDesc, data.vertices.data());
-  const rhi::BufferDesc indexDesc{
-      data.indices.size() * sizeof(uint32_t), rhi::BufferUsage::Index, false};
+  const rhi::BufferDesc vertexDesc{data.vertices.size() * sizeof(Vertex3D),
+                                   rhi::BufferUsage::Vertex, false};
+  this->vertexBuffer = device.createBuffer(vertexDesc, data.vertices.data());
+  const rhi::BufferDesc indexDesc{data.indices.size() * sizeof(uint32_t),
+                                  rhi::BufferUsage::Index, false};
   this->indexBuffer = device.createBuffer(indexDesc, data.indices.data());
   if (!this->vertexBuffer || !this->indexBuffer) {
     this->destroy();

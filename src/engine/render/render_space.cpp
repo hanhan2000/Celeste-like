@@ -33,10 +33,9 @@ void RenderSpace::addMeshInstance(MeshInstance *instance) {
 }
 
 void RenderSpace::removeMeshInstance(MeshInstance *instance) {
-  this->meshInstances.erase(
-      std::remove(this->meshInstances.begin(), this->meshInstances.end(),
-                  instance),
-      this->meshInstances.end());
+  this->meshInstances.erase(std::remove(this->meshInstances.begin(),
+                                        this->meshInstances.end(), instance),
+                            this->meshInstances.end());
 }
 
 void RenderSpace::addLight(DirectionalLight *light) {

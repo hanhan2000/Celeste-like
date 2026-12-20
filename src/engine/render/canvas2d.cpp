@@ -128,13 +128,12 @@ void Canvas2D::draw(const Subtexture &subtexture, float x, float y,
   const float texWidth = static_cast<float>(texture->getWidth());
   const float texHeight = static_cast<float>(texture->getHeight());
 
-  this->drawRegion(*texture, x + subtexture.getOffsetX(),
-                   y + subtexture.getOffsetY(), subtexture.getWidth(),
-                   subtexture.getHeight(), subtexture.getX() / texWidth,
-                   subtexture.getY() / texHeight,
-                   (subtexture.getX() + subtexture.getWidth()) / texWidth,
-                   (subtexture.getY() + subtexture.getHeight()) / texHeight,
-                   color, depth);
+  this->drawRegion(
+      *texture, x + subtexture.getOffsetX(), y + subtexture.getOffsetY(),
+      subtexture.getWidth(), subtexture.getHeight(),
+      subtexture.getX() / texWidth, subtexture.getY() / texHeight,
+      (subtexture.getX() + subtexture.getWidth()) / texWidth,
+      (subtexture.getY() + subtexture.getHeight()) / texHeight, color, depth);
 }
 
 void Canvas2D::drawRect(float x, float y, float width, float height,
@@ -183,12 +182,12 @@ void Canvas2D::drawRotated(const Subtexture &subtexture, float centerX,
   const float width = subtexture.getWidth() * this->current.scaleX;
   const float height = subtexture.getHeight() * this->current.scaleY;
   const Color tint = color.withAlpha(color.a * this->current.alpha);
-  const float imageCenterX =
-      centerX + subtexture.getOffsetX() + subtexture.getWidth() * 0.5f -
-      subtexture.getSourceWidth() * 0.5f;
-  const float imageCenterY =
-      centerY + subtexture.getOffsetY() + subtexture.getHeight() * 0.5f -
-      subtexture.getSourceHeight() * 0.5f;
+  const float imageCenterX = centerX + subtexture.getOffsetX() +
+                             subtexture.getWidth() * 0.5f -
+                             subtexture.getSourceWidth() * 0.5f;
+  const float imageCenterY = centerY + subtexture.getOffsetY() +
+                             subtexture.getHeight() * 0.5f -
+                             subtexture.getSourceHeight() * 0.5f;
   this->renderer.drawRegionRotated(
       texture->getHandle(), texture->getSampler(),
       this->toScreenX(imageCenterX), this->toScreenY(imageCenterY), width,
@@ -212,9 +211,9 @@ float Canvas2D::measureString(const BitmapFont &font,
   return width;
 }
 
-void Canvas2D::drawRegion(const Texture &texture, float x, float y,
-                          float width, float height, float u0, float v0,
-                          float u1, float v1, const Color &color, int depth) {
+void Canvas2D::drawRegion(const Texture &texture, float x, float y, float width,
+                          float height, float u0, float v0, float u1, float v1,
+                          const Color &color, int depth) {
   if (this->pixelSnap) {
     x = std::floor(x);
     y = std::floor(y);
@@ -222,11 +221,10 @@ void Canvas2D::drawRegion(const Texture &texture, float x, float y,
 
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
-  this->renderer.drawRegion(texture.getHandle(), texture.getSampler(),
-                            this->toScreenX(x), this->toScreenY(y),
-                            width * this->current.scaleX,
-                            height * this->current.scaleY, u0, v0, u1, v1, tint,
-                            depth);
+  this->renderer.drawRegion(
+      texture.getHandle(), texture.getSampler(), this->toScreenX(x),
+      this->toScreenY(y), width * this->current.scaleX,
+      height * this->current.scaleY, u0, v0, u1, v1, tint, depth);
 }
 
 void Canvas2D::drawLine(float x1, float y1, float x2, float y2, float width,

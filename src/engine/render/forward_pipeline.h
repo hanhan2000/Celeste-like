@@ -21,8 +21,7 @@ private:
 public:
   ForwardPipeline(Renderer2D &renderer2D, Renderer3D &renderer3D,
                   std::string assetRoot);
-  bool create(rhi::RenderDevice &device,
-              const ViewportConfig &config) override;
+  bool create(rhi::RenderDevice &device, const ViewportConfig &config) override;
   void execute(RenderContext &context) override;
 };
 

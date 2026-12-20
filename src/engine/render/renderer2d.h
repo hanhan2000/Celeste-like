@@ -13,7 +13,7 @@
 namespace celeste::rhi {
 class RenderDevice;
 class CommandList;
-}
+} // namespace celeste::rhi
 
 namespace celeste::render {
 
@@ -63,10 +63,9 @@ private:
   void pushBatch(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
                  int depth);
 
-  void pushQuad(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
-                float x, float y, float width, float height, float uStart,
-                float vStart, float uEnd, float vEnd, const Color &color,
-                int depth);
+  void pushQuad(rhi::TextureHandle texture, rhi::SamplerHandle sampler, float x,
+                float y, float width, float height, float uStart, float vStart,
+                float uEnd, float vEnd, const Color &color, int depth);
 
 public:
   bool create(rhi::RenderDevice &device, const std::string &vertexPath,
@@ -95,10 +94,10 @@ public:
                   float vStart, float uEnd, float vEnd,
                   const Color &color = Color::WHITE, int depth = 0);
 
-  void drawRegionRotated(rhi::TextureHandle texture,
-                         rhi::SamplerHandle sampler, float centerX,
-                         float centerY, float width, float height, float angle,
-                         float uStart, float vStart, float uEnd, float vEnd,
+  void drawRegionRotated(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
+                         float centerX, float centerY, float width,
+                         float height, float angle, float uStart, float vStart,
+                         float uEnd, float vEnd,
                          const Color &color = Color::WHITE, int depth = 0);
 
   void drawLine(float x1, float y1, float x2, float y2, float width,

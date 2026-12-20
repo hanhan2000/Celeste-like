@@ -13,7 +13,7 @@
 namespace celeste::rhi {
 class RenderDevice;
 class CommandList;
-}
+} // namespace celeste::rhi
 
 namespace celeste::window {
 class Window;
@@ -24,7 +24,6 @@ namespace celeste::render {
 class RenderSpace;
 class RenderPipeline;
 struct RenderViews;
-
 
 class RenderService : public service::Service {
 private:

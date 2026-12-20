@@ -6,7 +6,7 @@
 namespace celeste::render {
 
 bool SimpleTargetViewport::init(rhi::RenderDevice &device,
-                               const ViewportConfig &config) {
+                                const ViewportConfig &config) {
   this->config = config;
 
   const RenderTargetConfig targetConfig{

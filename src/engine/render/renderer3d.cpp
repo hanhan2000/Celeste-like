@@ -43,8 +43,7 @@ bool Renderer3D::create(rhi::RenderDevice &device,
   ShaderLayout shadowLayout;
   shadowLayout.uniformBuffers = {{"Frame", 1}};
   shadowLayout.pushConstantSize = 128;
-  if (!this->shadowShader.load(device,
-                               assetRoot + "/shaders/3d/shadow.vert",
+  if (!this->shadowShader.load(device, assetRoot + "/shaders/3d/shadow.vert",
                                assetRoot + "/shaders/3d/shadow.frag",
                                shadowLayout)) {
     this->destroy();
@@ -138,8 +137,8 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
   bool hasBounds = false;
 
   for (const DrawItem &item : this->items) {
-    if (item.mesh == nullptr || item.material == nullptr ||
-        !item.castShadow || item.material->getRenderState().blend)
+    if (item.mesh == nullptr || item.material == nullptr || !item.castShadow ||
+        item.material->getRenderState().blend)
       continue;
 
     const Vec3 &min = item.mesh->getBoundsMin();
@@ -167,8 +166,7 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
     return false;
 
   const Vec3 center = (boundsMin + boundsMax) * 0.5f;
-  const float radius =
-      std::max((boundsMax - boundsMin).length() * 0.5f, 0.5f);
+  const float radius = std::max((boundsMax - boundsMin).length() * 0.5f, 0.5f);
 
   Vec3 lightDirection =
       this->lighting.directionalLights[this->lighting.shadowLightIndex]
@@ -227,13 +225,12 @@ void Renderer3D::renderOpaquePass() {
     opaque.push_back(&item);
   }
 
-  std::stable_sort(opaque.begin(), opaque.end(),
-                   [](const DrawItem *a, const DrawItem *b) {
-                     if (a->material != b->material)
-                       return std::less<const Material *>{}(a->material,
-                                                            b->material);
-                     return a->viewDepth < b->viewDepth;
-                   });
+  std::stable_sort(
+      opaque.begin(), opaque.end(), [](const DrawItem *a, const DrawItem *b) {
+        if (a->material != b->material)
+          return std::less<const Material *>{}(a->material, b->material);
+        return a->viewDepth < b->viewDepth;
+      });
 
   rhi::CommandList &commandList = *this->commandList;
   const Material *current = nullptr;

@@ -54,9 +54,8 @@ void Canvas2DPass::execute(RenderContext &context) {
   clear.a = 0.0f;
   context.commandList.beginRenderTarget(this->target.getHandle(), clear);
 
-  const float renderScale =
-      static_cast<float>(this->target.getWidth()) /
-      static_cast<float>(context.viewport->width);
+  const float renderScale = static_cast<float>(this->target.getWidth()) /
+                            static_cast<float>(context.viewport->width);
 
   drawCanvasSpace(this->renderer, context.space, this->target,
                   context.commandList, context.views.view2D, renderScale,

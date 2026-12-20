@@ -17,8 +17,7 @@ private:
 
 public:
   Canvas2DPipeline(Renderer2D &renderer2D, std::string assetRoot);
-  bool create(rhi::RenderDevice &device,
-              const ViewportConfig &config) override;
+  bool create(rhi::RenderDevice &device, const ViewportConfig &config) override;
   void execute(RenderContext &context) override;
 };
 
