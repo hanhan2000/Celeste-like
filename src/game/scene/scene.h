@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <random>
+#include <string>
 
 namespace celeste::scene {
 class SceneContext;
@@ -29,12 +30,16 @@ private:
   std::unique_ptr<Map> map;
   std::unique_ptr<LevelTransition> levelTransition;
 
+  std::string mapKey;
+
   std::mt19937 random{0};
 
   std::unique_ptr<ParticlePresets> particlePresets;
   std::unique_ptr<ParticleListener> particleListener;
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
+
+  void updateSaveLocation();
 
 public:
   GameScene();

@@ -13,6 +13,7 @@
 #include "game/map/level.h"
 #include "game/map/map.h"
 #include "game/particle/particle_presets.h"
+#include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
 
 #include <cstdio>
@@ -49,6 +50,13 @@ bool GameScene::onLoad(SceneContext &context) {
       audio == nullptr)
     return false;
 
+  SaveManager *saves = this->getService<SaveManager>();
+  if (saves == nullptr || !saves->isActive())
+    return false;
+
+  const SaveData &save = saves->getData();
+  this->mapKey = save.currentMap;
+
   TextureAtlas *atlas =
       context.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
   if (atlas == nullptr)
@@ -64,7 +72,8 @@ bool GameScene::onLoad(SceneContext &context) {
       *particles, *this->particlePresets, this->random);
   this->particleListener->subscribe(*events);
 
-  MapAsset *mapAsset = context.getAssets().load<MapAsset>("map/0-Intro.bin");
+  const std::string mapPath = "map/" + this->mapKey + ".bin";
+  MapAsset *mapAsset = context.getAssets().load<MapAsset>(mapPath);
   if (mapAsset == nullptr)
     return false;
 
@@ -79,7 +88,7 @@ bool GameScene::onLoad(SceneContext &context) {
   this->particleCanvasItem->setOrder(1);
   this->particleCanvasItem->attach(this->getRenderSpace());
 
-  this->map = std::make_unique<Map>(*mapAsset, *this);
+  this->map = std::make_unique<Map>(*mapAsset, *this, save.currentLevel);
 
   this->soundListener = std::make_unique<SoundListener>(
       *audio, *assets, *this->map, this->random);
@@ -106,18 +115,34 @@ bool GameScene::onLoad(SceneContext &context) {
 
 void GameScene::onEnter() {}
 
-void GameScene::onExit() {}
+void GameScene::onExit() {
+  SaveManager *saves = this->getService<SaveManager>();
+  if (saves == nullptr || !saves->isActive())
+    return;
+
+  if (!saves->save())
+    std::fprintf(stderr, "保存进度失败\n");
+}
 
 void GameScene::onUpdate(double dt) {
   if (this->map == nullptr)
     return;
 
   this->map->update(dt);
+
+  SaveManager *saves = this->getService<SaveManager>();
+  if (saves == nullptr || !saves->isActive())
+    return;
+
+  SaveData &save = saves->getData();
+  save.maps[this->mapKey].playTimeSeconds += dt;
 }
 
 void GameScene::postPhysics(double dt) {
-  if (this->map != nullptr)
+  if (this->map != nullptr) {
     this->map->postPhysics(static_cast<float>(dt));
+    this->updateSaveLocation();
+  }
 
   ParticleManager *particles = this->getService<ParticleManager>();
   if (particles != nullptr)
@@ -148,5 +173,23 @@ void GameScene::present(const FrameInfo &frame, RenderViews &views) {
 }
 
 Map &GameScene::getMap() { return *this->map; }
+
+void GameScene::updateSaveLocation() {
+  if (this->map == nullptr)
+    return;
+
+  SaveManager *saves = this->getService<SaveManager>();
+  if (saves == nullptr || !saves->isActive())
+    return;
+
+  SaveData &save = saves->getData();
+  const std::string &level = this->map->getCurrentLevel().getAsset().getName();
+  if (save.currentLevel == level)
+    return;
+
+  save.currentLevel = level;
+  if (!saves->save())
+    std::fprintf(stderr, "保存进度失败\n");
+}
 
 } // namespace celeste::game

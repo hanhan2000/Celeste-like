@@ -4,6 +4,7 @@
 #include "game/entity/player.h"
 
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace celeste::scene {
@@ -31,7 +32,8 @@ private:
   physics::BodyMode savedPlayerMode = physics::BodyMode::Dynamic;
 
 public:
-  Map(const MapAsset &mapAsset, scene::Scene &scene);
+  Map(const MapAsset &mapAsset, scene::Scene &scene,
+      const std::string &startLevel = {});
 
   ~Map();
 
