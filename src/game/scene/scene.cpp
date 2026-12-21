@@ -8,11 +8,16 @@
 #include "engine/scene/scene_context.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/dialogue/dialogue.h"
+#include "game/event/player_respawn.h"
+#include "game/listener/player_death_effect_listener.h"
+#include "game/listener/player_respawn_listener.h"
 #include "game/listener/particle_listener.h"
 #include "game/listener/sound_listener.h"
 #include "game/map/level.h"
 #include "game/map/map.h"
 #include "game/particle/particle_presets.h"
+#include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
 
@@ -32,9 +37,13 @@ using namespace celeste::scene;
 GameScene::GameScene() {
   this->addService<EventManager>();
   this->addService<ParticleManager>();
+  this->addService<Dialogue>(*this, "dialogue/prologue.json");
 }
 
 GameScene::~GameScene() {
+  this->respawnSubscription = {};
+  this->playerRespawnListener.reset();
+  this->playerDeathEffectListener.reset();
   this->levelTransition.reset();
   this->map.reset();
   this->clearEntities();
@@ -51,11 +60,14 @@ bool GameScene::onLoad(SceneContext &context) {
     return false;
 
   SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
-    return false;
 
-  const SaveData &save = saves->getData();
-  this->mapKey = save.currentMap;
+  this->mapKey = DEFAULT_MAP_ID;
+  std::string startLevel;
+  if (saves != nullptr && saves->isActive()) {
+    const SaveData &save = saves->getData();
+    this->mapKey = save.currentMap;
+    startLevel = save.currentLevel;
+  }
 
   TextureAtlas *atlas =
       context.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
@@ -88,23 +100,27 @@ bool GameScene::onLoad(SceneContext &context) {
   this->particleCanvasItem->setOrder(1);
   this->particleCanvasItem->attach(this->getRenderSpace());
 
-  this->map = std::make_unique<Map>(*mapAsset, *this, save.currentLevel);
+  this->map = std::make_unique<Map>(*mapAsset, *this, startLevel);
 
   this->soundListener = std::make_unique<SoundListener>(
       *audio, *assets, *this->map, this->random);
   this->soundListener->subscribe(*events);
 
-  const Level &level = this->map->getCurrentLevel();
-  const LevelAsset &asset = level.getAsset();
+  this->playerDeathEffectListener = std::make_unique<PlayerDeathEffectListener>(
+      context.getAssets(), this->getRenderSpace(),
+      this->map->getPlayer().getOrder() + 1);
+  this->playerDeathEffectListener->subscribe(*events);
+
+  this->playerRespawnListener = std::make_unique<PlayerRespawnListener>();
+  this->playerRespawnListener->subscribe(*events);
+
+  this->respawnSubscription = events->subscribe<PlayerRespawnEvent>(
+      [this](const PlayerRespawnEvent &) { this->snapCameraToPlayer(); });
 
   const ViewportConfig &viewport = context.getPresentation().viewport;
   this->camera.setViewSize(static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
-  this->camera.setBounds(
-      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
-      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
-  this->camera.snapTo(this->map->getPlayer().getFoot(),
-                      level.getCameraOffset());
+  this->snapCameraToPlayer();
 
   this->levelTransition =
       std::make_unique<LevelTransition>(*this->map, this->camera);
@@ -141,6 +157,13 @@ void GameScene::onUpdate(double dt) {
 void GameScene::postPhysics(double dt) {
   if (this->map != nullptr) {
     this->map->postPhysics(static_cast<float>(dt));
+
+    if (this->playerDeathEffectListener != nullptr)
+      this->playerDeathEffectListener->update(static_cast<float>(dt));
+
+    if (this->playerRespawnListener != nullptr)
+      this->playerRespawnListener->update(static_cast<float>(dt));
+
     this->updateSaveLocation();
   }
 
@@ -173,6 +196,20 @@ void GameScene::present(const FrameInfo &frame, RenderViews &views) {
 }
 
 Map &GameScene::getMap() { return *this->map; }
+
+void GameScene::snapCameraToPlayer() {
+  if (this->map == nullptr)
+    return;
+
+  const Level &level = this->map->getCurrentLevel();
+  const LevelAsset &asset = level.getAsset();
+
+  this->camera.setBounds(
+      static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
+      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
+  this->camera.snapTo(this->map->getPlayer().getFoot(),
+                      level.getCameraOffset());
+}
 
 void GameScene::updateSaveLocation() {
   if (this->map == nullptr)

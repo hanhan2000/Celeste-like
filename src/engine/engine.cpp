@@ -42,6 +42,7 @@ Engine::Engine(EngineConfig config)
   this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
                            this->config.title);
   this->addService<RenderService>(this->config.assetRoot);
+
   AssetManager &assetManager =
       this->addService<AssetManager>(this->config.assetRoot);
   assetManager.registerImporter<Mesh>(std::make_shared<ObjMeshImporter>());
@@ -53,6 +54,7 @@ Engine::Engine(EngineConfig config)
       std::make_shared<JsonBitmapFontImporter>());
   assetManager.registerImporter<AudioClip>(
       std::make_shared<FileAudioClipImporter>());
+
   this->addService<InputRouter>();
   this->addService<Time>();
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));

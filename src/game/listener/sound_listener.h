@@ -14,11 +14,12 @@ class AssetManager;
 namespace celeste::audio {
 class AudioClip;
 class AudioManager;
-}
+} // namespace celeste::audio
 
 namespace celeste::game {
 
 class Map;
+class PlayerDeadEvent;
 class PlayerDashEvent;
 class PlayerDuckEvent;
 class PlayerFootstepEvent;
@@ -39,14 +40,21 @@ private:
   audio::AudioClip *jumpWallRight = nullptr;
   audio::AudioClip *jumpClimbLeft = nullptr;
   audio::AudioClip *jumpClimbRight = nullptr;
+
+  audio::AudioClip *death = nullptr;
+
   audio::AudioClip *dashRedLeft = nullptr;
   audio::AudioClip *dashRedRight = nullptr;
   audio::AudioClip *dashPinkLeft = nullptr;
   audio::AudioClip *dashPinkRight = nullptr;
+
   std::vector<audio::AudioClip *> footstepDirt;
   std::vector<audio::AudioClip *> footstepSnow;
+
   std::vector<audio::AudioClip *> duckSounds;
+
   std::vector<audio::AudioClip *> standSounds;
+
   audio::AudioClip *snowWallShake = nullptr;
   audio::AudioClip *snowWallRelease = nullptr;
   audio::AudioClip *snowWallLand = nullptr;
@@ -57,18 +65,27 @@ private:
 
   audio::AudioClip *load(asset::AssetManager &assets, const char *path);
 
+  void onPlayerDead(const PlayerDeadEvent &event);
+
   void onPlayerDash(const PlayerDashEvent &event);
+
   void onPlayerDuck(const PlayerDuckEvent &event);
+
   void onPlayerFootstep(const PlayerFootstepEvent &event);
+
   void onPlayerJump(const PlayerJumpEvent &event);
+
   void onSnowWallShake(const SnowWallShakeEvent &event);
+
   void onSnowWallFall(const SnowWallFallEvent &event);
+
   void onSnowWallLand(const SnowWallLandEvent &event);
+
   void stopSnowWallShake(const SnowWall *source);
 
 public:
-  SoundListener(audio::AudioManager &audio, asset::AssetManager &assets, const Map &map,
-                std::mt19937 &random);
+  SoundListener(audio::AudioManager &audio, asset::AssetManager &assets,
+                const Map &map, std::mt19937 &random);
   ~SoundListener();
 
   void subscribe(event::EventManager &events);

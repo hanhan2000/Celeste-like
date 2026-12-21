@@ -2,7 +2,6 @@
 
 #include "engine/physics/body2d.h"
 #include "engine/physics/broadphase.h"
-#include "engine/physics/collision2d.h"
 #include "engine/physics/listeners.h"
 #include "engine/physics/queries.h"
 
@@ -14,6 +13,7 @@
 namespace celeste::physics {
 
 class CharacterController2D;
+class ContactModifier2D;
 
 class PhysicsWorld2D {
 private:
@@ -31,6 +31,7 @@ private:
   std::vector<Body2D *> bodies;
   std::vector<CharacterController2D *> controllers;
   std::vector<PhysicsListener2D *> listeners;
+  std::vector<ContactModifier2D *> contactModifiers;
   mutable std::vector<ColliderRef> colliderRefs;
 
   mutable SpatialHash2D broadphase;
@@ -48,6 +49,8 @@ private:
   void addController(CharacterController2D *controller);
   void removeController(CharacterController2D *controller);
 
+  void modifyContacts(float dt);
+
 public:
   PhysicsWorld2D() = default;
   ~PhysicsWorld2D();
@@ -63,21 +66,26 @@ public:
   void addListener(PhysicsListener2D *listener);
   void removeListener(PhysicsListener2D *listener);
 
-  bool sweepBody(const Body2D &body, const math::Vec2 &motion, ShapeCastHit2D &hit,
-                 const QueryFilter2D &filter = {}) const;
+  void addContactModifier(ContactModifier2D &modifier);
+  void removeContactModifier(ContactModifier2D &modifier);
+
+  bool sweepBody(const Body2D &body, const math::Vec2 &motion,
+                 ShapeCastHit2D &hit, const QueryFilter2D &filter = {}) const;
 
   bool sweep(const Shape2D &shape, const core::Transform2D &transform,
              const math::Vec2 &motion, ShapeCastHit2D &hit,
              const QueryFilter2D &filter = {}) const;
 
-  bool raycast(const math::Vec2 &origin, const math::Vec2 &direction, float maxDistance,
-               RaycastHit2D &hit, const QueryFilter2D &filter = {}) const;
+  bool raycast(const math::Vec2 &origin, const math::Vec2 &direction,
+               float maxDistance, RaycastHit2D &hit,
+               const QueryFilter2D &filter = {}) const;
 
   std::vector<OverlapResult2D> overlap(const Shape2D &shape,
                                        const core::Transform2D &transform,
                                        const QueryFilter2D &filter = {}) const;
 
-  bool isSolidAt(const math::Vec2 &point, const QueryFilter2D &filter = {}) const;
+  bool isSolidAt(const math::Vec2 &point,
+                 const QueryFilter2D &filter = {}) const;
 
   const std::vector<Contact2D> &getContacts() const { return this->contacts; }
 };

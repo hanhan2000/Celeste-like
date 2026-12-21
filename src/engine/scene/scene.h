@@ -1,7 +1,9 @@
 #pragma once
 
 #include "engine/core/frame_info.h"
+#include "engine/cutscene/cutscene_player.h"
 #include "engine/entity/entity.h"
+#include "engine/entity/entity_tracker.h"
 #include "engine/physics/physics_space.h"
 #include "engine/render/render_space.h"
 #include "engine/render/render_view.h"
@@ -33,8 +35,10 @@ private:
   render::RenderSpace renderSpace;
   physics::PhysicsSpace physicsSpace;
 
+  entity::EntityTracker entityTracker;
   std::vector<std::unique_ptr<entity::Entity>> entities;
   std::unique_ptr<SceneLayerStack> layers;
+  std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
 
   bool prepare(SceneContext &context) {
     this->context = &context;
@@ -43,6 +47,8 @@ private:
       return false;
 
     this->layers = std::make_unique<SceneLayerStack>(*this, context);
+    this->cutscenePlayer =
+        std::make_unique<cutscene::CutscenePlayer>(context.getInputRouter());
     return true;
   }
 
@@ -62,6 +68,7 @@ public:
     T *raw = entity.get();
 
     this->entities.push_back(std::move(entity));
+    this->entityTracker.track(*raw);
     static_cast<entity::Entity &>(*raw).bind(*this);
 
     return *raw;
@@ -76,6 +83,8 @@ public:
   virtual void onUnload() {}
 
   void update(double dt) {
+    // 过场先于世界更新，剧本里的命令在本 tick 的 onUpdate 生效
+    this->cutscenePlayer->update(static_cast<float>(dt));
     this->onUpdate(dt);
     this->layers->update(dt);
   }
@@ -84,22 +93,41 @@ public:
 
   virtual void postPhysics(double dt) { (void)dt; }
 
-  virtual void present(const core::FrameInfo &frame, render::RenderViews &views) = 0;
+  virtual void present(const core::FrameInfo &frame,
+                       render::RenderViews &views) = 0;
 
   render::RenderSpace &getRenderSpace() { return this->renderSpace; }
-  const render::RenderSpace &getRenderSpace() const { return this->renderSpace; }
+  const render::RenderSpace &getRenderSpace() const {
+    return this->renderSpace;
+  }
 
   physics::PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
-  const physics::PhysicsSpace &getPhysicsSpace() const { return this->physicsSpace; }
+  const physics::PhysicsSpace &getPhysicsSpace() const {
+    return this->physicsSpace;
+  }
+
+  entity::EntityTracker &getTracker() { return this->entityTracker; }
+  const entity::EntityTracker &getTracker() const { return this->entityTracker; }
 
   SceneLayerStack &getLayers() { return *this->layers; }
+
+  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
+    return this->cutscenePlayer->play(std::move(cutscene));
+  }
+
+  void skipCutscene() { this->cutscenePlayer->skip(); }
+
+  bool isCutscenePlaying() const { return this->cutscenePlayer->isPlaying(); }
 
   asset::AssetScope &getAssets() const { return this->context->getAssets(); }
 
 protected:
   SceneContext &getContext() const { return *this->context; }
 
-  void clearEntities() { this->entities.clear(); }
+  void clearEntities() {
+    this->entityTracker.clear();
+    this->entities.clear();
+  }
 
   template <typename T, typename... Args> T &addService(Args &&...args) {
     return this->services.add<T>(std::forward<Args>(args)...);

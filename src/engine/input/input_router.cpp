@@ -42,13 +42,60 @@ void InputRouter::Lock::release() {
   this->router = nullptr;
 }
 
+InputRouter::Barrier::Barrier(InputRouter &router) : router(&router) {
+  this->barrierId = this->router->nextBarrierId++;
+  this->router->contexts.push_back(Entry{nullptr, true, this->barrierId});
+  this->router->releaseAllContexts();
+  if (this->router->window != nullptr)
+    this->router->suppressHeldKeys();
+}
+
+InputRouter::Barrier::Barrier(Barrier &&other) noexcept
+    : router(other.router), barrierId(other.barrierId) {
+  other.router = nullptr;
+  other.barrierId = 0;
+}
+
+InputRouter::Barrier &
+InputRouter::Barrier::operator=(Barrier &&other) noexcept {
+  if (this == &other)
+    return *this;
+
+  this->release();
+  this->router = other.router;
+  this->barrierId = other.barrierId;
+  other.router = nullptr;
+  other.barrierId = 0;
+  return *this;
+}
+
+InputRouter::Barrier::~Barrier() { this->release(); }
+
+void InputRouter::Barrier::release() {
+  if (this->router == nullptr)
+    return;
+
+  auto &entries = this->router->contexts;
+  entries.erase(std::remove_if(entries.begin(), entries.end(),
+                               [this](const Entry &entry) {
+                                 return entry.barrierId == this->barrierId;
+                               }),
+                entries.end());
+
+  if (this->router->window != nullptr)
+    this->router->suppressHeldKeys();
+
+  this->router = nullptr;
+  this->barrierId = 0;
+}
+
 bool InputRouter::initialize(ServiceHost &host) {
   this->window = host.require<Window>();
   return this->window != nullptr;
 }
 
 void InputRouter::pushContext(InputContext &context, bool blocksLower) {
-  this->contexts.push_back(Entry{&context, blocksLower});
+  this->contexts.push_back(Entry{&context, blocksLower, 0});
 }
 
 void InputRouter::removeContext(InputContext &context) {
@@ -66,9 +113,14 @@ void InputRouter::removeContext(InputContext &context) {
 
 InputRouter::Lock InputRouter::lock() { return Lock(*this); }
 
+InputRouter::Barrier InputRouter::barrier() { return Barrier(*this); }
+
 void InputRouter::releaseAllContexts() {
-  for (Entry &entry : this->contexts)
+  for (Entry &entry : this->contexts) {
+    if (entry.context == nullptr)
+      continue;
     entry.context->releaseAll();
+  }
 }
 
 void InputRouter::suppressHeldKeys() {
@@ -104,9 +156,19 @@ void InputRouter::update() {
 
     const auto live = std::find_if(
         this->contexts.begin(), this->contexts.end(),
-        [it](const Entry &entry) { return entry.context == it->context; });
+        [&it](const Entry &entry) {
+          if (it->context == nullptr)
+            return entry.barrierId == it->barrierId;
+          return entry.context == it->context;
+        });
     if (live == this->contexts.end())
       continue;
+
+    if (it->context == nullptr) {
+      if (it->blocksLower)
+        return;
+      continue;
+    }
 
     InputContext &context = *it->context;
     std::vector<std::function<void()>> callbacks;

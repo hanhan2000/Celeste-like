@@ -1,17 +1,19 @@
 #include "game/entity/player.h"
 
-#include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/physics/world2d.h"
 #include "engine/scene/scene.h"
-#include "game/asset/player_animation.h"
+#include "game/asset/animation.h"
+#include "game/asset/player_frame.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
+#include "game/event/player_dead.h"
 #include "game/event/player_footstep.h"
+#include "game/event/player_respawn.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -36,6 +38,8 @@ PlayerHair::PlayerHair(AssetScope &assets) {
   this->hairTexture = assets.load<Texture>("entity/player/hair/hair0.png");
   this->bangsTexture = assets.load<Texture>("entity/player/hair/bangs0.png");
 }
+
+void PlayerHair::reset() { this->initialized = false; }
 
 void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
   this->facingRight = facingRight;
@@ -162,8 +166,8 @@ void PlayerHair::draw(Canvas2D &canvas, int depth,
       canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
     }
 
-    canvas.draw(*texture, node.getX() - width * .5f,
-                node.getY() - height * .5f, width, height, this->color, depth);
+    canvas.draw(*texture, node.getX() - width * .5f, node.getY() - height * .5f,
+                width, height, this->color, depth);
 
     if (flip)
       canvas.pop();
@@ -204,12 +208,75 @@ Player::Player() {
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
 
-PlayerAttribute &Player::getAttribute() {
-  return this->playerAttribute;
-}
+PlayerAttribute &Player::getAttribute() { return this->playerAttribute; }
 
 const PlayerAttribute &Player::getAttribute() const {
   return this->playerAttribute;
+}
+
+void Player::die() {
+  if (this->dead)
+    return;
+
+  this->dead = true;
+  this->controller.getVelocity() = {};
+  this->controller.setGravityScale(0.0f);
+  this->body->setEnabled(false);
+  this->setVisible(false);
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+
+  if (events != nullptr && this->level != nullptr)
+    events->emit(PlayerDeadEvent(*this, *this->level, this->getCenter()));
+}
+
+void Player::respawn(const Vec2 &foot) {
+  if (!this->dead || this->physics == nullptr)
+    return;
+
+  this->dead = false;
+  this->setDucking(false);
+  this->setVisible(true);
+
+  this->climbing = false;
+  this->climbMove = 0;
+  this->wallSlideDir = 0;
+  this->previousFrame = nullptr;
+  this->scale = {1.0f, 1.0f};
+
+  this->onTransition();
+
+  this->jumpGraceTimer = 0.0f;
+  this->dashCooldownTimer = 0.0f;
+  this->dashRefillCooldownTimer = 0.0f;
+  this->fastJump = false;
+
+  this->controller.setGravityScale(1.0f);
+  this->controller.setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
+
+  const Vec2 size = this->body->getBoundsSize();
+
+  this->controller.detach();
+  this->body->setEnabled(true);
+  this->body->setPosition(
+      {foot.getX() - size.getX() * .5f, foot.getY() - size.getY()});
+  this->controller.attach(*this->physics, *this->body);
+
+  this->renderPosition = this->body->getPosition();
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+  this->animator.setInitialState("idle");
+
+  if (this->hair != nullptr)
+    this->hair->reset();
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+
+  if (events != nullptr)
+    events->emit(PlayerRespawnEvent(*this));
 }
 
 void Player::onAttach() {
@@ -225,32 +292,25 @@ void Player::onAttach() {
 
   this->hair = std::make_unique<PlayerHair>(assets);
 
-  PlayerAnimation *idle =
-      assets.load<PlayerAnimation>("animation/player/idle.json");
-  PlayerAnimation *lookup =
-      assets.load<PlayerAnimation>("animation/player/lookup.json");
-  PlayerAnimation *run =
-      assets.load<PlayerAnimation>("animation/player/runFast.json");
-  PlayerAnimation *push =
-      assets.load<PlayerAnimation>("animation/player/push.json");
-  PlayerAnimation *jumpSlow =
-      assets.load<PlayerAnimation>("animation/player/jumpSlow.json");
-  PlayerAnimation *jumpFast =
-      assets.load<PlayerAnimation>("animation/player/jumpFast.json");
-  PlayerAnimation *fallSlow =
-      assets.load<PlayerAnimation>("animation/player/fallSlow.json");
-  PlayerAnimation *fallFast =
-      assets.load<PlayerAnimation>("animation/player/fallFast.json");
-  PlayerAnimation *dash =
-      assets.load<PlayerAnimation>("animation/player/dash.json");
-  PlayerAnimation *wallSlide =
-      assets.load<PlayerAnimation>("animation/player/wallSlide.json");
-  PlayerAnimation *climbUp =
-      assets.load<PlayerAnimation>("animation/player/climbUp.json");
-  PlayerAnimation *dangling =
-      assets.load<PlayerAnimation>("animation/player/dangling.json");
-  PlayerAnimation *duck =
-      assets.load<PlayerAnimation>("animation/player/duck.json");
+  Animation *idle = assets.load<Animation>("animation/player/idle.json");
+  Animation *lookup = assets.load<Animation>("animation/player/lookup.json");
+  Animation *run = assets.load<Animation>("animation/player/runFast.json");
+  Animation *push = assets.load<Animation>("animation/player/push.json");
+  Animation *jumpSlow =
+      assets.load<Animation>("animation/player/jumpSlow.json");
+  Animation *jumpFast =
+      assets.load<Animation>("animation/player/jumpFast.json");
+  Animation *fallSlow =
+      assets.load<Animation>("animation/player/fallSlow.json");
+  Animation *fallFast =
+      assets.load<Animation>("animation/player/fallFast.json");
+  Animation *dash = assets.load<Animation>("animation/player/dash.json");
+  Animation *wallSlide =
+      assets.load<Animation>("animation/player/wallSlide.json");
+  Animation *climbUp = assets.load<Animation>("animation/player/climbUp.json");
+  Animation *dangling =
+      assets.load<Animation>("animation/player/dangling.json");
+  Animation *duck = assets.load<Animation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -603,6 +663,9 @@ void Player::bind(InputContext &inputContext) {
 }
 
 void Player::update(float dt) {
+  if (this->dead)
+    return;
+
   this->updateTimers(dt);
   this->flash.update(dt);
   this->stateMachine.update(*this, dt);
@@ -623,6 +686,9 @@ void Player::updateScale(float dt) {
 }
 
 void Player::lastUpdate(float dt) {
+  if (this->dead)
+    return;
+
   this->hair->updateColor(dt, this->dashes,
                           this->getAttribute().getMaxDashes());
 
@@ -816,8 +882,8 @@ void Player::setDucking(bool value) {
       this->ducking ? Player::DUCK_BODY_HEIGHT : Player::BODY_HEIGHT;
 
   this->body->clearColliders();
-  this->body->addBoxColliderFromTopLeft(
-      {Player::BODY_WIDTH, height}, {0.0f, Player::BODY_HEIGHT - height});
+  this->body->addBoxColliderFromTopLeft({Player::BODY_WIDTH, height},
+                                        {0.0f, Player::BODY_HEIGHT - height});
 }
 
 bool Player::canUnduck() const {
@@ -1017,6 +1083,19 @@ Vec2 Player::getRenderFoot() const {
 
   return {this->renderPosition.getX() + size.getX() * 0.5f,
           this->renderPosition.getY() + size.getY()};
+}
+
+script::Task Player::walkTo(float targetX) {
+  const float startX = this->getFoot().getX();
+  const int direction = targetX >= startX ? 1 : -1;
+  this->forceMove(direction, 30.0f);
+
+  co_await script::waitUntil([this, targetX, direction] {
+    const float x = this->getFoot().getX();
+    return direction > 0 ? x >= targetX : x <= targetX;
+  });
+
+  this->forceMove(0, 0.0f);
 }
 
 } // namespace celeste::game

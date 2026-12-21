@@ -15,6 +15,9 @@ public:
                                  const ClearDesc &clear) = 0;
   virtual void endRenderTarget() = 0;
   virtual void setViewport(int x, int y, int width, int height) = 0;
+  // 矩形使用渲染目标像素坐标，原点在左上角
+  virtual void enableScissor(int x, int y, int width, int height) = 0;
+  virtual void disableScissor() = 0;
 
   virtual void bindPipeline(PipelineHandle pipeline) = 0;
   virtual void bindVertexBuffer(BufferHandle buffer) = 0;

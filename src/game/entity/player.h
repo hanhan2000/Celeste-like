@@ -8,6 +8,7 @@
 #include "engine/physics/character2d.h"
 #include "engine/render/color.h"
 #include "engine/render/canvas2d.h"
+#include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
 
 #include <memory>
@@ -27,6 +28,7 @@ class PhysicsWorld2D;
 
 namespace celeste::game {
 
+class Level;
 class PlayerFrame;
 
 class PlayerHair {
@@ -60,6 +62,8 @@ public:
   explicit PlayerHair(asset::AssetScope &assets);
 
   void update(float dt, const math::Vec2 &head, bool facingRight);
+
+  void reset();
 
   void updateColor(float dt, int dashes, int maxDashes);
 
@@ -156,6 +160,8 @@ private:
 
   physics::PhysicsWorld2D *physics = nullptr;
 
+  Level *level = nullptr;
+
   physics::CharacterController2D controller;
 
   PlayerAttribute playerAttribute;
@@ -179,6 +185,7 @@ private:
   math::Vec2 scale{1.0f, 1.0f};
 
   bool fastJump = false;
+  bool dead = false;
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
@@ -221,6 +228,13 @@ public:
   void onAttach() override;
 
   void bind(input::InputContext &inputContext);
+
+  bool isDead() const { return this->dead; }
+
+  void setLevel(Level &level) { this->level = &level; }
+
+  void die();
+  void respawn(const math::Vec2 &foot);
 
   void update(float dt) override;
   void lastUpdate(float dt);
@@ -305,6 +319,9 @@ public:
   math::Vec2 getFoot() const;
 
   math::Vec2 getRenderFoot() const;
+
+  // 过场脚本用的自动行走（类似 Celeste 的 DummyWalkTo）
+  script::Task walkTo(float targetX);
 };
 
 } // namespace celeste::game

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/math/vec.h"
+
 #include <string>
 #include <unordered_map>
 #include <variant>
@@ -72,6 +74,7 @@ private:
   std::vector<DecalData> foregroundDecals;
 
   std::vector<EntityData> entities;
+  std::vector<math::Vec2> spawns;
 
 public:
   std::string getName() const;
@@ -126,6 +129,8 @@ public:
 
   const std::vector<EntityData> &getEntities() const;
   void setEntities(std::vector<EntityData> entities);
+
+  const std::vector<math::Vec2> &getSpawns() const;
 };
 
 } // namespace celeste::game

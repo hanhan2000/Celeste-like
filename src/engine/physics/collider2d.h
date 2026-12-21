@@ -3,9 +3,12 @@
 #include "engine/core/transform.h"
 #include "engine/physics/shape2d.h"
 
+#include <vector>
+
 namespace celeste::physics {
 
 class Body2D;
+class CollisionInteraction2D;
 
 class Collider2D {
   friend class PhysicsWorld2D;
@@ -18,6 +21,7 @@ private:
   float rotation = 0.0f;
   PhysicsMaterial material;
   bool sensor = false;
+  std::vector<CollisionInteraction2D *> interactions;
 
   void notifyChanged();
 
@@ -40,7 +44,14 @@ public:
   bool isSensor() const { return this->sensor; }
   void setSensor(bool sensor) { this->sensor = sensor; }
 
-  core::Transform2D getWorldTransform(const core::Transform2D &bodyTransform) const;
+  void addInteraction(CollisionInteraction2D &interaction);
+  void removeInteraction(CollisionInteraction2D &interaction);
+  const std::vector<CollisionInteraction2D *> &getInteractions() const {
+    return this->interactions;
+  }
+
+  core::Transform2D
+  getWorldTransform(const core::Transform2D &bodyTransform) const;
 };
 
 } // namespace celeste::physics

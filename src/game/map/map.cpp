@@ -6,7 +6,6 @@
 
 #include <cstddef>
 #include <memory>
-#include <optional>
 
 namespace celeste::game {
 
@@ -20,32 +19,6 @@ enum class ExitSide { Left, Right, Up, Down };
 
 constexpr float TRANSITION_TRIGGER_DEPTH = 2.0f;
 constexpr float LEVEL_SWITCH_DURATION = 0.65f;
-
-std::optional<Vec2> findDefaultSpawnPoint(const LevelAsset &asset) {
-  const Vec2 from{static_cast<float>(asset.getX()),
-                  static_cast<float>(asset.getY() + asset.getHeight())};
-  std::optional<Vec2> result;
-  float bestDistance = 0.0f;
-
-  for (const EntityData &entity : asset.getEntities()) {
-    if (entity.name != "player")
-      continue;
-
-    const Vec2 point{static_cast<float>(asset.getX()) + entity.x,
-                     static_cast<float>(asset.getY()) + entity.y};
-    const Vec2 delta = point - from;
-    const float distance =
-        delta.getX() * delta.getX() + delta.getY() * delta.getY();
-
-    if (result.has_value() && distance >= bestDistance)
-      continue;
-
-    result = point;
-    bestDistance = distance;
-  }
-
-  return result;
-}
 
 bool areAdjacent(const LevelAsset &a, const LevelAsset &b) {
   const int aRight = a.getX() + a.getWidth();
@@ -180,7 +153,8 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
     this->levels[i] =
-        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene);
+        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene,
+                                this->player);
 
   connectAdjacentLevels(this->levels);
 
@@ -209,14 +183,12 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
   if (this->activeLevel == nullptr)
     return;
 
-  const std::optional<Vec2> spawn =
-      findDefaultSpawnPoint(this->activeLevel->getAsset());
-  if (spawn.has_value()) {
-    const Vec2 size = this->player.getBody()->getBoundsSize();
+  this->player.setLevel(*this->activeLevel);
 
-    this->player.getBody()->setPosition(
-        {spawn->getX() - size.getX() * .5f, spawn->getY() - size.getY()});
-  }
+  const Vec2 respawn = this->activeLevel->getRespawnPoint();
+  const Vec2 size = this->player.getBody()->getBoundsSize();
+  this->player.getBody()->setPosition(
+      {respawn.getX() - size.getX() * .5f, respawn.getY() - size.getY()});
 }
 
 Map::~Map() {
@@ -244,6 +216,9 @@ void Map::update(float dt) {
 }
 
 void Map::postPhysics(float dt) {
+  if (this->player.isDead())
+    return;
+
   if (!this->levelSwitching) {
     Level *target = findExitTarget(this->levels, this->activeLevel,
                                    this->player.getCenter());
@@ -255,13 +230,20 @@ void Map::postPhysics(float dt) {
       this->savedPlayerMode = body->getMode();
       body->setMode(BodyMode::Static);
 
+      target->updateRespawnPoint(this->player.getFoot());
       setActiveLevel(this->activeLevel, *target);
+      this->player.setLevel(*this->activeLevel);
+
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
     }
   }
 
   this->activeLevel->update(dt, this->player);
+
+  if (this->player.isDead())
+    return;
+
   this->player.lastUpdate(dt);
 }
 

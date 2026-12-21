@@ -1,4 +1,7 @@
-#include "game/asset/importer/json_player_animation_importer.h"
+#include "game/asset/importer/json_animation_importer.h"
+
+#include "engine/asset/asset.h"
+#include "game/asset/player_frame.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -13,20 +16,20 @@ namespace celeste::game {
 
 using namespace celeste::asset;
 
-std::vector<std::string> JsonPlayerAnimationImporter::getExtensions() const {
+std::vector<std::string> JsonAnimationImporter::getExtensions() const {
   return {"json"};
 }
 
-bool JsonPlayerAnimationImporter::import(
+bool JsonAnimationImporter::import(
     AssetManager &assetManager, const std::string &path,
-    PlayerAnimation &animationAsset) const {
+    Animation &animationAsset) const {
   if (!std::filesystem::exists(path)) {
     std::fprintf(stderr, "文件不存在");
     return false;
   }
 
   if (std::filesystem::is_directory(path)) {
-    std::fprintf(stderr, "PlayerAnimation 需求特定格式的 json 文件");
+    std::fprintf(stderr, "Animation 需求特定格式的 json 文件");
     return false;
   }
 
@@ -52,38 +55,34 @@ bool JsonPlayerAnimationImporter::import(
 
     const bool loop = root.at("loop").get<bool>();
     std::vector<std::unique_ptr<animation::Frame>> frames;
-
     int index = 0;
+
     for (const auto &element : root.at("frames")) {
-      std::vector<float> rect = element.at("rect").get<std::vector<float>>();
-
-      float x = rect[0];
-      float y = rect[1];
-      float width = rect[2];
-      float height = rect[3];
-
-      std::vector<float> offset =
+      const std::vector<float> rect =
+          element.at("rect").get<std::vector<float>>();
+      const std::vector<float> offset =
           element.at("offset").get<std::vector<float>>();
+      const std::vector<float> size =
+          element.at("size").get<std::vector<float>>();
+      const float in = element.at("in").get<float>();
+      const float out = element.at("out").get<float>();
 
-      float offsetX = offset[0];
-      float offsetY = offset[1];
+      Subtexture subtexture(texture.get(), size[0], size[1], rect[2], rect[3],
+                            rect[0], rect[1]);
+      subtexture.setOffsetX(-offset[0]);
+      subtexture.setOffsetY(-offset[1]);
 
-      std::vector<float> size = element.at("size").get<std::vector<float>>();
-      float sourceWidth = size[0];
-      float sourceHeight = size[1];
+      const auto hair = element.find("hair");
+      if (hair == element.end()) {
+        frames.emplace_back(
+            std::make_unique<animation::Frame>(in, out, subtexture));
+        index++;
+        continue;
+      }
 
-      float in = element.at("in").get<float>();
-      float out = element.at("out").get<float>();
-
-      auto hair = element.at("hair");
-      std::vector<float> hairOffset =
-          hair.at("offset").get<std::vector<float>>();
-      int hairFrame = hair.at("frame").get<int>();
-
-      Subtexture subtexture(texture.get(), sourceWidth, sourceHeight, width,
-                            height, x, y);
-      subtexture.setOffsetX(-offsetX);
-      subtexture.setOffsetY(-offsetY);
+      const std::vector<float> hairOffset =
+          hair->at("offset").get<std::vector<float>>();
+      const int hairFrame = hair->at("frame").get<int>();
 
       frames.emplace_back(std::make_unique<PlayerFrame>(
           index++, in, out, subtexture, hairOffset[0], hairOffset[1],

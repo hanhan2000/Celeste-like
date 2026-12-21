@@ -2,8 +2,10 @@
 
 #include "engine/asset/asset.h"
 #include "engine/render/render_presentation.h"
+#include "game/asset/importer/json_dialogue_importer.h"
 #include "game/asset/importer/binary_map_importer.h"
-#include "game/asset/importer/json_player_animation_importer.h"
+#include "game/asset/importer/json_animation_importer.h"
+#include "game/asset/importer/json_script_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
 #include "game/save/save_manager.h"
 #include "game/scene/title/title_scene.h"
@@ -68,10 +70,14 @@ Game::Game() : Engine(makeConfig()) {
   asset::AssetManager &assets = this->getAssetManager();
   assets.registerImporter<TextureAtlas>(
       std::make_shared<JsonTextureAtlasImporter>());
-  assets.registerImporter<PlayerAnimation>(
-      std::make_shared<JsonPlayerAnimationImporter>());
+  assets.registerImporter<Animation>(
+      std::make_shared<JsonAnimationImporter>());
   assets.registerImporter<MapAsset>(
       std::make_shared<BinaryMapImporter>());
+  assets.registerImporter<DialogueAsset>(
+      std::make_shared<JsonDialogueImporter>());
+  assets.registerImporter<script::ScriptAsset>(
+      std::make_shared<JsonScriptImporter>());
 }
 
 void Game::onStartup() {

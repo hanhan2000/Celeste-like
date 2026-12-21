@@ -32,6 +32,7 @@ private:
 public:
   explicit SceneLayerStackCanvasItem(SceneLayerStack &stack)
       : stack(stack) {
+    this->setTopLevel(true);
     this->setLayer(UI_LAYER);
     this->setOrder(UI_ORDER);
   }
@@ -101,6 +102,19 @@ void SceneLayerStack::removeTop() {
   this->inputRouter.removeContext(*top->input);
 }
 
+bool SceneLayerStack::beginTransition(SceneTransitionSpec transition,
+                                      std::function<void()> commit) {
+  if (this->phase != Phase::Idle)
+    return false;
+
+  this->transition = transition;
+  this->pendingCommit = std::move(commit);
+  this->phase = Phase::FadingOut;
+  this->inputLock.emplace(this->inputRouter.lock());
+  this->fade->fadeTo(1.0f, transition.fadeOutSeconds);
+  return true;
+}
+
 bool SceneLayerStack::push(SceneLayerFactory factory,
                            SceneTransitionSpec transition) {
   if (this->phase != Phase::Idle || !factory)
@@ -117,13 +131,13 @@ bool SceneLayerStack::push(SceneLayerFactory factory,
     return true;
   }
 
-  this->pendingFactory = std::move(factory);
-  this->pendingOperation = PendingOperation::Push;
-  this->transition = transition;
-  this->phase = Phase::FadingOut;
-  this->inputLock.emplace(this->inputRouter.lock());
-  this->fade->fadeTo(1.0f, transition.fadeOutSeconds);
-  return true;
+  return this->beginTransition(
+      transition, [this, factory = std::move(factory)] {
+        std::unique_ptr<LayerInstance> instance =
+            this->createInstance(factory);
+        if (instance != nullptr)
+          this->activate(std::move(instance));
+      });
 }
 
 bool SceneLayerStack::replace(SceneLayerFactory factory,
@@ -144,14 +158,43 @@ bool SceneLayerStack::replace(SceneLayerFactory factory,
     return true;
   }
 
-  this->pendingFactory = std::move(factory);
-  this->pendingOperation = PendingOperation::Replace;
-  this->transition = transition;
-  this->phase = Phase::FadingOut;
-  this->inputLock.emplace(this->inputRouter.lock());
+  const bool started = this->beginTransition(
+      transition, [this, factory = std::move(factory)] {
+        std::unique_ptr<LayerInstance> instance =
+            this->createInstance(factory);
+        if (instance == nullptr) {
+          if (!this->layers.empty())
+            this->layers.back()->layer->onEnter();
+          return;
+        }
+
+        this->removeTop();
+        this->activate(std::move(instance));
+      });
+  if (!started)
+    return false;
 
   this->layers.back()->layer->onBeginExit();
-  this->fade->fadeTo(1.0f, transition.fadeOutSeconds);
+  return true;
+}
+
+bool SceneLayerStack::pop(SceneTransitionSpec transition) {
+  if (this->phase != Phase::Idle || this->layers.empty())
+    return false;
+
+  if (transition.fadeOutSeconds <= 0.0f &&
+      transition.fadeInSeconds <= 0.0f) {
+    this->layers.back()->layer->onBeginExit();
+    this->removeTop();
+    return true;
+  }
+
+  const bool started = this->beginTransition(
+      transition, [this] { this->removeTop(); });
+  if (!started)
+    return false;
+
+  this->layers.back()->layer->onBeginExit();
   return true;
 }
 
@@ -165,35 +208,10 @@ void SceneLayerStack::update(double dt) {
     if (this->fade->isRunning())
       return;
 
-    const PendingOperation operation = this->pendingOperation;
-    this->pendingOperation = PendingOperation::None;
-
-    if (operation == PendingOperation::Replace ||
-        operation == PendingOperation::Push) {
-      std::unique_ptr<LayerInstance> next =
-          this->createInstance(this->pendingFactory);
-      this->pendingFactory = nullptr;
-
-      if (next == nullptr) {
-        if (operation == PendingOperation::Replace &&
-            !this->layers.empty())
-          this->layers.back()->layer->onEnter();
-
-        this->phase = Phase::FadingIn;
-        this->fade->fadeTo(0.0f, this->transition.fadeInSeconds);
-        return;
-      }
-
-      if (operation == PendingOperation::Replace)
-        this->removeTop();
-
-      this->activate(std::move(next));
-    } else {
-      this->phase = Phase::Idle;
-      this->fade->snapTo(0.0f);
-      this->inputLock.reset();
-      return;
-    }
+    std::function<void()> commit = std::move(this->pendingCommit);
+    this->pendingCommit = nullptr;
+    if (commit != nullptr)
+      commit();
 
     this->phase = Phase::FadingIn;
     this->fade->fadeTo(0.0f, this->transition.fadeInSeconds);

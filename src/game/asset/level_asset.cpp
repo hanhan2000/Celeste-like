@@ -56,11 +56,23 @@ void LevelAsset::setName(std::string name) { this->name = std::move(name); }
 
 int LevelAsset::getX() const { return this->x; }
 
-void LevelAsset::setX(int x) { this->x = x; }
+void LevelAsset::setX(int x) {
+  const float delta = static_cast<float>(x - this->x);
+  this->x = x;
+
+  for (math::Vec2 &spawn : this->spawns)
+    spawn.setX(spawn.getX() + delta);
+}
 
 int LevelAsset::getY() const { return this->y; }
 
-void LevelAsset::setY(int y) { this->y = y; }
+void LevelAsset::setY(int y) {
+  const float delta = static_cast<float>(y - this->y);
+  this->y = y;
+
+  for (math::Vec2 &spawn : this->spawns)
+    spawn.setY(spawn.getY() + delta);
+}
 
 int LevelAsset::getWidth() const { return this->width; }
 
@@ -172,6 +184,20 @@ const std::vector<EntityData> &LevelAsset::getEntities() const {
 
 void LevelAsset::setEntities(std::vector<EntityData> entities) {
   this->entities = std::move(entities);
+  this->spawns.clear();
+
+  for (const EntityData &entity : this->entities) {
+    if (entity.name != "player")
+      continue;
+
+    this->spawns.push_back(
+        {static_cast<float>(this->x) + entity.x,
+         static_cast<float>(this->y) + entity.y});
+  }
+}
+
+const std::vector<math::Vec2> &LevelAsset::getSpawns() const {
+  return this->spawns;
 }
 
 } // namespace celeste::game

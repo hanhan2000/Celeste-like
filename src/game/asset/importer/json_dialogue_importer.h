@@ -1,21 +1,21 @@
 #pragma once
 
 #include "engine/asset/asset_importer.h"
-#include "game/asset/player_animation.h"
+#include "game/asset/dialogue_asset.h"
 
 #include <string>
 #include <vector>
 
 namespace celeste::game {
 
-class JsonPlayerAnimationImporter final
-    : public asset::TypedAssetImporter<PlayerAnimation> {
+class JsonDialogueImporter final
+    : public asset::TypedAssetImporter<DialogueAsset> {
 public:
   std::vector<std::string> getExtensions() const override;
 
 protected:
   bool import(asset::AssetManager &assetManager, const std::string &path,
-              PlayerAnimation &animationAsset) const override;
+              DialogueAsset &dialogue) const override;
 };
 
 } // namespace celeste::game

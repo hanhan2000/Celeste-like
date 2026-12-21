@@ -62,7 +62,9 @@ public:
   const core::Transform2D &getTransform() const { return this->transform; }
   void setTransform(const core::Transform2D &transform);
 
-  const math::Vec2 &getPosition() const { return this->transform.getPosition(); }
+  const math::Vec2 &getPosition() const {
+    return this->transform.getPosition();
+  }
   void setPosition(const math::Vec2 &position);
   float getRotation() const { return this->transform.getRotation(); }
   void setRotation(float rotation);
@@ -103,7 +105,8 @@ public:
 
   Collider2D &addCollider(Shape2DPtr shape, const math::Vec2 &offset = {},
                           float rotation = 0.0f);
-  Collider2D &addBoxCollider(const math::Vec2 &size, const math::Vec2 &offset = {});
+  Collider2D &addBoxCollider(const math::Vec2 &size,
+                             const math::Vec2 &offset = {});
   Collider2D &addBoxColliderFromTopLeft(const math::Vec2 &size,
                                         const math::Vec2 &topLeft = {});
   void clearColliders();

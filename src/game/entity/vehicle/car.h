@@ -1,43 +1,42 @@
 #pragma once
 
 #include "engine/asset/texture.h"
-#include "engine/entity/entity2d.h"
+#include "engine/entity/physics_entity.h"
 #include "engine/math/vec.h"
-#include "engine/physics/body2d.h"
+#include "game/physics/one_way_platform_interaction.h"
 
 namespace celeste::physics {
-class Collider2D;
 class PhysicsWorld2D;
 }
 
 namespace celeste::game {
 
 class Level;
-class Player;
 
-class Car : public entity::Entity2D {
+class Car : public entity::PhysicsEntity2D {
 private:
   Level *level = nullptr;
+  physics::PhysicsWorld2D *world = nullptr;
 
-  physics::Body2D roofBody;
-  physics::Body2D hoodBody;
-
-  physics::Collider2D *roofCollider = nullptr;
-  physics::Collider2D *hoodCollider = nullptr;
+  OneWayPlatformInteraction2D oneWay;
 
   asset::Subtexture bodyFrame;
   asset::Subtexture wheelsFrame;
   asset::Subtexture barrierFrame;
 
+  math::Vec2 anchor;
+  int dipPixels = 0;
+  float recovery = 0.0f;
+  bool hadRider = false;
+
 public:
   Car(const math::Vec2 &position, Level &level);
 
   void onAttach() override;
+  void update(float dt) override;
 
   void activate(physics::PhysicsWorld2D &world);
   void deactivate();
-
-  void updateOneWay(const Player &player);
 
   void draw(render::Canvas2D &canvas) override;
 };

@@ -137,6 +137,8 @@ add_library(engine STATIC
   src/engine/physics/queries.h
   src/engine/physics/listeners.h
   src/engine/physics/listeners.cpp
+  src/engine/physics/collision_interaction.h
+  src/engine/physics/contact_modifier.h
   src/engine/physics/world2d.cpp
   src/engine/physics/world2d.h
   src/engine/physics/world3d.cpp
@@ -195,6 +197,7 @@ add_library(engine STATIC
   src/engine/animation/animation_player.h
   src/engine/animation/animation_state.h
   src/engine/entity/entity.h
+  src/engine/entity/entity_tracker.h
   src/engine/entity/entity2d.cpp
   src/engine/entity/entity2d.h
   src/engine/entity/entity3d.cpp
@@ -224,6 +227,16 @@ add_library(engine STATIC
   src/engine/scene/scene_manager.h
   src/engine/scene/scene_transition.cpp
   src/engine/scene/scene_transition.h
+
+  src/engine/script/task.h
+  src/engine/script/script_asset.h
+  src/engine/script/commands.h
+  src/engine/script/script_runner.h
+
+  src/engine/cutscene/cutscene.h
+  src/engine/cutscene/cutscene_player.cpp
+  src/engine/cutscene/cutscene_player.h
+  src/engine/cutscene/script_cutscene.h
 )
 
 target_include_directories(engine PUBLIC
@@ -253,6 +266,8 @@ add_executable(Celeste-like
   src/game/game.cpp
   src/game/game.h
   src/game/physics_layers.h
+  src/game/physics/one_way_platform_interaction.cpp
+  src/game/physics/one_way_platform_interaction.h
 
   src/game/save/save_codec.cpp
   src/game/save/save_codec.h
@@ -268,6 +283,8 @@ add_executable(Celeste-like
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/decorator/decorator.h
+  src/game/entity/decorator/flutter_bird.cpp
+  src/game/entity/decorator/flutter_bird.h
   src/game/entity/decorator/lamp.cpp
   src/game/entity/decorator/lamp.h
   src/game/entity/decorator/pavement.cpp
@@ -277,6 +294,8 @@ add_executable(Celeste-like
   src/game/entity/obstacle/obstacle.h
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
+  src/game/entity/npc00_granny.cpp
+  src/game/entity/npc00_granny.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
 
@@ -286,6 +305,8 @@ add_executable(Celeste-like
   src/game/event/player_jump.h
   src/game/event/player_duck.h
   src/game/event/player_footstep.h
+  src/game/event/player_dead.h
+  src/game/event/player_respawn.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
@@ -293,6 +314,10 @@ add_executable(Celeste-like
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
+  src/game/listener/player_death_effect_listener.cpp
+  src/game/listener/player_death_effect_listener.h
+  src/game/listener/player_respawn_listener.cpp
+  src/game/listener/player_respawn_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
@@ -310,18 +335,32 @@ add_executable(Celeste-like
   src/game/asset/autotiler.h
   src/game/asset/importer/binary_map_importer.cpp
   src/game/asset/importer/binary_map_importer.h
-  src/game/asset/importer/json_player_animation_importer.cpp
-  src/game/asset/importer/json_player_animation_importer.h
+  src/game/asset/importer/json_dialogue_importer.cpp
+  src/game/asset/importer/json_dialogue_importer.h
+  src/game/asset/importer/json_script_importer.cpp
+  src/game/asset/importer/json_script_importer.h
+  src/game/asset/importer/json_animation_importer.cpp
+  src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp
   src/game/asset/importer/json_texture_atlas_importer.h
   src/game/asset/level_asset.cpp
   src/game/asset/level_asset.h
   src/game/asset/map_asset.cpp
   src/game/asset/map_asset.h
-  src/game/asset/player_animation.cpp
-  src/game/asset/player_animation.h
+  src/game/asset/animation.cpp
+  src/game/asset/animation.h
+  src/game/asset/dialogue_asset.h
+  src/game/asset/player_frame.h
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
+
+  src/game/dialogue/dialogue.cpp
+  src/game/dialogue/dialogue.h
+  src/game/dialogue/dialogue_layer.cpp
+  src/game/dialogue/dialogue_layer.h
+
+  src/game/cutscene/cs00_granny.cpp
+  src/game/cutscene/cs00_granny.h
 
   src/game/map/level.cpp
   src/game/map/level.h
@@ -332,6 +371,8 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/player_death_effect.cpp
+  src/game/effect/player_death_effect.h
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
