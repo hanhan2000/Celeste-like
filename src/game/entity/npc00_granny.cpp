@@ -1,6 +1,7 @@
 #include "game/entity/npc00_granny.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "engine/script/script_asset.h"
@@ -18,6 +19,7 @@
 namespace celeste::game {
 
 using namespace celeste::asset;
+using namespace celeste::event;
 using namespace celeste::math;
 using namespace celeste::render;
 using namespace celeste::scene;
@@ -50,6 +52,7 @@ void NPC00Granny::onAttach() {
 
 void NPC00Granny::update(float dt) {
   this->stateMachine.update(*this, dt);
+  this->updateLaughSound();
 
   if (this->talking || this->talked)
     return;
@@ -123,6 +126,34 @@ bool NPC00Granny::updateAnimation(float dt) {
          this->currentAnimation->getDuration();
 }
 
+void NPC00Granny::emitLaughSound(GrannyLaughType type) {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  EventManager *events = scene->getService<EventManager>();
+  if (events != nullptr)
+    events->emit(GrannyLaughEvent(type));
+}
+
+void NPC00Granny::updateLaughSound() {
+  const bool laughing = this->pose == GrannyPose::Laugh;
+  const bool firstFrame =
+      laughing && this->laughAnimation != nullptr &&
+      this->animationPlayer.getCurrentFrame() ==
+          this->laughAnimation->getFrame(0.0f);
+
+  if (firstFrame && this->laughSfxReady) {
+    this->emitLaughSound(this->laughFirstPhrase
+                             ? GrannyLaughType::FirstPhrase
+                             : GrannyLaughType::OneHa);
+    this->laughSfxReady = false;
+  }
+
+  if (!this->laughFirstPhrase && (!laughing || !firstFrame))
+    this->laughSfxReady = true;
+}
+
 void NPC00Granny::play(GrannyPose pose) {
   if (this->pose == pose)
     return;
@@ -145,6 +176,10 @@ void NPC00Granny::play(GrannyPose pose) {
         *this, std::make_unique<NPC00GrannyPointCaneState>());
     return;
   }
+}
+
+void NPC00Granny::setLaughFirstPhrase(bool value) {
+  this->laughFirstPhrase = value;
 }
 
 void NPC00Granny::facePlayer() {

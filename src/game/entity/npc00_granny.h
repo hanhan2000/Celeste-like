@@ -4,6 +4,7 @@
 #include "engine/entity/entity2d.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
+#include "game/event/granny_laugh.h"
 
 namespace celeste::script {
 class ScriptAsset;
@@ -42,6 +43,8 @@ private:
 
   GrannyPose pose = GrannyPose::Idle;
   bool facingLeft = false;
+  bool laughFirstPhrase = false;
+  bool laughSfxReady = true;
 
   script::ScriptAsset *script = nullptr;
   Dialogue *dialogue = nullptr;
@@ -52,6 +55,10 @@ private:
 
   bool updateAnimation(float dt);
 
+  void emitLaughSound(GrannyLaughType type);
+
+  void updateLaughSound();
+
 public:
   NPC00Granny(Level &level, Player &player, math::Vec2 position);
 
@@ -60,6 +67,7 @@ public:
   void draw(render::Canvas2D &canvas) override;
 
   void play(GrannyPose pose);
+  void setLaughFirstPhrase(bool value);
   void facePlayer();
   void faceRight();
   void finishTalking();

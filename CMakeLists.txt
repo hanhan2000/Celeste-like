@@ -313,6 +313,7 @@ add_executable(Celeste-like
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
   src/game/event/entity_land.h
+  src/game/event/granny_laugh.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h

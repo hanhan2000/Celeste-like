@@ -19,6 +19,7 @@ class AudioManager;
 namespace celeste::game {
 
 class Map;
+class GrannyLaughEvent;
 class PlayerDeadEvent;
 class PlayerDashEvent;
 class PlayerDuckEvent;
@@ -55,6 +56,9 @@ private:
 
   std::vector<audio::AudioClip *> standSounds;
 
+  audio::AudioClip *grannyLaughFirstPhrase = nullptr;
+  std::vector<audio::AudioClip *> grannyLaughOneHa;
+
   audio::AudioClip *snowWallShake = nullptr;
   audio::AudioClip *snowWallRelease = nullptr;
   audio::AudioClip *snowWallLand = nullptr;
@@ -80,6 +84,8 @@ private:
   void onSnowWallFall(const SnowWallFallEvent &event);
 
   void onSnowWallLand(const SnowWallLandEvent &event);
+
+  void onGrannyLaugh(const GrannyLaughEvent &event);
 
   void stopSnowWallShake(const SnowWall *source);
 

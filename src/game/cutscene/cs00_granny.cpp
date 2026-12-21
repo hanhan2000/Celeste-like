@@ -38,10 +38,14 @@ script::CommandRegistry makeCommands(Player &player, NPC00Granny &granny,
                  const std::string &animation =
                      std::get<std::string>(args.at("animation"));
 
-                 if (animation == "idle")
-                   granny.play(GrannyPose::Idle);
-                 else if (animation == "laugh")
+                 if (animation == "laugh") {
+                   const auto firstPhrase = args.find("first_phrase");
+                   granny.setLaughFirstPhrase(
+                       firstPhrase != args.end() &&
+                       std::get<bool>(firstPhrase->second));
                    granny.play(GrannyPose::Laugh);
+                 } else if (animation == "idle")
+                   granny.play(GrannyPose::Idle);
                  else if (animation == "airQuotes")
                    granny.play(GrannyPose::AirQuotes);
                  else if (animation == "pointCane")

@@ -5,6 +5,7 @@
 #include "engine/audio/audio_manager.h"
 #include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
+#include "game/event/granny_laugh.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_duck.h"
@@ -17,6 +18,7 @@
 #include "game/map/map.h"
 
 #include <cstddef>
+#include <cstdio>
 
 namespace celeste::game {
 
@@ -29,6 +31,7 @@ namespace {
 
 constexpr float PLAYER_SFX_VOLUME = 0.4f;
 constexpr float DEATH_SFX_VOLUME = 0.5f;
+constexpr float GRANNY_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SHAKE_FADE_OUT_SECONDS = 0.05f;
 
@@ -77,6 +80,9 @@ constexpr const char *STAND_PATHS[] = {
     "audio/sfx/player/stand_02.ogg",
     "audio/sfx/player/stand_03.ogg",
 };
+constexpr const char *GRANNY_LAUGH_FIRST_PHRASE_PATH =
+    "audio/sfx/granny/laugh_firstphrase.ogg";
+constexpr int GRANNY_LAUGH_ONEHA_COUNT = 24;
 constexpr const char *SNOW_WALL_SHAKE_PATH =
     "audio/sfx/world/snow_wall_shake.ogg";
 constexpr const char *SNOW_WALL_RELEASE_PATH =
@@ -126,6 +132,19 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
     if (clip != nullptr)
       this->standSounds.push_back(clip);
   }
+
+  this->grannyLaughFirstPhrase =
+      this->load(assets, GRANNY_LAUGH_FIRST_PHRASE_PATH);
+
+  for (int i = 1; i <= GRANNY_LAUGH_ONEHA_COUNT; i++) {
+    char path[64];
+    std::snprintf(path, sizeof(path),
+                  "audio/sfx/granny/laugh_oneha_%02d.ogg", i);
+
+    AudioClip *clip = this->load(assets, path);
+    if (clip != nullptr)
+      this->grannyLaughOneHa.push_back(clip);
+  }
 }
 
 SoundListener::~SoundListener() {
@@ -167,6 +186,8 @@ void SoundListener::subscribe(EventManager &events) {
       [this](const SnowWallLandEvent &event) {
         this->onSnowWallLand(event);
       }));
+  this->subscriptions.push_back(events.subscribe<GrannyLaughEvent>(
+      [this](const GrannyLaughEvent &event) { this->onGrannyLaugh(event); }));
 }
 
 void SoundListener::onPlayerDead(const PlayerDeadEvent &) {
@@ -285,6 +306,26 @@ void SoundListener::onSnowWallLand(const SnowWallLandEvent &) {
 
   this->audio.play(*this->snowWallLand,
                    AudioPlayOptions{.volume = SNOW_WALL_SFX_VOLUME});
+}
+
+void SoundListener::onGrannyLaugh(const GrannyLaughEvent &event) {
+  if (event.getType() == GrannyLaughType::FirstPhrase) {
+    if (this->grannyLaughFirstPhrase == nullptr)
+      return;
+
+    this->audio.play(*this->grannyLaughFirstPhrase,
+                     AudioPlayOptions{.volume = GRANNY_SFX_VOLUME});
+    return;
+  }
+
+  if (this->grannyLaughOneHa.empty())
+    return;
+
+  std::uniform_int_distribution<std::size_t> distribution(
+      0, this->grannyLaughOneHa.size() - 1);
+  AudioClip *clip = this->grannyLaughOneHa[distribution(this->random)];
+
+  this->audio.play(*clip, AudioPlayOptions{.volume = GRANNY_SFX_VOLUME});
 }
 
 void SoundListener::stopSnowWallShake(const SnowWall *source) {
