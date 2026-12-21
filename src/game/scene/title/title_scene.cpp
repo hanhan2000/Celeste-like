@@ -9,12 +9,10 @@
 #include "engine/scene/scene_layer.h"
 #include "engine/scene/scene_manager.h"
 #include "game/effect/hires_snow.h"
-#include "game/save/save_manager.h"
 #include "game/scene/scene.h"
 #include "game/scene/title/logo_layer.h"
 #include "game/scene/title/menu_layer.h"
 
-#include <cstdio>
 #include <memory>
 
 namespace celeste::game {
