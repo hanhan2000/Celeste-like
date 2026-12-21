@@ -257,6 +257,7 @@ void GameScene::present(const FrameInfo &frame) {
   if (zoom != nullptr) {
     zoom->update(frame.frameDelta);
     view.zoom.scale = zoom->getZoom();
+    view.zoom.targetScale = zoom->getTargetZoom();
     view.zoom.focus = zoom->getFocus();
   }
 

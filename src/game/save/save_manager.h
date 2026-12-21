@@ -22,7 +22,7 @@ public:
 
   SaveLoadResult inspect(int slot) const;
   SaveLoadResult load(int slot);
-  void startNew(int slot);
+  void startNew(int slot, const NewSaveSettings &settings = {});
   bool save();
   bool deleteSlot(int slot);
 

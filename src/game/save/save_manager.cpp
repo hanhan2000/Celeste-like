@@ -24,11 +24,15 @@ SaveLoadResult SaveManager::load(int slot) {
   return result;
 }
 
-void SaveManager::startNew(int slot) {
+void SaveManager::startNew(int slot, const NewSaveSettings &settings) {
   if (!isValidSaveSlot(slot))
     return;
 
   this->data = SaveData{};
+  if (!settings.playerName.empty())
+    this->data.playerName = settings.playerName;
+  this->data.assistMode = settings.assistMode;
+  this->data.variantMode = settings.variantMode;
   this->data.currentSession = SaveSession{};
   this->activeSlot = slot;
 }

@@ -27,6 +27,7 @@ namespace celeste::game {
 class HiresSnow;
 class Snowfall;
 class ScreenFade;
+struct FileSelectSlot;
 
 class TitleScene : public scene::Scene {
 private:
@@ -55,7 +56,7 @@ private:
       std::function<std::unique_ptr<scene::SceneLayer>()> factory,
       float fadeOutSeconds, float fadeInSeconds);
   void finishTransition();
-  void startGame(int slot);
+  bool startGame(int slot, const FileSelectSlot &selection);
   void playUiSound(const char *path);
   void fadeOutBackgroundAudio();
 

@@ -209,37 +209,48 @@ std::unique_ptr<SceneLayer> TitleScene::createMenuLayer() {
 std::unique_ptr<SceneLayer> TitleScene::createFileSelectLayer() {
   SaveManager *saves = this->getService<SaveManager>();
 
-  return std::make_unique<FileSelectLayer>(
-      [saves](int index) {
-        FileSelectSlot slot;
-        if (saves == nullptr)
-          return slot;
+  return std::make_unique<FileSelectLayer>(FileSelectCallbacks{
+      .loadSlot =
+          [saves](int index) {
+            FileSelectSlot slot;
+            if (saves == nullptr)
+              return slot;
 
-        const SaveLoadResult result = saves->inspect(index);
-        if (result.status == SaveLoadStatus::NotFound)
-          return slot;
+            const SaveLoadResult result = saves->inspect(index);
+            if (result.status == SaveLoadStatus::NotFound)
+              return slot;
 
-        if (result.status != SaveLoadStatus::Loaded) {
-          slot.status = FileSelectSlot::Status::Corrupted;
-          return slot;
-        }
+            if (result.status != SaveLoadStatus::Loaded) {
+              slot.status = FileSelectSlot::Status::Corrupted;
+              return slot;
+            }
 
-        const SaveData &data = result.data;
-        const std::string &area = data.currentSession
-                                      ? data.currentSession->mapKey
-                                      : data.lastArea;
+            const SaveData &data = result.data;
+            const std::string &area = data.currentSession
+                                          ? data.currentSession->mapKey
+                                          : data.lastArea;
 
-        slot.status = FileSelectSlot::Status::Ready;
-        slot.playerName = data.playerName;
-        slot.areaName = getAreaDisplayName(area);
-        slot.deaths = getTotalDeaths(data);
-        slot.playTimeSeconds = getTotalPlayTimeSeconds(data);
-        return slot;
-      },
-      [this](int index, bool) { this->startGame(index); },
-      [saves](int index) { return saves != nullptr && saves->deleteSlot(index); },
-      [this] { this->returnToMenu(); },
-      [this](const char *path) { this->playUiSound(path); });
+            slot.status = FileSelectSlot::Status::Ready;
+            slot.playerName = data.playerName;
+            slot.areaName = getAreaDisplayName(area);
+            slot.deaths = getTotalDeaths(data);
+            slot.playTimeSeconds = getTotalPlayTimeSeconds(data);
+            slot.assistMode = data.assistMode;
+            slot.variantMode = data.variantMode;
+            return slot;
+          },
+      .startHandler =
+          [this](int index, const FileSelectSlot &slot) {
+            return this->startGame(index, slot);
+          },
+      .deleteHandler =
+          [saves](int index) {
+            return saves != nullptr && saves->deleteSlot(index);
+          },
+      .cancelHandler = [this] { this->returnToMenu(); },
+      .soundHandler = [this](const char *path) { this->playUiSound(path); },
+      .isVariantUnlocked = [] { return false; },
+  });
 }
 
 void TitleScene::showLogo() {
@@ -285,35 +296,41 @@ void TitleScene::finishTransition() {
   this->transitionInputLock.reset();
 }
 
-void TitleScene::startGame(int slot) {
+bool TitleScene::startGame(int slot, const FileSelectSlot &selection) {
   SaveManager *saves = this->getService<SaveManager>();
   if (saves == nullptr) {
     std::fprintf(stderr, "存档服务不可用\n");
-    return;
+    return false;
   }
+
+  if (this->transitioning)
+    return false;
 
   const SaveLoadResult result = saves->load(slot);
   switch (result.status) {
   case SaveLoadStatus::Loaded:
     if (result.usedBackup)
       std::fprintf(stderr, "主存档不可用，已从备份加载\n");
+    saves->getData().assistMode = selection.assistMode;
+    saves->getData().variantMode = selection.variantMode;
     break;
   case SaveLoadStatus::NotFound:
-    saves->startNew(slot);
+    saves->startNew(slot, NewSaveSettings{
+                             .playerName = selection.playerName,
+                             .assistMode = selection.assistMode,
+                             .variantMode = selection.variantMode,
+                         });
     break;
   case SaveLoadStatus::Corrupted:
     std::fprintf(stderr, "存档已损坏，且没有可用备份\n");
-    return;
+    return false;
   case SaveLoadStatus::UnsupportedVersion:
     std::fprintf(stderr, "存档版本高于当前游戏，无法读取\n");
-    return;
+    return false;
   case SaveLoadStatus::IoError:
     std::fprintf(stderr, "读取存档失败\n");
-    return;
+    return false;
   }
-
-  if (this->transitioning)
-    return;
 
   this->transitioning = true;
   this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
@@ -328,6 +345,7 @@ void TitleScene::startGame(int slot) {
 
     this->fadeOutBackgroundAudio();
   });
+  return true;
 }
 
 void TitleScene::playUiSound(const char *path) {
