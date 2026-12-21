@@ -4,9 +4,10 @@
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "engine/script/script_asset.h"
-#include "game/asset/texture_atlas.h"
+#include "game/asset/animation.h"
 #include "game/cutscene/cs00_granny.h"
 #include "game/dialogue/dialogue.h"
+#include "game/entity/npc00_granny_state.h"
 #include "game/entity/player.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
@@ -32,21 +33,24 @@ void NPC00Granny::onAttach() {
   if (scene == nullptr)
     return;
 
-  TextureAtlas *atlas =
-      scene->getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
-  if (atlas != nullptr) {
-    const Subtexture *source = atlas->get("characters/oldlady/idle00");
-    if (source != nullptr)
-      this->frame = *source;
-  }
+  AssetScope &assets = scene->getAssets();
+  this->idleAnimation = assets.load<Animation>("animation/granny/idle.json");
+  this->laughAnimation = assets.load<Animation>("animation/granny/laugh.json");
+  this->airQuotesAnimation =
+      assets.load<Animation>("animation/granny/airQuotes.json");
+  this->pointCaneAnimation =
+      assets.load<Animation>("animation/granny/pointCane.json");
 
-  this->script =
-      scene->getAssets().load<ScriptAsset>("cutscene/ch0_granny.json");
+  this->script = assets.load<ScriptAsset>("cutscene/ch0_granny.json");
   this->dialogue = scene->getService<Dialogue>();
+
+  this->stateMachine.change(*this,
+                            std::make_unique<NPC00GrannyIdleState>());
 }
 
 void NPC00Granny::update(float dt) {
-  (void)dt;
+  this->stateMachine.update(*this, dt);
+
   if (this->talking || this->talked)
     return;
   if (this->script == nullptr || this->dialogue == nullptr)
@@ -81,13 +85,74 @@ void NPC00Granny::update(float dt) {
 }
 
 void NPC00Granny::draw(Canvas2D &canvas) {
-  if (this->frame.isEmpty())
+  const animation::Frame *frame = this->animationPlayer.getCurrentFrame();
+  if (frame == nullptr)
     return;
 
-  canvas.draw(this->frame,
-              this->getX() - this->frame.getSourceWidth() * 0.5f,
-              this->getY() - this->frame.getSourceHeight(), Color::WHITE,
-              static_cast<int>(GameDepth::NPC));
+  const Subtexture subtexture = frame->getSubtexture();
+  const float x = this->getX() - subtexture.getSourceWidth() * .5f;
+  const float y = this->getY() - subtexture.getSourceHeight();
+  const int depth = static_cast<int>(GameDepth::NPC);
+
+  if (!this->facingLeft) {
+    canvas.draw(subtexture, x, y, Color::WHITE, depth);
+    return;
+  }
+
+  const float centerX = std::floor(x + subtexture.getSourceWidth() * .5f);
+  canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+  canvas.draw(subtexture, x, y, Color::WHITE, depth);
+  canvas.pop();
+}
+
+void NPC00Granny::startAnimation(GrannyPose pose,
+                                 animation::Animation *animation) {
+  this->pose = pose;
+  this->currentAnimation = animation;
+  this->animationPlayer.play(animation);
+}
+
+bool NPC00Granny::updateAnimation(float dt) {
+  this->animationPlayer.update(dt);
+
+  if (this->currentAnimation == nullptr ||
+      this->currentAnimation->isLoop())
+    return false;
+
+  return this->animationPlayer.getElapsed() >=
+         this->currentAnimation->getDuration();
+}
+
+void NPC00Granny::play(GrannyPose pose) {
+  if (this->pose == pose)
+    return;
+
+  switch (pose) {
+  case GrannyPose::Idle:
+    this->stateMachine.change(*this,
+                              std::make_unique<NPC00GrannyIdleState>());
+    return;
+  case GrannyPose::Laugh:
+    this->stateMachine.change(*this,
+                              std::make_unique<NPC00GrannyLaughState>());
+    return;
+  case GrannyPose::AirQuotes:
+    this->stateMachine.change(
+        *this, std::make_unique<NPC00GrannyAirQuotesState>());
+    return;
+  case GrannyPose::PointCane:
+    this->stateMachine.change(
+        *this, std::make_unique<NPC00GrannyPointCaneState>());
+    return;
+  }
+}
+
+void NPC00Granny::facePlayer() {
+  this->facingLeft = this->player.getFoot().getX() < this->getX();
+}
+
+void NPC00Granny::faceRight() {
+  this->facingLeft = false;
 }
 
 void NPC00Granny::finishTalking() {

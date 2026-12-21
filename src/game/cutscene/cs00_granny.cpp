@@ -4,6 +4,7 @@
 #include "game/entity/npc00_granny.h"
 #include "game/entity/player.h"
 
+#include <cstdio>
 #include <string>
 
 namespace celeste::game {
@@ -32,6 +33,38 @@ script::CommandRegistry makeCommands(Player &player, NPC00Granny &granny,
                  co_return;
                });
 
+  commands.add("granny.play",
+               [&granny](const script::Args &args) -> script::Task {
+                 const std::string &animation =
+                     std::get<std::string>(args.at("animation"));
+
+                 if (animation == "idle")
+                   granny.play(GrannyPose::Idle);
+                 else if (animation == "laugh")
+                   granny.play(GrannyPose::Laugh);
+                 else if (animation == "airQuotes")
+                   granny.play(GrannyPose::AirQuotes);
+                 else if (animation == "pointCane")
+                   granny.play(GrannyPose::PointCane);
+                 else
+                   std::fprintf(stderr, "未知 granny 动画: %s\n",
+                                animation.c_str());
+
+                 co_return;
+               });
+
+  commands.add("granny.face_player",
+               [&granny](const script::Args &) -> script::Task {
+                 granny.facePlayer();
+                 co_return;
+               });
+
+  commands.add("granny.face_right",
+               [&granny](const script::Args &) -> script::Task {
+                 granny.faceRight();
+                 co_return;
+               });
+
   commands.add("dialogue.say",
                [&dialogue](const script::Args &args) -> script::Task {
                  co_await dialogue.say(std::get<std::string>(args.at("key")));
@@ -52,6 +85,8 @@ void Cs00Granny::onEnd(bool skipped) {
   this->dialogue.close();
   this->player.forceMove(0, 0.0f);
   this->granny.finishTalking();
+  this->granny.faceRight();
+  this->granny.play(GrannyPose::Laugh);
 }
 
 } // namespace celeste::game

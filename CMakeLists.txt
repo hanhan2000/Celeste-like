@@ -296,6 +296,8 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.h
   src/game/entity/npc00_granny.cpp
   src/game/entity/npc00_granny.h
+  src/game/entity/npc00_granny_state.cpp
+  src/game/entity/npc00_granny_state.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
 
