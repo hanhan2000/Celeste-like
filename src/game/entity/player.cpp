@@ -205,6 +205,11 @@ Player::Player() {
   this->body->getFilter() =
       CollisionFilter{LayerPlayer, LayerWorld | LayerObstacle};
   this->body->setPosition({this->getX(), this->getY()});
+  this->body->setPushable(true);
+  this->body->setPushBlockedHandler(
+      [this](const Vec2 &displacement, const Body2D &pusher) {
+        return this->onPushBlocked(displacement, pusher);
+      });
   this->controller.setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
 
   this->renderPosition = this->body->getPosition();
@@ -238,6 +243,11 @@ void Player::die() {
 
   if (events != nullptr)
     events->emit(PlayerDeadEvent(*this, this->getCenter()));
+}
+
+bool Player::onPushBlocked(const Vec2 &, const Body2D &) {
+  this->die();
+  return true;
 }
 
 void Player::respawn(const Vec2 &foot) {

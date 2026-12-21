@@ -51,6 +51,9 @@ private:
 
   void modifyContacts(float dt);
 
+  bool tryPushBody(Body2D &body, const math::Vec2 &displacement,
+                   math::Vec2 &blocked);
+
 public:
   PhysicsWorld2D() = default;
   ~PhysicsWorld2D();

@@ -15,6 +15,9 @@ using namespace celeste::math;
 
 namespace {
 
+constexpr int MAX_PUSH_ITERATIONS = 8;
+constexpr float MIN_PUSH_MOTION = 0.000001f;
+
 bool matchesQuery(const Body2D &body, const Collider2D &collider,
                   const QueryFilter2D &filter, std::uint32_t mask) {
   if (!body.isEnabled() || collider.getShape() == nullptr)
@@ -65,6 +68,28 @@ bool allowsInteractions(const Body2D &selfBody, const Collider2D &selfCollider,
 }
 
 } // namespace
+
+bool PhysicsWorld2D::tryPushBody(Body2D &body, const Vec2 &displacement,
+                                 Vec2 &blocked) {
+  QueryFilter2D filter;
+  filter.exclude = &body;
+
+  ShapeCastHit2D hit;
+  if (!this->sweepBody(body, displacement, hit, filter) || hit.time >= 1.0f) {
+    body.setPosition(body.getPosition() + displacement);
+    blocked = Vec2{};
+    return true;
+  }
+
+  body.setPosition(body.getPosition() + displacement * hit.time);
+  blocked = displacement * (1.0f - hit.time);
+  if (blocked.length() <= MIN_PUSH_MOTION) {
+    blocked = Vec2{};
+    return true;
+  }
+
+  return false;
+}
 
 PhysicsWorld2D::~PhysicsWorld2D() {
   for (PhysicsListener2D *listener : this->listeners) {
@@ -220,22 +245,79 @@ void PhysicsWorld2D::step(float dt) {
       continue;
 
     const Vec2 motion = body->velocity * dt;
-    if (motion.length() <= 0.000001f)
+    if (motion.length() <= MIN_PUSH_MOTION)
       continue;
 
-    QueryFilter2D filter;
-    filter.exclude = body;
+    if (!body->isPusher()) {
+      QueryFilter2D filter;
+      filter.exclude = body;
 
-    ShapeCastHit2D hit;
-    if (this->sweepBody(*body, motion, hit, filter)) {
-      body->setPosition(body->getPosition() + motion * hit.time);
+      ShapeCastHit2D hit;
+      if (this->sweepBody(*body, motion, hit, filter)) {
+        body->setPosition(body->getPosition() + motion * hit.time);
+        body->velocity = {};
+        body->angularVelocity = 0.0f;
+      } else {
+        body->setPosition(body->getPosition() + motion);
+        if (body->angularVelocity != 0.0f)
+          body->setRotation(body->getRotation() + body->angularVelocity * dt);
+      }
+      continue;
+    }
+
+    Vec2 remaining = motion;
+    bool stopped = false;
+
+    for (int iteration = 0;
+         iteration < MAX_PUSH_ITERATIONS &&
+         remaining.length() > MIN_PUSH_MOTION;
+         iteration++) {
+      QueryFilter2D filter;
+      filter.exclude = body;
+
+      ShapeCastHit2D hit;
+      if (!this->sweepBody(*body, remaining, hit, filter)) {
+        body->setPosition(body->getPosition() + remaining);
+        remaining = Vec2{};
+        break;
+      }
+
+      body->setPosition(body->getPosition() + remaining * hit.time);
+      remaining = remaining * (1.0f - hit.time);
+
+      if (remaining.length() <= MIN_PUSH_MOTION) {
+        remaining = Vec2{};
+        break;
+      }
+
+      Body2D *other = hit.body;
+      if (other == nullptr || !other->isPushable()) {
+        stopped = true;
+        break;
+      }
+
+      Vec2 blocked;
+      if (this->tryPushBody(*other, remaining, blocked))
+        continue;
+
+      if (!other->hasPushBlockedHandler() ||
+          !other->handlePushBlocked(blocked, *body)) {
+        stopped = true;
+        break;
+      }
+    }
+
+    if (remaining.length() > MIN_PUSH_MOTION)
+      stopped = true;
+
+    if (stopped) {
       body->velocity = {};
       body->angularVelocity = 0.0f;
-    } else {
-      body->setPosition(body->getPosition() + motion);
-      if (body->angularVelocity != 0.0f)
-        body->setRotation(body->getRotation() + body->angularVelocity * dt);
+      continue;
     }
+
+    if (body->angularVelocity != 0.0f)
+      body->setRotation(body->getRotation() + body->angularVelocity * dt);
   }
 
   this->refreshBroadphase();

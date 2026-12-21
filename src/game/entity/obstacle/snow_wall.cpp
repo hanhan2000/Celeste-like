@@ -31,7 +31,9 @@ SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
     : start(start), end(end) {
   this->body->addBoxColliderFromTopLeft({width, height});
   this->body->setMode(BodyMode::Kinematic);
-  this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
+  this->body->setPusher(true);
+  this->body->getFilter() =
+      CollisionFilter{LayerObstacle, LayerWorld | LayerPlayer};
   this->body->setPosition(this->start);
   this->renderPosition = this->start;
 
@@ -170,7 +172,7 @@ void SnowWall::update(float dt) {
   const Vec2 &position = this->body->getPosition();
   const Vec2 movement = position - this->lastFallPosition;
 
-  // 只有实际下落时才推进进度，被玩家挡住时保持当前进度
+  // 只有实际下落时才推进进度，被挡停时保持当前进度
   if (movement.length() > 0.0001f) {
     this->fallTime = std::min(this->fallTime + dt, SnowWall::FALL_DURATION);
     this->lastFallPosition = position;
@@ -196,7 +198,6 @@ void SnowWall::update(float dt) {
     return;
   }
 
-  // TODO: 原版移动固体压到玩家时会击杀玩家，当前由玩家挡住雪墙
   const float nextTime = std::min(this->fallTime + dt, SnowWall::FALL_DURATION);
   const float t = nextTime / SnowWall::FALL_DURATION;
   const Vec2 target = this->start + (this->end - this->start) * (t * t * t);

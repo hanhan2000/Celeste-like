@@ -96,6 +96,9 @@ void NPC00Granny::update(float dt) {
     return;
 
   const Player &playerState = *player;
+  if (playerState.isDead())
+    return;
+
   if (!playerState.getController().isGrounded())
     return;
 

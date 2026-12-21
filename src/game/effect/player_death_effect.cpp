@@ -82,7 +82,7 @@ void PlayerDeathEffect::draw(Canvas2D &canvas) {
   const float radius = easeOutCubic(progress) * 24.0f;
   const float halfWidth = this->hair.getSourceWidth() * 0.5f;
   const float halfHeight = this->hair.getSourceHeight() * 0.5f;
-  const int depth = static_cast<int>(GameDepth::Player);
+  const int depth = static_cast<int>(GameDepth::PlayerDeathEffect);
 
   for (int i = 0; i < 8; i++) {
     const float angle =

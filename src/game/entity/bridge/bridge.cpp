@@ -143,10 +143,7 @@ void Bridge::stopCollapseLoop() {
   events->emit(BridgeCollapseEndEvent(*this));
 }
 
-void Bridge::update(float dt) {
-  if (this->player == nullptr)
-    return;
-
+void Bridge::updateCollapse(float dt) {
   const float playerX = this->player->getCenter().getX();
   if (!this->started) {
     if (playerX >= this->position.getX() + TRIGGER_OFFSET) {
@@ -193,6 +190,16 @@ void Bridge::update(float dt) {
   } else if (!this->ended) {
     this->stopCollapseLoop();
   }
+}
+
+void Bridge::update(float dt) {
+  if (this->player == nullptr)
+    return;
+
+  if (!this->player->isDead())
+    this->updateCollapse(dt);
+  else if (this->started && this->liveTiles.empty() && !this->ended)
+    this->stopCollapseLoop();
 
   for (auto &tile : this->tiles) {
     if (!tile->update(dt, this->random))

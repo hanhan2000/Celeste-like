@@ -231,34 +231,31 @@ void Map::update(float dt) {
 void Map::postPhysics(float dt) {
   Player &player = *this->player;
 
-  if (player.isDead())
-    return;
+  if (!player.isDead()) {
+    if (!this->levelSwitching) {
+      Level *target = findExitTarget(this->levels, this->activeLevel,
+                                     player.getCenter());
+      if (target != nullptr) {
+        player.onTransition();
 
-  if (!this->levelSwitching) {
-    Level *target = findExitTarget(this->levels, this->activeLevel,
-                                   player.getCenter());
-    if (target != nullptr) {
-      player.onTransition();
+        Body2D *body = player.getBody();
 
-      Body2D *body = player.getBody();
+        this->savedPlayerMode = body->getMode();
+        body->setMode(BodyMode::Static);
 
-      this->savedPlayerMode = body->getMode();
-      body->setMode(BodyMode::Static);
+        target->updateRespawnPoint(player.getFoot());
+        target->loadEntities();
+        this->previousLevel = this->activeLevel;
+        setActiveLevel(this->activeLevel, *target);
 
-      target->updateRespawnPoint(player.getFoot());
-      target->loadEntities();
-      this->previousLevel = this->activeLevel;
-      setActiveLevel(this->activeLevel, *target);
-
-      this->levelSwitchElapsed = 0.0f;
-      this->levelSwitching = true;
+        this->levelSwitchElapsed = 0.0f;
+        this->levelSwitching = true;
+      }
     }
-  }
 
-  if (player.getBody()->getBounds().min.getY() >
-      this->activeLevel->getBottom() + FALL_DEATH_MARGIN) {
-    player.die();
-    return;
+    if (player.getBody()->getBounds().min.getY() >
+        this->activeLevel->getBottom() + FALL_DEATH_MARGIN)
+      player.die();
   }
 
   this->activeLevel->update(dt, player);

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace celeste::physics {
 
@@ -58,6 +59,18 @@ void Body2D::setPosition(const Vec2 &position) {
 void Body2D::setRotation(float rotation) {
   this->transform.setRotation(rotation);
   this->markDirty();
+}
+
+void Body2D::setPushBlockedHandler(PushBlockedHandler handler) {
+  this->pushBlockedHandler = std::move(handler);
+}
+
+bool Body2D::handlePushBlocked(const Vec2 &displacement,
+                               const Body2D &pusher) {
+  if (this->pushBlockedHandler == nullptr)
+    return false;
+
+  return this->pushBlockedHandler(displacement, pusher);
 }
 
 Vec2 Body2D::getRenderPosition(float alpha) const {

@@ -221,6 +221,10 @@ private:
 
   bool isBlockedAtOffset(const math::Vec2 &offset) const;
 
+  // 被移动实体挤压且推不动时由物理系统回调；当前直接死亡
+  bool onPushBlocked(const math::Vec2 &displacement,
+                     const physics::Body2D &pusher);
+
 public:
   ~Player() override {}
 

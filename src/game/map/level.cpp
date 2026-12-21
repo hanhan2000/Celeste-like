@@ -302,7 +302,8 @@ void Level::update(float dt, Player &player) {
     car->update(dt);
 
   for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
-    obstacle->checkTrigger(player);
+    if (!player.isDead())
+      obstacle->checkTrigger(player);
     obstacle->update(dt);
   }
 

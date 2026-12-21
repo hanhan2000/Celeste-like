@@ -44,6 +44,8 @@ private:
   bool collapseA = false;
   bool collapseB = false;
 
+  void updateCollapse(float dt);
+
   void scheduleLeftTile(float delay);
 
   void stopCollapseLoop();
