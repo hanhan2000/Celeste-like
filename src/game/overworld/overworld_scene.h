@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/audio/audio_types.h"
 #include "engine/scene/scene.h"
 #include "game/overworld/chapter_catalog.h"
 #include "game/render/mountain_backdrop.h"
@@ -36,9 +35,6 @@ private:
   HiresSnow *snow = nullptr;
   std::unique_ptr<ScreenFade> screenFade;
 
-  audio::AudioHandle musicHandle = audio::INVALID_AUDIO_HANDLE;
-  audio::AudioHandle ambienceHandle = audio::INVALID_AUDIO_HANDLE;
-
   int initialIndex = 0;
   bool transitioning = false;
 
@@ -52,7 +48,8 @@ private:
   bool enterChapter(int index);
   bool returnToTitle();
   void playUiSound(const char *path);
-  void fadeOutBackgroundAudio();
+  void startBackgroundAudio();
+  void stopBackgroundAudio();
 
 public:
   OverworldScene();

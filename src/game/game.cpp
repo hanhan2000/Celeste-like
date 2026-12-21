@@ -1,11 +1,14 @@
 #include "game.h"
 
 #include "engine/asset/asset.h"
+#include "engine/audio/default_audio_backend.h"
 #include "game/asset/importer/binary_map_importer.h"
 #include "game/asset/importer/json_animation_importer.h"
 #include "game/asset/importer/json_dialogue_importer.h"
 #include "game/asset/importer/json_script_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
+#include "game/audio/audio_director.h"
+#include "game/audio/master_output.h"
 #include "game/save/save_manager.h"
 #include "game/scene/title/title_scene.h"
 
@@ -28,6 +31,10 @@ EngineConfig makeConfig() {
   config.windowWidth = 800;
   config.windowHeight = 600;
   config.assetRoot = CELESTE_ASSET_DIR;
+  config.audioBackendFactory = [] {
+    return std::make_unique<celeste::audio::DefaultAudioBackend>(
+        std::make_unique<MasterOutput>(), nullptr);
+  };
   return config;
 }
 
@@ -65,6 +72,7 @@ std::filesystem::path resolveSaveDirectory() {
 
 Game::Game() : Engine(makeConfig()) {
   this->addService<SaveManager>(resolveSaveDirectory());
+  this->addService<AudioDirector>();
 
   asset::AssetManager &assets = this->getAssetManager();
   assets.registerImporter<TextureAtlas>(

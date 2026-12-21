@@ -401,7 +401,7 @@ void AudioMixer::render(float *output, std::uint32_t frameCount) {
       this->impl->masterVolume.load(std::memory_order_relaxed);
 
   for (std::size_t i = 0; i < sampleCount; i++)
-    output[i] = std::clamp(output[i] * master, -1.0f, 1.0f);
+    output[i] *= master;
 }
 
 void AudioMixer::clear() {

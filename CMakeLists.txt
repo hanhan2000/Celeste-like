@@ -362,6 +362,12 @@ add_executable(Celeste-like
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
+  src/game/audio/audio_director.cpp
+  src/game/audio/audio_director.h
+  src/game/audio/audio_tracks.h
+  src/game/audio/master_output.cpp
+  src/game/audio/master_output.h
+
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
   src/game/render/render_layer.h

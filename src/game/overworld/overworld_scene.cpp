@@ -7,6 +7,8 @@
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer.h"
 #include "engine/scene/scene_manager.h"
+#include "game/audio/audio_director.h"
+#include "game/audio/audio_tracks.h"
 #include "game/effect/hires_snow.h"
 #include "game/effect/screen_fade.h"
 #include "game/effect/title_overlay.h"
@@ -32,16 +34,6 @@ using namespace celeste::render;
 using namespace celeste::scene;
 
 namespace {
-
-constexpr const char *MUSIC_PATH = "audio/music/menu/level_select.ogg";
-constexpr float MUSIC_VOLUME = 0.8f;
-constexpr float MUSIC_FADE_IN_SECONDS = 0.5f;
-constexpr float MUSIC_FADE_OUT_SECONDS = 0.4f;
-
-constexpr const char *WIND_PATH = "audio/ambience/worldmap.ogg";
-constexpr float WIND_VOLUME = 0.8f;
-constexpr float WIND_FADE_IN_SECONDS = 0.5f;
-constexpr float WIND_FADE_OUT_SECONDS = 0.4f;
 
 constexpr float ENTER_FADE_SECONDS = 0.3f;
 constexpr float LEAVE_FADE_SECONDS = 0.3f;
@@ -113,28 +105,7 @@ bool OverworldScene::onLoad(SceneContext &context) {
 void OverworldScene::onEnter() {
   this->getLayers().push([this] { return this->createChapterLayer(); });
 
-  AudioManager *audio = this->getService<AudioManager>();
-  if (audio != nullptr && this->assets != nullptr) {
-    AudioClip *music = this->assets->get<AudioClip>(MUSIC_PATH);
-    if (music != nullptr)
-      this->musicHandle =
-          audio->play(*music, AudioPlayOptions{
-                                  .volume = MUSIC_VOLUME,
-                                  .pitch = 1.0f,
-                                  .loop = true,
-                                  .fadeInSeconds = MUSIC_FADE_IN_SECONDS,
-                              });
-
-    AudioClip *wind = this->assets->get<AudioClip>(WIND_PATH);
-    if (wind != nullptr)
-      this->ambienceHandle =
-          audio->play(*wind, AudioPlayOptions{
-                                 .volume = WIND_VOLUME,
-                                 .pitch = 1.0f,
-                                 .loop = true,
-                                 .fadeInSeconds = WIND_FADE_IN_SECONDS,
-                             });
-  }
+  this->startBackgroundAudio();
 
   const std::vector<ChapterData> &list = this->chapters.getChapters();
   if (this->initialIndex >= 0 &&
@@ -151,14 +122,10 @@ void OverworldScene::onEnter() {
 void OverworldScene::onExit() {}
 
 void OverworldScene::onUnload() {
-  this->fadeOutBackgroundAudio();
-
   this->screenFade.reset();
   this->foregroundEffects.reset();
   this->snow = nullptr;
   this->backdrop.close();
-  this->musicHandle = INVALID_AUDIO_HANDLE;
-  this->ambienceHandle = INVALID_AUDIO_HANDLE;
 }
 
 void OverworldScene::onUpdate(double dt) {
@@ -300,6 +267,7 @@ bool OverworldScene::enterChapter(int index) {
     return false;
 
   this->transitioning = true;
+  this->stopBackgroundAudio();
   this->backdrop.easeTo(chapter.zoom, CHAPTER_ENTER_FADE_SECONDS);
   if (this->screenFade != nullptr) {
     this->screenFade->fadeTo(
@@ -308,11 +276,11 @@ bool OverworldScene::enterChapter(int index) {
           SceneManager &scenes = this->getContext().getSceneManager();
           if (!scenes.requestChange([] { return std::make_unique<GameScene>(); })) {
             this->transitioning = false;
+            this->startBackgroundAudio();
             if (this->screenFade != nullptr)
               this->screenFade->fadeTo(0.0f, LEAVE_FADE_SECONDS);
             return;
           }
-          this->fadeOutBackgroundAudio();
         });
   }
   return true;
@@ -334,7 +302,7 @@ bool OverworldScene::returnToTitle() {
               this->screenFade->fadeTo(0.0f, ENTER_FADE_SECONDS);
             return;
           }
-          this->fadeOutBackgroundAudio();
+          this->stopBackgroundAudio();
         });
   }
   return true;
@@ -353,17 +321,24 @@ void OverworldScene::playUiSound(const char *path) {
     audio->play(*clip, AudioPlayOptions{.volume = UI_SFX_VOLUME});
 }
 
-void OverworldScene::fadeOutBackgroundAudio() {
-  AudioManager *audio = this->getService<AudioManager>();
-  if (audio != nullptr) {
-    if (this->musicHandle != INVALID_AUDIO_HANDLE)
-      audio->fadeOut(this->musicHandle, MUSIC_FADE_OUT_SECONDS);
-    if (this->ambienceHandle != INVALID_AUDIO_HANDLE)
-      audio->fadeOut(this->ambienceHandle, WIND_FADE_OUT_SECONDS);
-  }
+void OverworldScene::startBackgroundAudio() {
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio == nullptr)
+    return;
 
-  this->musicHandle = INVALID_AUDIO_HANDLE;
-  this->ambienceHandle = INVALID_AUDIO_HANDLE;
+  audio->setMusic(MUSIC_MENU, MUSIC_VOLUME, MENU_FADE_IN_SECONDS,
+                  TRACK_FADE_OUT_SECONDS);
+  audio->setAmbience(AMBIENCE_WORLD, AMBIENCE_VOLUME, MENU_FADE_IN_SECONDS,
+                     TRACK_FADE_OUT_SECONDS);
+}
+
+void OverworldScene::stopBackgroundAudio() {
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio == nullptr)
+    return;
+
+  audio->stopMusic(TRACK_FADE_OUT_SECONDS);
+  audio->stopAmbience(TRACK_FADE_OUT_SECONDS);
 }
 
 } // namespace celeste::game

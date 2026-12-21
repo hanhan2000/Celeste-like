@@ -14,6 +14,8 @@
 #include "engine/scene/scene_manager.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/audio/audio_director.h"
+#include "game/audio/audio_tracks.h"
 #include "game/dialogue/dialogue.h"
 #include "game/entity/player.h"
 #include "game/event/player_dead.h"
@@ -233,6 +235,12 @@ bool GameScene::onLoad(SceneContext &context) {
 }
 
 void GameScene::onEnter() {
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio != nullptr) {
+    audio->setMusic(MUSIC_PROLOGUE, MUSIC_VOLUME);
+    audio->setAmbience(AMBIENCE_PROLOGUE, AMBIENCE_VOLUME);
+  }
+
   if (this->screenFade == nullptr)
     return;
 
