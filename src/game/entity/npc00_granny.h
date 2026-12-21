@@ -4,6 +4,7 @@
 #include "engine/entity/entity2d.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
+#include "game/effect/granny_hahaha.h"
 #include "game/event/granny_laugh.h"
 
 namespace celeste::script {
@@ -40,6 +41,8 @@ private:
   animation::Animation *airQuotesAnimation = nullptr;
   animation::Animation *pointCaneAnimation = nullptr;
   animation::Animation *currentAnimation = nullptr;
+
+  GrannyHahaha hahaha;
 
   GrannyPose pose = GrannyPose::Idle;
   bool facingLeft = false;

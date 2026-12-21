@@ -46,13 +46,17 @@ void NPC00Granny::onAttach() {
   this->script = assets.load<ScriptAsset>("cutscene/ch0_granny.json");
   this->dialogue = scene->getService<Dialogue>();
 
-  this->stateMachine.change(*this,
-                            std::make_unique<NPC00GrannyIdleState>());
+  this->hahaha.load(assets);
+
+  this->stateMachine.change(*this, std::make_unique<NPC00GrannyIdleState>());
 }
 
 void NPC00Granny::update(float dt) {
   this->stateMachine.update(*this, dt);
   this->updateLaughSound();
+
+  this->hahaha.setEnabled(this->pose == GrannyPose::Laugh);
+  this->hahaha.update(dt);
 
   if (this->talking || this->talked)
     return;
@@ -89,23 +93,23 @@ void NPC00Granny::update(float dt) {
 
 void NPC00Granny::draw(Canvas2D &canvas) {
   const animation::Frame *frame = this->animationPlayer.getCurrentFrame();
-  if (frame == nullptr)
-    return;
+  if (frame != nullptr) {
+    const Subtexture subtexture = frame->getSubtexture();
+    const float x = this->getX() - subtexture.getSourceWidth() * .5f;
+    const float y = this->getY() - subtexture.getSourceHeight();
+    const int depth = static_cast<int>(GameDepth::NPC);
 
-  const Subtexture subtexture = frame->getSubtexture();
-  const float x = this->getX() - subtexture.getSourceWidth() * .5f;
-  const float y = this->getY() - subtexture.getSourceHeight();
-  const int depth = static_cast<int>(GameDepth::NPC);
-
-  if (!this->facingLeft) {
-    canvas.draw(subtexture, x, y, Color::WHITE, depth);
-    return;
+    if (!this->facingLeft) {
+      canvas.draw(subtexture, x, y, Color::WHITE, depth);
+    } else {
+      const float centerX = std::floor(x + subtexture.getSourceWidth() * .5f);
+      canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
+      canvas.draw(subtexture, x, y, Color::WHITE, depth);
+      canvas.pop();
+    }
   }
 
-  const float centerX = std::floor(x + subtexture.getSourceWidth() * .5f);
-  canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
-  canvas.draw(subtexture, x, y, Color::WHITE, depth);
-  canvas.pop();
+  this->hahaha.draw(canvas, this->getX(), this->getY());
 }
 
 void NPC00Granny::startAnimation(GrannyPose pose,
@@ -118,8 +122,7 @@ void NPC00Granny::startAnimation(GrannyPose pose,
 bool NPC00Granny::updateAnimation(float dt) {
   this->animationPlayer.update(dt);
 
-  if (this->currentAnimation == nullptr ||
-      this->currentAnimation->isLoop())
+  if (this->currentAnimation == nullptr || this->currentAnimation->isLoop())
     return false;
 
   return this->animationPlayer.getElapsed() >=
@@ -138,15 +141,13 @@ void NPC00Granny::emitLaughSound(GrannyLaughType type) {
 
 void NPC00Granny::updateLaughSound() {
   const bool laughing = this->pose == GrannyPose::Laugh;
-  const bool firstFrame =
-      laughing && this->laughAnimation != nullptr &&
-      this->animationPlayer.getCurrentFrame() ==
-          this->laughAnimation->getFrame(0.0f);
+  const bool firstFrame = laughing && this->laughAnimation != nullptr &&
+                          this->animationPlayer.getCurrentFrame() ==
+                              this->laughAnimation->getFrame(0.0f);
 
   if (firstFrame && this->laughSfxReady) {
-    this->emitLaughSound(this->laughFirstPhrase
-                             ? GrannyLaughType::FirstPhrase
-                             : GrannyLaughType::OneHa);
+    this->emitLaughSound(this->laughFirstPhrase ? GrannyLaughType::FirstPhrase
+                                                : GrannyLaughType::OneHa);
     this->laughSfxReady = false;
   }
 
@@ -160,20 +161,18 @@ void NPC00Granny::play(GrannyPose pose) {
 
   switch (pose) {
   case GrannyPose::Idle:
-    this->stateMachine.change(*this,
-                              std::make_unique<NPC00GrannyIdleState>());
+    this->stateMachine.change(*this, std::make_unique<NPC00GrannyIdleState>());
     return;
   case GrannyPose::Laugh:
-    this->stateMachine.change(*this,
-                              std::make_unique<NPC00GrannyLaughState>());
+    this->stateMachine.change(*this, std::make_unique<NPC00GrannyLaughState>());
     return;
   case GrannyPose::AirQuotes:
-    this->stateMachine.change(
-        *this, std::make_unique<NPC00GrannyAirQuotesState>());
+    this->stateMachine.change(*this,
+                              std::make_unique<NPC00GrannyAirQuotesState>());
     return;
   case GrannyPose::PointCane:
-    this->stateMachine.change(
-        *this, std::make_unique<NPC00GrannyPointCaneState>());
+    this->stateMachine.change(*this,
+                              std::make_unique<NPC00GrannyPointCaneState>());
     return;
   }
 }
@@ -186,9 +185,7 @@ void NPC00Granny::facePlayer() {
   this->facingLeft = this->player.getFoot().getX() < this->getX();
 }
 
-void NPC00Granny::faceRight() {
-  this->facingLeft = false;
-}
+void NPC00Granny::faceRight() { this->facingLeft = false; }
 
 void NPC00Granny::finishTalking() {
   this->talking = false;
