@@ -1,8 +1,5 @@
 #include "asset.h"
 
-#include "engine/render/render_service.h"
-#include "engine/service/service_host.h"
-
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
@@ -10,22 +7,10 @@
 
 namespace celeste::asset {
 
-using namespace celeste::render;
-using namespace celeste::service;
-
 AssetManager::AssetManager(const std::string &root)
     : root(root.ends_with("/") ? root.substr(0, root.size() - 1) : root) {}
 
 AssetManager::~AssetManager() { this->shutdown(); }
-
-bool AssetManager::initialize(ServiceHost &host) {
-  RenderService *render = host.require<RenderService>();
-  if (render == nullptr)
-    return false;
-
-  this->device = &render->getDevice();
-  return true;
-}
 
 void AssetManager::shutdown() {
   this->assets.clear();
@@ -67,6 +52,5 @@ std::string AssetManager::getExtension(std::string_view path) {
       std::filesystem::path(path).extension().string());
 }
 
-rhi::RenderDevice &AssetManager::getDevice() { return *this->device; }
 
 } // namespace celeste::asset

@@ -2,7 +2,7 @@
 
 #include "engine/asset/asset_scope.h"
 #include "engine/render/canvas2d.h"
-#include "engine/render/render_space.h"
+#include "engine/render/canvas_space.h"
 #include "game/asset/texture_atlas.h"
 #include "game/render/depth.h"
 
@@ -29,7 +29,7 @@ float easeOutCubic(float value) {
 
 } // namespace
 
-PlayerDeathEffect::PlayerDeathEffect(AssetScope &assets, RenderSpace &space,
+PlayerDeathEffect::PlayerDeathEffect(AssetScope &assets, CanvasSpace &space,
                                      int order) {
   TextureAtlas *atlas =
       assets.load<TextureAtlas>("atlases/Gameplay0/index.json");

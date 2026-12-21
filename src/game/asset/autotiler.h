@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/asset/asset.h"
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "game/asset/level_asset.h"
 
 #include <array>
@@ -21,13 +21,13 @@ public:
   struct TileMap {
     int cols = 0;
     int rows = 0;
-    std::vector<asset::Subtexture> tiles;
+    std::vector<render::Subtexture> tiles;
   };
 
 private:
   struct Masked {
     std::array<uint8_t, 9> mask{};
-    std::vector<asset::Subtexture> tiles;
+    std::vector<render::Subtexture> tiles;
   };
 
   struct TerrianType {
@@ -35,8 +35,8 @@ private:
 
     std::string ignore;
     std::vector<Masked> masked;
-    std::vector<asset::Subtexture> center;
-    std::vector<asset::Subtexture> padded;
+    std::vector<render::Subtexture> center;
+    std::vector<render::Subtexture> padded;
   };
 
   std::unordered_map<char, TerrianType> lookup;
@@ -44,7 +44,7 @@ private:
   bool checkTile(const TerrianType &terrian, const std::vector<char> &cells,
                  int cols, int rows, int x, int y, bool clamp) const;
 
-  const std::vector<asset::Subtexture> *
+  const std::vector<render::Subtexture> *
   pickTiles(const TerrianType &terrian, const std::vector<char> &cells,
             int cols, int rows, int x, int y, bool clamp) const;
 

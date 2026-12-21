@@ -12,19 +12,31 @@ bool RenderTarget::create(rhi::RenderDevice &device,
   rhi::RenderTargetDesc desc;
   desc.width = config.width;
   desc.height = config.height;
-  desc.colorFormat = config.format == RenderTargetFormat::RGBA16F
-                         ? rhi::TextureFormat::RGBA16F
-                         : rhi::TextureFormat::RGBA8;
-  desc.hasColor = true;
+  switch (config.format) {
+  case RenderTargetFormat::RGBA8:
+    desc.colorFormat = rhi::TextureFormat::RGBA8;
+    break;
+  case RenderTargetFormat::RGBA16F:
+    desc.colorFormat = rhi::TextureFormat::RGBA16F;
+    break;
+  case RenderTargetFormat::Depth24:
+    desc.colorFormat = rhi::TextureFormat::RGBA8;
+    break;
+  }
+  desc.hasColor = config.color;
   desc.hasDepth = config.depth;
-  desc.depthSampled = false;
+  desc.depthSampled = config.depthSampled;
+
   this->handle = device.createRenderTarget(desc);
   if (!this->handle) {
     this->device = nullptr;
     return false;
   }
 
-  this->colorTexture = device.getRenderTargetColorTexture(this->handle);
+  if (config.color)
+    this->colorTexture = device.getRenderTargetColorTexture(this->handle);
+  if (config.depth)
+    this->depthTexture = device.getRenderTargetDepthTexture(this->handle);
 
   rhi::SamplerDesc samplerDesc;
   samplerDesc.minFilter =
@@ -37,6 +49,7 @@ bool RenderTarget::create(rhi::RenderDevice &device,
     device.destroyRenderTarget(this->handle);
     this->handle = {};
     this->colorTexture = {};
+    this->depthTexture = {};
     this->device = nullptr;
     return false;
   }
@@ -58,9 +71,22 @@ void RenderTarget::destroy() {
   this->device = nullptr;
   this->handle = {};
   this->colorTexture = {};
+  this->depthTexture = {};
   this->sampler = {};
   this->width = 0;
   this->height = 0;
+}
+
+RenderTargetRef getRenderTargetRef(rhi::RenderDevice &device,
+                                   rhi::RenderTargetHandle handle) {
+  return RenderTargetRef{
+      .handle = handle,
+      .colorTexture = device.getRenderTargetColorTexture(handle),
+      .depthTexture = device.getRenderTargetDepthTexture(handle),
+      .sampler = {},
+      .width = device.getRenderTargetWidth(handle),
+      .height = device.getRenderTargetHeight(handle),
+  };
 }
 
 } // namespace celeste::render

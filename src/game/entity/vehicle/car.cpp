@@ -8,6 +8,7 @@
 #include "engine/physics/world2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
+#include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/pavement.h"
 #include "game/map/level.h"
@@ -30,6 +31,9 @@ namespace {
 constexpr const char *ATLAS_PATH = "atlases/Gameplay0/index.json";
 
 constexpr float CAR_PAVEMENT_GAP = 48.0f;
+
+constexpr int CAR_RENDER_OFFSET = 2000;
+constexpr int PAVEMENT_RENDER_OFFSET = 2;
 
 constexpr float ROOF_TOP = -17.0f;
 constexpr float HOOD_TOP = -11.0f;
@@ -109,8 +113,7 @@ std::vector<Body2D *> findRiders(const Body2D &car,
 
 } // namespace
 
-Car::Car(const Vec2 &position, Level &level)
-    : level(&level), anchor(position) {
+Car::Car(const Vec2 &position) : anchor(position) {
   this->body->setMode(BodyMode::Kinematic);
   this->body->getFilter() = CollisionFilter{LayerObstacle, LayerPlayer};
   this->body->setPosition(position);
@@ -122,6 +125,28 @@ Car::Car(const Vec2 &position, Level &level)
   auto &hood = this->body->addBoxColliderFromTopLeft(
       {19.0f, 4.0f}, {8.0f, HOOD_TOP});
   hood.addInteraction(this->oneWay);
+}
+
+void Car::spawn(Level &level, const EntityData &data) {
+  const float roomLeft = static_cast<float>(level.getAsset().getX());
+  const Vec2 position{roomLeft + data.x,
+                      static_cast<float>(level.getAsset().getY()) + data.y};
+
+  Car &car = level.spawn<Car>(position);
+  car.setOrder(level.getRenderOrder() + CAR_RENDER_OFFSET);
+
+  const float width = car.getX() - roomLeft - CAR_PAVEMENT_GAP;
+  if (width <= 0.0f)
+    return;
+
+  TextureAtlas *atlas = level.getScene().getAssets().load<TextureAtlas>(
+      ATLAS_PATH);
+  if (atlas == nullptr)
+    return;
+
+  Pavement &pavement =
+      level.spawn<Pavement>(Vec2{roomLeft, car.getY()}, width, *atlas);
+  pavement.setOrder(level.getRenderOrder() + PAVEMENT_RENDER_OFFSET);
 }
 
 void Car::onAttach() {
@@ -142,19 +167,6 @@ void Car::onAttach() {
 
   if (const Subtexture *frame = atlas->get("scenery/car/barrier"))
     this->barrierFrame = *frame;
-
-  if (this->level == nullptr)
-    return;
-
-  const float left = static_cast<float>(this->level->getAsset().getX());
-  const float width = this->getX() - left - CAR_PAVEMENT_GAP;
-  if (width <= 0.0f)
-    return;
-
-  auto &pavement = scene->createEntity<Pavement>(
-      Vec2{left, this->getY()}, width, *atlas);
-
-  this->level->addDecorator(pavement);
 }
 
 void Car::update(float dt) {

@@ -8,15 +8,10 @@ class AssetScope;
 }
 
 namespace celeste::render {
-class RenderSpace;
+class RenderWorld;
 }
 
 namespace celeste::game {
-
-enum class TitleBackdropMode {
-  Logo,
-  Menu,
-};
 
 class TitleBackdrop {
 private:
@@ -30,11 +25,19 @@ private:
   render::MeshInstance fogNearInstance;
 
   float fogAngle = 0.0f;
+  bool loaded = false;
+  bool opened = false;
 
 public:
-  void open(asset::AssetScope &assets, render::RenderSpace &space);
-  void setMode(TitleBackdropMode mode);
-  render::RenderView present(float frameDelta);
+  void load(asset::AssetScope &assets);
+
+  void open(render::RenderWorld &world);
+
+  void close();
+
+  bool isOpen() const { return this->opened; }
+
+  render::View3D present(float frameDelta);
 };
 
 } // namespace celeste::game

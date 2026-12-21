@@ -1,8 +1,0 @@
-{
-  "steps": [
-    { "op": "wait", "args": { "seconds": 0.5 } },
-    { "op": "player.walk_to_granny", "args": { "offset": -20.0 } },
-    { "op": "player.face_granny" },
-    { "op": "dialogue.say", "args": { "key": "CH0_GRANNY" } }
-  ]
-}

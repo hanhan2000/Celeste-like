@@ -67,7 +67,7 @@ std::filesystem::path SaveStore::getTempPath(int slot) const {
 
 SaveLoadResult SaveStore::load(int slot) const {
   SaveLoadResult result;
-  if (slot < 0) {
+  if (!isValidSaveSlot(slot)) {
     result.status = SaveLoadStatus::NotFound;
     return result;
   }
@@ -110,7 +110,7 @@ SaveLoadResult SaveStore::load(int slot) const {
 }
 
 bool SaveStore::save(int slot, const SaveData &save) const {
-  if (slot < 0)
+  if (!isValidSaveSlot(slot))
     return false;
 
   std::error_code error;
@@ -178,7 +178,7 @@ bool SaveStore::save(int slot, const SaveData &save) const {
 }
 
 bool SaveStore::remove(int slot) const {
-  if (slot < 0)
+  if (!isValidSaveSlot(slot))
     return false;
 
   std::error_code error;

@@ -1,6 +1,6 @@
 #include "game/asset/autotiler.h"
 #include "engine/asset/asset_scope.h"
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -16,6 +16,7 @@
 namespace celeste::game {
 
 using namespace celeste::asset;
+using namespace celeste::render;
 
 bool Autotiler::load(AssetScope &assets, const std::string &path,
                      const std::string &kind) {

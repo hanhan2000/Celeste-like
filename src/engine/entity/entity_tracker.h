@@ -2,64 +2,52 @@
 
 #include "engine/entity/entity.h"
 
-#include <memory>
 #include <type_traits>
-#include <typeindex>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace celeste::entity {
 
 class EntityTracker {
 private:
-  struct BucketBase {
-    virtual ~BucketBase() = default;
-  };
-
-  template <typename T> struct Bucket final : BucketBase {
-    std::vector<T *> entities;
-  };
-
-  std::unordered_map<std::type_index, std::unique_ptr<BucketBase>> buckets;
+  std::vector<Entity *> entries;
 
 public:
   template <typename T> void track(T &entity) {
     static_assert(std::is_base_of_v<Entity, T>);
+    this->entries.push_back(&entity);
+  }
 
-    const std::type_index key(typeid(T));
-    auto it = this->buckets.find(key);
-    if (it == this->buckets.end()) {
-      auto bucket = std::make_unique<Bucket<T>>();
-      it = this->buckets.emplace(key, std::move(bucket)).first;
+  void untrack(const Entity &entity) {
+    for (auto it = this->entries.begin(); it != this->entries.end(); ++it) {
+      if (*it != &entity)
+        continue;
+
+      this->entries.erase(it);
+      return;
     }
-
-    static_cast<Bucket<T> *>(it->second.get())->entities.push_back(&entity);
   }
 
   template <typename T> T *getEntity() const {
-    const auto it = this->buckets.find(std::type_index(typeid(T)));
-    if (it == this->buckets.end())
-      return nullptr;
+    for (Entity *entity : this->entries) {
+      if (auto *typed = dynamic_cast<T *>(entity))
+        return typed;
+    }
 
-    const auto &entities =
-        static_cast<const Bucket<T> *>(it->second.get())->entities;
-    if (entities.empty())
-      return nullptr;
-
-    return entities.front();
+    return nullptr;
   }
 
-  template <typename T> const std::vector<T *> &getEntities() const {
-    static const std::vector<T *> EMPTY;
-    const auto it = this->buckets.find(std::type_index(typeid(T)));
-    if (it == this->buckets.end())
-      return EMPTY;
+  template <typename T> std::vector<T *> getEntities() const {
+    std::vector<T *> result;
 
-    return static_cast<const Bucket<T> *>(it->second.get())->entities;
+    for (Entity *entity : this->entries) {
+      if (auto *typed = dynamic_cast<T *>(entity))
+        result.push_back(typed);
+    }
+
+    return result;
   }
 
-  void clear() { this->buckets.clear(); }
+  void clear() { this->entries.clear(); }
 };
 
-}
+} // namespace celeste::entity

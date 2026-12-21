@@ -5,6 +5,9 @@
 
 namespace celeste::game {
 
+struct EntityData;
+class Level;
+
 class Wire : public Decorator {
 private:
   math::Vec2 endOffset;
@@ -16,6 +19,8 @@ private:
 
 public:
   Wire(const math::Vec2 &from, const math::Vec2 &to, bool above);
+
+  static void spawn(Level &level, const EntityData &data);
 
   void draw(render::Canvas2D &canvas) override;
 };

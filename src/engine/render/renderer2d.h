@@ -1,10 +1,16 @@
 #pragma once
 
 #include "engine/render/blend_mode.h"
+#include "engine/render/canvas_display_list.h"
 #include "engine/render/color.h"
+#include "engine/render/render_constants.h"
+#include "engine/render/render_view.h"
+#include "engine/render/render_target.h"
 #include "engine/render/shader.h"
+#include "engine/render/viewport.h"
 #include "engine/rhi/types.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -13,11 +19,21 @@
 namespace celeste::rhi {
 class RenderDevice;
 class CommandList;
-} // namespace celeste::rhi
+}
 
 namespace celeste::render {
 
-class RenderTarget;
+class RenderResourceManager;
+
+struct CanvasRenderContext {
+  CanvasTransform transform;
+  CanvasTransform topLevelTransform;
+  PixelRect clipRect;
+};
+
+CanvasRenderContext makeCanvasRenderContext(const View2D &view,
+                                            const PixelRect &destination,
+                                            bool pixelSnap);
 
 class Renderer2D {
 private:
@@ -31,7 +47,7 @@ private:
     bool operator==(const ClipState &other) const = default;
   };
 
-  struct Vertex2D {
+  struct GpuVertex2D {
     float x, y;
     float u, v;
     float r, g, b, a;
@@ -40,45 +56,33 @@ private:
   struct Batch2D {
     rhi::TextureHandle texture;
     rhi::SamplerHandle sampler;
-    uint32_t indexOffset = 0;
-    uint32_t indexCount = 0;
+    std::uint32_t indexOffset = 0;
+    std::uint32_t indexCount = 0;
     int depth = 0;
     ClipState clip;
   };
 
-  static constexpr size_t MAX_VERTICES = 16384;
-  static constexpr size_t MAX_INDICES = 24576;
+  static constexpr std::size_t MAX_VERTICES = 16384;
+  static constexpr std::size_t MAX_INDICES = 24576;
 
   rhi::RenderDevice *device = nullptr;
   rhi::PipelineHandle alphaPipeline;
   rhi::PipelineHandle additivePipeline;
-  rhi::BufferHandle vertexBuffer;
-  rhi::BufferHandle indexBuffer;
+  std::array<rhi::BufferHandle, MAX_FRAMES_IN_FLIGHT> vertexBuffers{};
+  std::array<rhi::BufferHandle, MAX_FRAMES_IN_FLIGHT> indexBuffers{};
   rhi::TextureHandle whiteTexture;
   rhi::SamplerHandle whiteSampler;
-  rhi::CommandList *commandList = nullptr;
-
-  std::vector<Vertex2D> vertices;
-  std::vector<uint32_t> indices;
-  std::vector<Batch2D> batches;
-
   Shader shader;
 
-  int screenWidth = 0;
-  int screenHeight = 0;
+  std::vector<GpuVertex2D> vertices;
+  std::vector<std::uint32_t> indices;
+  std::vector<Batch2D> batches;
 
-  BlendMode blendMode = BlendMode::Alpha;
-
-  ClipState currentClip;
-
-  void ensureCapacity(size_t vertexCount, size_t indexCount);
-
-  void pushBatch(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
-                 int depth);
-
-  void pushQuad(rhi::TextureHandle texture, rhi::SamplerHandle sampler, float x,
-                float y, float width, float height, float uStart, float vStart,
-                float uEnd, float vEnd, const Color &color, int depth);
+  void resetBatchState();
+  void flushBatchChunk(rhi::CommandList &commandList,
+                       rhi::BufferHandle vertexBuffer,
+                       rhi::BufferHandle indexBuffer, BlendMode blendMode,
+                       int targetWidth, int targetHeight);
 
 public:
   bool create(rhi::RenderDevice &device, const std::string &vertexPath,
@@ -86,39 +90,18 @@ public:
 
   void destroy();
 
-  void begin(rhi::CommandList &commandList, int screenWidth, int screenHeight);
+  void recordDisplayList(rhi::CommandList &commandList,
+                         const RenderResourceManager &resources,
+                         const CanvasDisplayList &list,
+                         const CanvasRenderContext &context,
+                         int targetWidth, int targetHeight,
+                         std::uint32_t frameSlot);
 
-  void setBlendMode(BlendMode blendMode);
-
-  void flush();
-
-  void enableScissor(int x, int y, int width, int height);
-
-  void disableScissor();
-
-  void draw(rhi::TextureHandle texture, rhi::SamplerHandle sampler, float x,
-            float y, float width, float height,
-            const Color &color = Color::WHITE, int depth = 0);
-
-  void drawRect(float x, float y, float width, float height,
-                const Color &color = Color::WHITE, int depth = 0);
-
-  void drawFrame(const RenderTarget &target, float x, float y, float width,
-                 float height, int depth = 0);
-
-  void drawRegion(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
-                  float x, float y, float width, float height, float uStart,
-                  float vStart, float uEnd, float vEnd,
-                  const Color &color = Color::WHITE, int depth = 0);
-
-  void drawRegionRotated(rhi::TextureHandle texture, rhi::SamplerHandle sampler,
-                         float centerX, float centerY, float width,
-                         float height, float angle, float uStart, float vStart,
-                         float uEnd, float vEnd,
-                         const Color &color = Color::WHITE, int depth = 0);
-
-  void drawLine(float x1, float y1, float x2, float y2, float width,
-                const Color &color = Color::WHITE, int depth = 0);
+  void recordTargetRegion(rhi::CommandList &commandList,
+                          const RenderTargetRef &target,
+                          const PixelRect &destination, float u0, float v0,
+                          float u1, float v1, int targetWidth,
+                          int targetHeight, std::uint32_t frameSlot);
 };
 
 } // namespace celeste::render

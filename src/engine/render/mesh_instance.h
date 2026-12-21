@@ -4,13 +4,13 @@
 
 namespace celeste::render {
 
-class RenderSpace;
+class RenderWorld;
 class Mesh;
 class Material;
 
 class MeshInstance {
 private:
-  RenderSpace *space = nullptr;
+  RenderWorld *space = nullptr;
 
   const Mesh *mesh = nullptr;
   const Material *material = nullptr;
@@ -26,7 +26,7 @@ public:
   MeshInstance(const MeshInstance &) = delete;
   MeshInstance &operator=(const MeshInstance &) = delete;
 
-  void attach(RenderSpace &space);
+  void attach(RenderWorld &space);
   void detach();
 
   void setMesh(const Mesh *mesh) { this->mesh = mesh; }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/canvas_item.h"
 #include "game/asset/autotiler.h"
@@ -20,11 +20,11 @@ private:
   struct Scenery {
     int cols = 0;
     int rows = 0;
-    std::vector<asset::Subtexture> tiles;
+    std::vector<render::Subtexture> tiles;
   };
 
   struct Decal {
-    asset::Subtexture frame;
+    render::Subtexture frame;
     float x = 0.0f;
     float y = 0.0f;
     float scaleX = 1.0f;
@@ -32,7 +32,7 @@ private:
 
     bool sway = false;
     float phase = 0.0f;
-    std::vector<asset::Subtexture> slices;
+    std::vector<render::Subtexture> slices;
   };
 
   const LevelAsset *level = nullptr;
@@ -48,13 +48,13 @@ private:
   std::vector<Decal> foregroundDecals;
 
   Scenery buildScenery(const SceneryLayerData &layer,
-                       const asset::Subtexture &atlasFrame) const;
+                       const render::Subtexture &atlasFrame) const;
 
   std::vector<Decal> buildDecals(const std::vector<DecalData> &decals,
                                  const TextureAtlas &atlas) const;
 
   void drawTiles(render::Canvas2D &canvas, int cols, int rows,
-                 const std::vector<asset::Subtexture> &tiles, float originX,
+                 const std::vector<render::Subtexture> &tiles, float originX,
                  float originY, int depth) const;
 
   void drawDecals(render::Canvas2D &canvas, const std::vector<Decal> &decals,

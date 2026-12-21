@@ -98,14 +98,7 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
       player.getVarJumpTimer() < .15f)
     player.setVarJumpTimer(0.0f);
 
-  float inputX = 0.0f;
-
-  if (input.getLeft())
-    inputX -= 1.0f;
-  if (input.getRight())
-    inputX += 1.0f;
-  if (player.isForcingMove())
-    inputX = static_cast<float>(player.getForceMoveDir());
+  float inputX = static_cast<float>(player.getMoveX());
 
   if (inputX != 0.0f) {
     const Direction direction =

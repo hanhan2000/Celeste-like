@@ -1,12 +1,12 @@
 #include "engine/render/lighting.h"
 
-#include "engine/render/render_space.h"
+#include "engine/render/render_world.h"
 
 namespace celeste::render {
 
 DirectionalLight::~DirectionalLight() { this->detach(); }
 
-void DirectionalLight::attach(RenderSpace &space) {
+void DirectionalLight::attach(RenderWorld &space) {
   if (this->space == &space)
     return;
 

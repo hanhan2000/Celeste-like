@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 
 #include <memory>
 #include <string>
@@ -13,15 +13,15 @@ protected:
   float in = 0.0f;
   float out = 0.0f;
 
-  asset::Subtexture subtexture;
+  render::Subtexture subtexture;
 
 public:
   virtual ~Frame() = default;
 
-  Frame(float in, float out, asset::Subtexture subtexture)
+  Frame(float in, float out, render::Subtexture subtexture)
       : in(in), out(out), subtexture(subtexture) {}
 
-  asset::Subtexture getSubtexture() const { return this->subtexture; }
+  render::Subtexture getSubtexture() const { return this->subtexture; }
 
   float getIn() const { return this->in; }
 

@@ -1,27 +1,21 @@
 #pragma once
 
 #include "engine/asset/asset.h"
+#include "engine/math/vec.h"
 #include "engine/render/mesh_data.h"
-#include "engine/rhi/types.h"
-
-#include <cstdint>
-
-namespace celeste::rhi {
-class RenderDevice;
-class CommandList;
-} // namespace celeste::rhi
+#include "engine/render/render_resource_id.h"
 
 namespace celeste::render {
+
+class RenderResourceApi;
 
 class Mesh : public asset::Asset {
 public:
   static constexpr const char *TYPE_NAME = "mesh";
 
 private:
-  rhi::RenderDevice *device = nullptr;
-  rhi::BufferHandle vertexBuffer;
-  rhi::BufferHandle indexBuffer;
-  uint32_t indexCount = 0;
+  RenderResourceApi *resources = nullptr;
+  MeshResourceId resourceId;
 
   math::Vec3 boundsMin;
   math::Vec3 boundsMax;
@@ -33,15 +27,12 @@ public:
   Mesh(const Mesh &) = delete;
   Mesh &operator=(const Mesh &) = delete;
 
-  bool create(rhi::RenderDevice &device, const MeshData &data);
+  bool create(RenderResourceApi &resources, const MeshData &data);
   void destroy();
 
-  void draw(rhi::CommandList &commandList) const;
-
-  uint32_t getIndexCount() const { return this->indexCount; }
+  MeshResourceId getRenderResourceId() const { return this->resourceId; }
 
   const math::Vec3 &getBoundsMin() const { return this->boundsMin; }
-
   const math::Vec3 &getBoundsMax() const { return this->boundsMax; }
 
   math::Vec3 getBoundsCenter() const {

@@ -2,7 +2,7 @@
 
 #include "engine/core/easing.h"
 #include "engine/asset/asset_scope.h"
-#include "engine/asset/bitmap_font.h"
+#include "engine/render/bitmap_font.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/render/canvas2d.h"
@@ -24,10 +24,7 @@ using namespace celeste::scene;
 namespace {
 
 constexpr float LOGO_ENTER_DURATION = 0.6f;
-constexpr float LOGO_LEAVE_DURATION = 0.6f;
 constexpr float LOGO_TEXT_OFFSET_Y = 200.0f;
-constexpr float SCREEN_WIDTH = 1920.0f;
-constexpr float SCREEN_HEIGHT = 1080.0f;
 
 constexpr float VERSION_X = 80.0f;
 constexpr float VERSION_BOTTOM_Y = 1000.0f;
@@ -38,7 +35,7 @@ constexpr float CONFIRM_BOTTOM_Y = 1000.0f;
 constexpr float REFLECTION_SLICE_HEIGHT = 4.0f;
 
 constexpr const char *ATLAS_PATH = "atlases/TitleLogo/index.json";
-constexpr const char *VERSION_TEXT = "v.1.4.0.0";
+constexpr const char *VERSION_TEXT = "hanhan2000";
 constexpr const char *TITLE_FIRST_INPUT_SOUND_PATH =
     "audio/sfx/ui/title_firstinput.ogg";
 
@@ -88,11 +85,6 @@ void LogoLayer::onEnter() {
     this->enterHandler();
 }
 
-void LogoLayer::onBeginExit() {
-  this->state = State::Leaving;
-  this->stateTime = 0.0f;
-}
-
 void LogoLayer::handleConfirm() {
   if (this->state != State::Visible)
     return;
@@ -112,22 +104,12 @@ void LogoLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= LOGO_ENTER_DURATION)
       this->state = State::Visible;
-    return;
-  }
-
-  if (this->state == State::Leaving) {
-    this->stateTime += seconds;
-    if (this->stateTime >= LOGO_LEAVE_DURATION)
-      this->state = State::Hidden;
   }
 }
 
 void LogoLayer::draw(Canvas2D &canvas) const {
   if (this->state == State::Hidden)
     return;
-
-  canvas.drawRect(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT,
-                  Color::fromHex(0x000000), 0);
 
   float alpha = 1.0f;
   float textOffsetY = 0.0f;
@@ -138,11 +120,6 @@ void LogoLayer::draw(Canvas2D &canvas) const {
     alpha = progress;
     textOffsetY =
         LOGO_TEXT_OFFSET_Y * (1.0f - Easing::cubicInOut(progress));
-  } else if (this->state == State::Leaving) {
-    const float progress =
-        std::min(1.0f, this->stateTime / LOGO_LEAVE_DURATION);
-    alpha = 1.0f - progress;
-    textOffsetY = LOGO_TEXT_OFFSET_Y * Easing::cubicInOut(progress);
   }
 
   if (alpha <= 0.0f)

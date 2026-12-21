@@ -15,6 +15,10 @@ namespace celeste::scene {
 class SceneContext;
 }
 
+namespace celeste::effect {
+class ScreenEffects;
+}
+
 namespace celeste::game {
 
 class Map;
@@ -23,7 +27,8 @@ class ParticleListener;
 class ParticleCanvasItem;
 class SoundListener;
 class PlayerDeathEffectListener;
-class PlayerRespawnListener;
+class PlayerDeathTransitionListener;
+class ScreenFade;
 
 class GameScene : public scene::Scene {
 private:
@@ -42,11 +47,15 @@ private:
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
   std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
-  std::unique_ptr<PlayerRespawnListener> playerRespawnListener;
+  std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
+  std::unique_ptr<effect::ScreenEffects> screenEffects;
+  std::unique_ptr<ScreenFade> screenFade;
+  event::EventManager::Subscription deathSubscription;
   event::EventManager::Subscription respawnSubscription;
 
   void snapCameraToPlayer();
-  void updateSaveLocation();
+  void updateSaveSession();
+  void checkAreaCompletion();
 
 public:
   GameScene();
@@ -62,7 +71,7 @@ public:
 
   void postPhysics(double dt) override;
 
-  void present(const core::FrameInfo &frame, render::RenderViews &views) override;
+  void present(const core::FrameInfo &frame) override;
 
   Map &getMap();
 };

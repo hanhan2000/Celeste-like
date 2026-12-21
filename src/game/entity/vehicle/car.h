@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "engine/entity/physics_entity.h"
 #include "engine/math/vec.h"
 #include "game/physics/one_way_platform_interaction.h"
@@ -11,18 +11,18 @@ class PhysicsWorld2D;
 
 namespace celeste::game {
 
+struct EntityData;
 class Level;
 
 class Car : public entity::PhysicsEntity2D {
 private:
-  Level *level = nullptr;
   physics::PhysicsWorld2D *world = nullptr;
 
   OneWayPlatformInteraction2D oneWay;
 
-  asset::Subtexture bodyFrame;
-  asset::Subtexture wheelsFrame;
-  asset::Subtexture barrierFrame;
+  render::Subtexture bodyFrame;
+  render::Subtexture wheelsFrame;
+  render::Subtexture barrierFrame;
 
   math::Vec2 anchor;
   int dipPixels = 0;
@@ -30,7 +30,9 @@ private:
   bool hadRider = false;
 
 public:
-  Car(const math::Vec2 &position, Level &level);
+  explicit Car(const math::Vec2 &position);
+
+  static void spawn(Level &level, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;

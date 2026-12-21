@@ -1,11 +1,7 @@
 #include "engine/render/render_service.h"
 
-#include "engine/render/canvas_pipeline.h"
-#include "engine/render/forward_pipeline.h"
-#include "engine/render/render_pipeline.h"
-#include "engine/render/render_space.h"
-#include "engine/rhi/command_list.h"
-#include "engine/rhi/device.h"
+#include "engine/render/render_command.h"
+#include "engine/render/render_thread.h"
 #include "engine/service/service_host.h"
 #include "engine/window/window.h"
 
@@ -13,51 +9,29 @@
 
 namespace celeste::render {
 
-using namespace celeste::service;
-using namespace celeste::window;
-
 RenderService::RenderService(std::string assetRoot)
-    : viewport(std::make_unique<SimpleTargetViewport>()),
-      assetRoot(std::move(assetRoot)) {}
+    : assetRoot(std::move(assetRoot)) {}
 
 RenderService::~RenderService() = default;
 
-bool RenderService::initialize(ServiceHost &host) {
-  Window *window = host.require<Window>();
+bool RenderService::initialize(service::ServiceHost &host) {
+  window::Window *window = host.require<window::Window>();
   if (window == nullptr)
     return false;
 
-  this->window = window;
+  int width = 0;
+  int height = 0;
+  window->getFrameBufferSize(width, height);
+  this->lastFrameBufferWidth = width;
+  this->lastFrameBufferHeight = height;
 
-  this->device = rhi::createRenderDevice(rhi::Backend::OpenGL, true);
-  if (!this->device) {
-    this->shutdown();
-    return false;
-  }
+  // GL context 交给 RenderThread 独占；主线程之后不再执行 GL。
+  window->releaseContext();
 
-  rhi::SwapChainDesc swapChainDesc;
-  swapChainDesc.nativeWindow = window->getNativeHandle();
-  this->swapChain = this->device->createSwapChain(swapChainDesc);
-  if (!this->swapChain) {
-    this->shutdown();
-    return false;
-  }
-
-  this->commandList = this->device->createCommandList();
-  if (!this->commandList) {
-    this->shutdown();
-    return false;
-  }
-
-  if (!this->renderer2D.create(*this->device,
-                               this->assetRoot + "/shaders/component.vert",
-                               this->assetRoot + "/shaders/component.frag")) {
-    this->shutdown();
-    return false;
-  }
-
-  if (!this->renderer3D.create(*this->device, this->assetRoot)) {
-    this->shutdown();
+  this->renderThread = std::make_unique<RenderThread>();
+  if (!this->renderThread->start(*window, this->assetRoot, width, height)) {
+    this->renderThread.reset();
+    window->makeContextCurrent();
     return false;
   }
 
@@ -65,116 +39,103 @@ bool RenderService::initialize(ServiceHost &host) {
 }
 
 void RenderService::shutdown() {
-  this->activePipeline.reset();
-  this->viewport.reset();
-  this->renderer3D.destroy();
-  this->renderer2D.destroy();
-  this->recording = false;
-  this->commandList.reset();
-  if (this->device != nullptr && this->swapChain)
-    this->device->destroySwapChain(this->swapChain);
-  this->swapChain = {};
-  this->device.reset();
-  this->window = nullptr;
-}
-
-std::unique_ptr<RenderPipeline>
-RenderService::createPipeline(RenderPipelineType type) {
-  if (type == RenderPipelineType::Canvas2D)
-    return std::make_unique<Canvas2DPipeline>(this->renderer2D,
-                                              this->assetRoot);
-
-  return std::make_unique<ForwardPipeline>(this->renderer2D, this->renderer3D,
-                                           this->assetRoot);
-}
-
-bool RenderService::setPresentation(const RenderPresentation &presentation) {
-  if (this->window == nullptr || this->device == nullptr ||
-      this->viewport == nullptr)
-    return false;
-
-  if (!this->viewport->init(*this->device, presentation.viewport))
-    return false;
-
-  this->activePipeline = this->createPipeline(presentation.pipeline);
-  if (this->activePipeline == nullptr)
-    return false;
-
-  if (!this->activePipeline->create(*this->device, presentation.viewport)) {
-    this->activePipeline.reset();
-    return false;
+  if (this->renderThread != nullptr) {
+    this->renderThread->shutdown();
+    this->renderThread.reset();
   }
-
-  return true;
 }
 
-void RenderService::render(RenderSpace &space, const RenderViews &views,
-                           RenderSpace *overlaySpace) {
-  if (this->viewport == nullptr || this->activePipeline == nullptr ||
-      this->device == nullptr || this->commandList == nullptr)
-    return;
+TextureResourceId RenderService::createTexture(
+    TextureUpload upload, const rhi::SamplerDesc &sampler) {
+  if (this->renderThread == nullptr)
+    return {};
 
-  RenderTarget *finalTarget = this->viewport->getTarget();
-  if (finalTarget == nullptr)
-    return;
-
-  this->device->beginFrame(this->swapChain);
-  this->commandList->begin();
-  this->recording = true;
-
-  RenderContext context{space,
-                        views,
-                        overlaySpace,
-                        finalTarget,
-                        &this->viewport->getConfig(),
-                        *this->commandList};
-  this->activePipeline->execute(context);
+  const TextureResourceId id{this->nextTextureId.fetch_add(1)};
+  this->renderThread->post(CreateTextureCommand{
+      .id = id,
+      .upload = std::move(upload),
+      .sampler = sampler,
+  });
+  return id;
 }
 
-void RenderService::endFrame() {
-  if (this->device == nullptr || !this->swapChain)
+void RenderService::updateTextureSampler(
+    TextureResourceId resource, const rhi::SamplerDesc &sampler) {
+  if (this->renderThread == nullptr || !resource)
     return;
 
-  if (!this->recording || this->commandList == nullptr ||
-      this->viewport == nullptr || this->viewport->getTarget() == nullptr) {
-    this->device->beginFrame(this->swapChain);
-    this->device->present(this->swapChain);
-    return;
-  }
-
-  RenderTarget *finalTarget = this->viewport->getTarget();
-  const rhi::RenderTargetHandle swapTarget =
-      this->device->getSwapChainRenderTarget(this->swapChain);
-  const int frameBufferWidth = this->device->getRenderTargetWidth(swapTarget);
-  const int frameBufferHeight = this->device->getRenderTargetHeight(swapTarget);
-
-  rhi::ClearDesc clear;
-  clear.color = true;
-  clear.r = 0.08f;
-  clear.g = 0.09f;
-  clear.b = 0.12f;
-  clear.a = 1.0f;
-  this->commandList->beginRenderTarget(swapTarget, clear);
-
-  float x = 0.0f;
-  float y = 0.0f;
-  float width = 0.0f;
-  float height = 0.0f;
-  this->viewport->getScreenRect(frameBufferWidth, frameBufferHeight, x, y,
-                                width, height);
-
-  this->renderer2D.begin(*this->commandList, frameBufferWidth,
-                         frameBufferHeight);
-  this->renderer2D.drawFrame(*finalTarget, x, y, width, height);
-  this->renderer2D.flush();
-
-  this->commandList->endRenderTarget();
-  this->commandList->end();
-  this->device->submit(*this->commandList);
-  this->device->present(this->swapChain);
-  this->recording = false;
+  this->renderThread->post(UpdateTextureSamplerCommand{
+      .id = resource,
+      .sampler = sampler,
+  });
 }
 
-rhi::RenderDevice &RenderService::getDevice() { return *this->device; }
+void RenderService::releaseTexture(TextureResourceId resource) {
+  if (this->renderThread == nullptr || !resource)
+    return;
+
+  this->renderThread->post(DestroyTextureCommand{resource});
+}
+
+MeshResourceId RenderService::createMesh(MeshData data) {
+  if (this->renderThread == nullptr)
+    return {};
+
+  const MeshResourceId id{this->nextMeshId.fetch_add(1)};
+  this->renderThread->post(CreateMeshCommand{
+      .id = id,
+      .data = std::move(data),
+  });
+  return id;
+}
+
+void RenderService::releaseMesh(MeshResourceId resource) {
+  if (this->renderThread == nullptr || !resource)
+    return;
+
+  this->renderThread->post(DestroyMeshCommand{resource});
+}
+
+MaterialResourceId RenderService::createMaterial(MaterialResourceDesc desc) {
+  if (this->renderThread == nullptr)
+    return {};
+
+  const MaterialResourceId id{this->nextMaterialId.fetch_add(1)};
+  this->renderThread->post(CreateMaterialCommand{
+      .id = id,
+      .desc = std::move(desc),
+  });
+  return id;
+}
+
+void RenderService::releaseMaterial(MaterialResourceId resource) {
+  if (this->renderThread == nullptr || !resource)
+    return;
+
+  this->renderThread->post(DestroyMaterialCommand{resource});
+}
+
+void RenderService::submitFrameAndWait(RenderFramePacket packet) {
+  if (this->renderThread == nullptr)
+    return;
+
+  this->renderThread->submitFrameAndWait(std::move(packet));
+}
+
+void RenderService::resizeSwapChain(int width, int height) {
+  if (this->renderThread == nullptr || width <= 0 || height <= 0)
+    return;
+
+  if (width == this->lastFrameBufferWidth &&
+      height == this->lastFrameBufferHeight)
+    return;
+
+  this->lastFrameBufferWidth = width;
+  this->lastFrameBufferHeight = height;
+  this->renderThread->post(ResizeSwapChainCommand{
+      .width = width,
+      .height = height,
+  });
+}
 
 } // namespace celeste::render

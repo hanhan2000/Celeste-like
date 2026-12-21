@@ -1,27 +1,19 @@
 #pragma once
 
+#include "engine/entity/entity2d.h"
 #include "engine/physics/body2d.h"
+#include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
-#include "game/entity/decorator/decorator.h"
-#include "game/entity/obstacle/obstacle.h"
 #include "game/map/surface.h"
 #include "game/scene/level_painter.h"
 
+#include <type_traits>
+#include <utility>
 #include <vector>
-
-namespace celeste::scene {
-class Scene;
-}
-
-namespace celeste::render {
-class CanvasItem;
-}
 
 namespace celeste::game {
 
 class Player;
-class Car;
-class NPC00Granny;
 
 class Level {
 private:
@@ -33,29 +25,59 @@ private:
 
   std::vector<const LevelAsset *> terrainNeighbors;
 
-  std::vector<Obstacle *> obstacles;
-  std::vector<Decorator *> decorators;
-  std::vector<Car *> cars;
-  std::vector<NPC00Granny *> npcs;
+  std::vector<entity::Entity2D *> entities;
 
   physics::Body2D terrainBody;
 
   math::Vec2 respawnPoint;
 
-  bool active = false;
+  int renderOrder = 0;
 
-  void applyClipRect(render::CanvasItem &item);
+  bool active = false;
+  bool entitiesLoaded = false;
+
+  void clipEntity(entity::Entity2D &entity);
+
+  void activateEntities();
+
+  void deactivateEntities();
 
 public:
-  Level(const LevelAsset &asset, scene::Scene &scene, Player &player);
+  Level(const LevelAsset &asset, scene::Scene &scene);
+
+  template <typename T, typename... Args> T &spawn(Args &&...args) {
+    static_assert(std::is_base_of_v<entity::Entity2D, T>);
+
+    T &entity = this->scene.createEntity<T>(std::forward<Args>(args)...);
+
+    this->clipEntity(entity);
+    this->entities.push_back(&entity);
+
+    return entity;
+  }
+
+  template <typename T> std::vector<T *> getEntities() const {
+    std::vector<T *> result;
+
+    for (entity::Entity2D *entity : this->entities) {
+      if (auto *typed = dynamic_cast<T *>(entity))
+        result.push_back(typed);
+    }
+
+    return result;
+  }
 
   void activate();
 
   void deactivate();
 
-  void addTerrainNeighbor(const LevelAsset &neighbor);
+  void loadEntities();
 
-  void addDecorator(Decorator &decorator);
+  void unloadEntities();
+
+  void reload();
+
+  void addTerrainNeighbor(const LevelAsset &neighbor);
 
   void update(float dt, Player &player);
 
@@ -64,6 +86,10 @@ public:
   void setVisible(bool visible);
 
   void setRenderOrder(int order);
+
+  int getRenderOrder() const { return this->renderOrder; }
+
+  scene::Scene &getScene() const { return this->scene; }
 
   const LevelAsset &getAsset() const;
 

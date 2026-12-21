@@ -4,7 +4,7 @@
 #include "engine/input/input_context.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/canvas_item.h"
-#include "engine/render/render_space.h"
+#include "engine/render/canvas_space.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer_context.h"
@@ -21,7 +21,6 @@ namespace {
 
 constexpr int UI_LAYER = 1;
 constexpr int UI_ORDER = 0;
-constexpr int UI_FADE_ORDER = 1000;
 
 } // namespace
 
@@ -30,8 +29,7 @@ private:
   SceneLayerStack &stack;
 
 public:
-  explicit SceneLayerStackCanvasItem(SceneLayerStack &stack)
-      : stack(stack) {
+  explicit SceneLayerStackCanvasItem(SceneLayerStack &stack) : stack(stack) {
     this->setTopLevel(true);
     this->setLayer(UI_LAYER);
     this->setOrder(UI_ORDER);
@@ -40,17 +38,24 @@ public:
   void draw(Canvas2D &canvas) override { this->stack.draw(canvas); }
 };
 
+struct SceneLayerStack::PendingOperation {
+  enum class Kind {
+    Push,
+    Replace,
+    Pop,
+  };
+
+  Kind kind = Kind::Pop;
+  std::unique_ptr<LayerInstance> instance;
+};
+
 SceneLayerStack::SceneLayerStack(Scene &scene, SceneContext &context)
     : scene(scene), inputRouter(context.getInputRouter()),
       assetManager(context.getAssets().getManager()) {
-  const ViewportConfig &config = context.getPresentation().viewport;
+  CanvasSpace &uiSpace = this->scene.getUiLayer().getCanvasSpace();
 
   this->canvasItem = std::make_unique<SceneLayerStackCanvasItem>(*this);
-  this->canvasItem->attach(this->scene.getRenderSpace());
-
-  this->fade = std::make_unique<FadeTransition>(
-      this->scene.getRenderSpace(), UI_LAYER, UI_FADE_ORDER);
-  this->fade->setViewportSize(config.width, config.height);
+  this->canvasItem->attach(uiSpace);
 }
 
 SceneLayerStack::~SceneLayerStack() {
@@ -59,9 +64,10 @@ SceneLayerStack::~SceneLayerStack() {
     if (instance == nullptr || instance->layer == nullptr)
       continue;
 
-    instance->layer->onExit();
     this->inputRouter.removeContext(*instance->input);
+    instance->layer->onExit();
   }
+  this->pending.reset();
   this->layers.clear();
 }
 
@@ -85,6 +91,9 @@ SceneLayerStack::createInstance(const SceneLayerFactory &factory) {
 }
 
 void SceneLayerStack::activate(std::unique_ptr<LayerInstance> instance) {
+  if (instance == nullptr || instance->layer == nullptr)
+    return;
+
   SceneLayer &layer = *instance->layer;
   this->inputRouter.pushContext(*instance->input, true);
   this->layers.push_back(std::move(instance));
@@ -98,130 +107,80 @@ void SceneLayerStack::removeTop() {
   std::unique_ptr<LayerInstance> top = std::move(this->layers.back());
   this->layers.pop_back();
 
-  top->layer->onExit();
   this->inputRouter.removeContext(*top->input);
+  top->layer->onExit();
 }
 
-bool SceneLayerStack::beginTransition(SceneTransitionSpec transition,
-                                      std::function<void()> commit) {
-  if (this->phase != Phase::Idle)
+bool SceneLayerStack::push(SceneLayerFactory factory) {
+  if (this->pending != nullptr || !factory)
     return false;
 
-  this->transition = transition;
-  this->pendingCommit = std::move(commit);
-  this->phase = Phase::FadingOut;
-  this->inputLock.emplace(this->inputRouter.lock());
-  this->fade->fadeTo(1.0f, transition.fadeOutSeconds);
+  std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
+  if (instance == nullptr)
+    return false;
+
+  auto operation = std::make_unique<PendingOperation>();
+  operation->kind = PendingOperation::Kind::Push;
+  operation->instance = std::move(instance);
+  this->pending = std::move(operation);
   return true;
 }
 
-bool SceneLayerStack::push(SceneLayerFactory factory,
-                           SceneTransitionSpec transition) {
-  if (this->phase != Phase::Idle || !factory)
+bool SceneLayerStack::replace(SceneLayerFactory factory) {
+  if (this->pending != nullptr || this->layers.empty() || !factory)
     return false;
 
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
-    std::unique_ptr<LayerInstance> instance =
-        this->createInstance(factory);
-    if (instance == nullptr)
-      return false;
+  std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
+  if (instance == nullptr)
+    return false;
 
-    this->activate(std::move(instance));
-    return true;
-  }
+  this->inputRouter.removeContext(*this->layers.back()->input);
 
-  return this->beginTransition(
-      transition, [this, factory = std::move(factory)] {
-        std::unique_ptr<LayerInstance> instance =
-            this->createInstance(factory);
-        if (instance != nullptr)
-          this->activate(std::move(instance));
-      });
+  auto operation = std::make_unique<PendingOperation>();
+  operation->kind = PendingOperation::Kind::Replace;
+  operation->instance = std::move(instance);
+  this->pending = std::move(operation);
+  return true;
 }
 
-bool SceneLayerStack::replace(SceneLayerFactory factory,
-                              SceneTransitionSpec transition) {
-  if (this->phase != Phase::Idle || this->layers.empty() || !factory)
+bool SceneLayerStack::pop() {
+  if (this->pending != nullptr || this->layers.empty())
     return false;
 
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
-    std::unique_ptr<LayerInstance> instance =
-        this->createInstance(factory);
-    if (instance == nullptr)
-      return false;
+  this->inputRouter.removeContext(*this->layers.back()->input);
 
-    this->layers.back()->layer->onBeginExit();
+  auto operation = std::make_unique<PendingOperation>();
+  operation->kind = PendingOperation::Kind::Pop;
+  this->pending = std::move(operation);
+  return true;
+}
+
+void SceneLayerStack::commit() {
+  if (this->pending == nullptr)
+    return;
+
+  std::unique_ptr<PendingOperation> operation = std::move(this->pending);
+  switch (operation->kind) {
+  case PendingOperation::Kind::Push:
+    this->activate(std::move(operation->instance));
+    break;
+  case PendingOperation::Kind::Replace:
     this->removeTop();
-    this->activate(std::move(instance));
-    return true;
-  }
-
-  const bool started = this->beginTransition(
-      transition, [this, factory = std::move(factory)] {
-        std::unique_ptr<LayerInstance> instance =
-            this->createInstance(factory);
-        if (instance == nullptr) {
-          if (!this->layers.empty())
-            this->layers.back()->layer->onEnter();
-          return;
-        }
-
-        this->removeTop();
-        this->activate(std::move(instance));
-      });
-  if (!started)
-    return false;
-
-  this->layers.back()->layer->onBeginExit();
-  return true;
-}
-
-bool SceneLayerStack::pop(SceneTransitionSpec transition) {
-  if (this->phase != Phase::Idle || this->layers.empty())
-    return false;
-
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
-    this->layers.back()->layer->onBeginExit();
+    this->activate(std::move(operation->instance));
+    break;
+  case PendingOperation::Kind::Pop:
     this->removeTop();
-    return true;
+    break;
   }
-
-  const bool started = this->beginTransition(
-      transition, [this] { this->removeTop(); });
-  if (!started)
-    return false;
-
-  this->layers.back()->layer->onBeginExit();
-  return true;
 }
 
 void SceneLayerStack::update(double dt) {
+  this->commit();
+
   if (!this->layers.empty())
     this->layers.back()->layer->update(dt);
 
-  this->fade->update(static_cast<float>(dt));
-
-  if (this->phase == Phase::FadingOut) {
-    if (this->fade->isRunning())
-      return;
-
-    std::function<void()> commit = std::move(this->pendingCommit);
-    this->pendingCommit = nullptr;
-    if (commit != nullptr)
-      commit();
-
-    this->phase = Phase::FadingIn;
-    this->fade->fadeTo(0.0f, this->transition.fadeInSeconds);
-    return;
-  }
-
-  if (this->phase == Phase::FadingIn && !this->fade->isRunning()) {
-    this->phase = Phase::Idle;
-    this->inputLock.reset();
-  }
+  this->commit();
 }
 
 void SceneLayerStack::draw(Canvas2D &canvas) const {

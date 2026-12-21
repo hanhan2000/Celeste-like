@@ -7,6 +7,10 @@ namespace celeste::game {
 SaveManager::SaveManager(std::filesystem::path directory)
     : store(std::move(directory)) {}
 
+SaveLoadResult SaveManager::inspect(int slot) const {
+  return this->store.load(slot);
+}
+
 SaveLoadResult SaveManager::load(int slot) {
   SaveLoadResult result = this->store.load(slot);
   if (result.status != SaveLoadStatus::Loaded) {
@@ -21,7 +25,11 @@ SaveLoadResult SaveManager::load(int slot) {
 }
 
 void SaveManager::startNew(int slot) {
+  if (!isValidSaveSlot(slot))
+    return;
+
   this->data = SaveData{};
+  this->data.currentSession = SaveSession{};
   this->activeSlot = slot;
 }
 
@@ -37,6 +45,96 @@ bool SaveManager::deleteSlot(int slot) {
     this->data = SaveData{};
   }
   return this->store.remove(slot);
+}
+
+void SaveManager::addPlayTime(double seconds) {
+  if (this->activeSlot < 0 || seconds <= 0.0)
+    return;
+  if (!this->data.currentSession || !this->data.currentSession->inArea)
+    return;
+
+  this->data.maps[this->getActiveMapKey()].playTimeSeconds += seconds;
+}
+
+void SaveManager::addDeath() {
+  if (this->activeSlot < 0)
+    return;
+  if (!this->data.currentSession || !this->data.currentSession->inArea)
+    return;
+
+  this->data.maps[this->getActiveMapKey()].deaths++;
+}
+
+void SaveManager::updateCurrentLevel(const std::string &level) {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return;
+  if (this->data.currentSession->level == level)
+    return;
+
+  this->data.currentSession->level = level;
+}
+
+bool SaveManager::reachCheckpoint(const std::string &level) {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return false;
+  if (!this->data.currentSession->inArea)
+    return false;
+
+  this->data.currentSession->level = level;
+  MapStats &stats = this->data.maps[this->getActiveMapKey()];
+  if (!stats.checkpoints.insert(level).second)
+    return true;
+
+  return this->save();
+}
+
+bool SaveManager::getFlag(const std::string &flag) const {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return false;
+
+  return this->data.currentSession->flags.contains(flag);
+}
+
+void SaveManager::setFlag(const std::string &flag) {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return;
+
+  this->data.currentSession->flags.insert(flag);
+}
+
+void SaveManager::beginAreaSession() {
+  if (this->activeSlot < 0)
+    return;
+
+  SaveSession session;
+  session.mapKey = this->data.lastArea;
+  session.inArea = true;
+  this->data.currentSession = std::move(session);
+}
+
+void SaveManager::completeCurrentArea() {
+  if (this->activeSlot < 0)
+    return;
+
+  const std::string &mapKey = this->getActiveMapKey();
+  this->data.maps[mapKey].completed = true;
+  this->data.lastArea = mapKey;
+  if (this->data.currentSession)
+    this->data.currentSession->inArea = false;
+}
+
+bool SaveManager::isAreaCompleted() const {
+  if (this->activeSlot < 0)
+    return false;
+
+  const auto it = this->data.maps.find(this->getActiveMapKey());
+  return it != this->data.maps.end() && it->second.completed;
+}
+
+const std::string &SaveManager::getActiveMapKey() const {
+  if (this->data.currentSession)
+    return this->data.currentSession->mapKey;
+  return this->data.lastArea;
 }
 
 } // namespace celeste::game

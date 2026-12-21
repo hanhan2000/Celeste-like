@@ -1,7 +1,8 @@
 #pragma once
 
 #include "engine/math/vec.h"
-#include "engine/render/render_pipeline.h"
+#include "engine/render/post_process.h"
+#include "engine/render/render_target.h"
 #include "engine/render/shader.h"
 #include "engine/rhi/types.h"
 
@@ -9,27 +10,21 @@
 
 namespace celeste::rhi {
 class RenderDevice;
+class CommandList;
 }
 
 namespace celeste::render {
 
-class RenderTarget;
-
-class CompositePass : public RenderPass {
+class CompositePass {
 private:
-  Shader shader;
   rhi::RenderDevice *device = nullptr;
+  Shader shader;
   rhi::PipelineHandle pipeline;
   rhi::BufferHandle vertexBuffer;
 
-  RenderTarget *scene3D = nullptr;
-  RenderTarget &canvas2D;
-  math::Vec3 background{0.004f, 0.005f, 0.008f};
-
 public:
-  CompositePass(RenderTarget *scene3D, RenderTarget &canvas2D,
-                math::Vec3 background = {0.004f, 0.005f, 0.008f});
-  ~CompositePass() override;
+  CompositePass() = default;
+  ~CompositePass() { this->destroy(); }
 
   CompositePass(const CompositePass &) = delete;
   CompositePass &operator=(const CompositePass &) = delete;
@@ -37,7 +32,13 @@ public:
   bool create(rhi::RenderDevice &device, const std::string &assetRoot);
   void destroy();
 
-  void execute(RenderContext &context) override;
+  void record(rhi::CommandList &commandList,
+              const RenderTargetRef &finalTarget,
+              const RenderTargetRef *scene3D,
+              const RenderTargetRef &canvas2D,
+              const RenderTargetRef *glow,
+              const math::Vec3 &background,
+              const PostProcessConfig &postProcess) const;
 };
 
 } // namespace celeste::render

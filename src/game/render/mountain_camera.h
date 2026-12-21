@@ -9,16 +9,13 @@ class MountainCamera {
 private:
   core::Camera3D camera;
   float orbitAngle = 0.0f;
-  bool orbiting = false;
 
 public:
   MountainCamera();
 
-  void snapToTitle();
-  void snapToMenu();
   void update(float dt);
 
-  render::RenderView getView(float aspect) const;
+  render::View3D getView(float aspect) const;
 };
 
 } // namespace celeste::game

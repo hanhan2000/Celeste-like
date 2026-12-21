@@ -12,10 +12,10 @@ namespace celeste::game {
  */
 class Animation : public animation::Animation {
 private:
-  std::shared_ptr<asset::Texture> texture;
+  std::shared_ptr<render::Texture> texture;
 
 public:
-  bool create(std::shared_ptr<asset::Texture> texture, bool loop,
+  bool create(std::shared_ptr<render::Texture> texture, bool loop,
               std::vector<std::unique_ptr<animation::Frame>> frames);
 };
 

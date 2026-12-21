@@ -26,6 +26,9 @@ public:
   void beginRenderTarget(RenderTargetHandle target,
                          const ClearDesc &clear) override;
   void endRenderTarget() override;
+  void transitionRenderTarget(RenderTargetHandle target,
+                              ResourceState before,
+                              ResourceState after) override;
   void setViewport(int x, int y, int width, int height) override;
   void enableScissor(int x, int y, int width, int height) override;
   void disableScissor() override;

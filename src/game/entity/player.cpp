@@ -228,8 +228,8 @@ void Player::die() {
   EventManager *events =
       scene != nullptr ? scene->getService<EventManager>() : nullptr;
 
-  if (events != nullptr && this->level != nullptr)
-    events->emit(PlayerDeadEvent(*this, *this->level, this->getCenter()));
+  if (events != nullptr)
+    events->emit(PlayerDeadEvent(*this, this->getCenter()));
 }
 
 void Player::respawn(const Vec2 &foot) {
@@ -1031,8 +1031,7 @@ void Player::updateAnimationParameters() {
   else if (!grounded && velocity.getY() >= attribute.getMaxFallSpeed())
     this->fastJump = true;
 
-  const float inputX = (this->input.getRight() ? 1.0f : 0.0f) -
-                       (this->input.getLeft() ? 1.0f : 0.0f);
+  const float inputX = static_cast<float>(this->getMoveX());
   const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
   const bool animationGrounded = grounded && !this->climbing;
   const bool pushing =
@@ -1063,6 +1062,15 @@ Direction Player::getDirection() const { return this->direction; }
 
 void Player::setDirection(Direction direction) { this->direction = direction; }
 
+int Player::getMoveX() const {
+  if (this->forceMoveTimer > 0.0f)
+    return this->forceMoveDir;
+
+  const int left = this->input.getLeft() ? 1 : 0;
+  const int right = this->input.getRight() ? 1 : 0;
+  return right - left;
+}
+
 PlayerInput &Player::getInput() { return this->input; }
 
 Vec2 Player::getCenter() const {
@@ -1085,17 +1093,45 @@ Vec2 Player::getRenderFoot() const {
           this->renderPosition.getY() + size.getY()};
 }
 
-script::Task Player::walkTo(float targetX) {
+void Player::setFootX(float x) {
+  const Vec2 size = this->body->getBoundsSize();
+  this->body->setPosition(
+      {x - size.getX() * .5f, this->body->getPosition().getY()});
+  this->controller.getVelocity().setX(0.0f);
+}
+
+script::Task Player::walkTo(float targetX, bool exact) {
   const float startX = this->getFoot().getX();
-  const int direction = targetX >= startX ? 1 : -1;
-  this->forceMove(direction, 30.0f);
+  const float distance = targetX - startX;
+  if (std::fabs(distance) < .5f)
+    co_return;
+
+  const int direction = distance > 0.0f ? 1 : -1;
+  const float speed = std::max(this->getAttribute().getMoveSpeed(), 1.0f);
+  const float duration = std::fabs(distance) / speed + .5f;
+
+  this->setDirection(direction > 0 ? Direction::RIGHT : Direction::LEFT);
+  this->forceMove(direction, duration);
 
   co_await script::waitUntil([this, targetX, direction] {
     const float x = this->getFoot().getX();
-    return direction > 0 ? x >= targetX : x <= targetX;
+    if (direction > 0 ? x >= targetX : x <= targetX)
+      return true;
+
+    // 水平速度已被物理清零且前方被挡住，说明走不过去
+    const bool blocked =
+        this->isBlocked({static_cast<float>(direction), 0.0f}, .1f) &&
+        this->controller.getVelocity().getX() == 0.0f;
+    return blocked || !this->isForcingMove();
   });
 
   this->forceMove(0, 0.0f);
+  if (this->controller.getVelocity().getX() * static_cast<float>(direction) >
+      0.0f)
+    this->controller.getVelocity().setX(0.0f);
+
+  if (exact)
+    this->setFootX(targetX);
 }
 
 } // namespace celeste::game

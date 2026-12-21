@@ -1,25 +1,22 @@
 #pragma once
 
-#include "engine/asset/texture.h"
-#include "engine/render/color.h"
+#include "engine/render/canvas_display_list.h"
 #include "engine/render/render_view.h"
+#include "engine/render/vertex2d.h"
 
+#include <span>
 #include <string>
 #include <vector>
 
-namespace celeste::asset {
-class BitmapFont;
-}
-
 namespace celeste::render {
 
-class Renderer2D;
 class CanvasItem;
+class BitmapFont;
+class Texture;
+class Subtexture;
 
 class Canvas2D {
 private:
-  Renderer2D &renderer;
-
   struct State {
     float offsetX = 0.0f;
     float offsetY = 0.0f;
@@ -28,26 +25,43 @@ private:
     float alpha = 1.0f;
   };
 
+  CanvasDisplayList &list;
+  View2D view;
+  bool pixelSnap = false;
+
   State current;
   std::vector<State> stack;
 
   std::vector<State> itemStates;
   std::vector<std::size_t> itemStackSizes;
 
-  bool pixelSnap = false;
-  View2D view;
+  BlendMode currentBlend = BlendMode::Alpha;
+  int currentLayer = 0;
+  bool currentTopLevel = false;
+  bool currentClipEnabled = false;
+  ClipRect currentClip;
 
-  float toScreenX(float x) const {
+  float toCanvasX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;
   }
 
-  float toScreenY(float y) const {
+  float toCanvasY(float y) const {
     return y * this->current.scaleY + this->current.offsetY;
   }
 
+  CanvasDrawCommand makeCommand(TextureResourceId texture,
+                                std::uint32_t vertexOffset,
+                                std::uint32_t vertexCount,
+                                std::uint32_t indexOffset,
+                                std::uint32_t indexCount, int depth) const;
+
+  void pushQuad(TextureResourceId texture, const CanvasVertex &v0,
+                const CanvasVertex &v1, const CanvasVertex &v2,
+                const CanvasVertex &v3, int depth);
+
 public:
-  Canvas2D(Renderer2D &renderer, float renderScale, bool pixelSnap,
-           const View2D &view);
+  Canvas2D(CanvasDisplayList &list, const View2D &view, bool pixelSnap)
+      : list(list), view(view), pixelSnap(pixelSnap) {}
 
   Canvas2D(const Canvas2D &) = delete;
   Canvas2D &operator=(const Canvas2D &) = delete;
@@ -63,27 +77,29 @@ public:
 
   void setAlpha(float alpha);
 
-  void draw(const asset::Texture &texture, float x, float y, float width,
+  void draw(const Texture &texture, float x, float y, float width,
             float height, const Color &color = Color::WHITE, int depth = 0);
 
-  void draw(const asset::Subtexture &subtexture, float x, float y,
+  void draw(const Subtexture &subtexture, float x, float y,
             const Color &color = Color::WHITE, int depth = 0);
 
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
 
-  void drawString(const asset::BitmapFont &font, const std::string &text,
+  void drawTriangles(std::span<const Vertex2D> vertices, int depth = 0);
+
+  void drawString(const BitmapFont &font, const std::string &text,
                   float x, float y, const Color &color = Color::WHITE,
                   int depth = 0);
 
-  void drawRotated(const asset::Subtexture &subtexture, float centerX,
+  void drawRotated(const Subtexture &subtexture, float centerX,
                    float centerY, float angle,
                    const Color &color = Color::WHITE, int depth = 0);
 
-  float measureString(const asset::BitmapFont &font,
+  float measureString(const BitmapFont &font,
                       const std::string &text) const;
 
-  void drawRegion(const asset::Texture &texture, float x, float y, float width,
+  void drawRegion(const Texture &texture, float x, float y, float width,
                   float height, float u0, float v0, float u1, float v1,
                   const Color &color = Color::WHITE, int depth = 0);
 

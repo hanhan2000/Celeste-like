@@ -11,7 +11,7 @@ Entity2D::~Entity2D() = default;
 
 void Entity2D::bind(scene::Scene &scene) {
   this->scene = &scene;
-  this->attach(scene.getRenderSpace());
+  this->attach(scene.getCanvasSpace());
   this->onAttach();
 }
 

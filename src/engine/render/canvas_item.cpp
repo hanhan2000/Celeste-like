@@ -1,25 +1,25 @@
 #include "engine/render/canvas_item.h"
 
-#include "engine/render/render_space.h"
+#include "engine/render/canvas_space.h"
 
 namespace celeste::render {
 
 CanvasItem::~CanvasItem() { this->detach(); }
 
-void CanvasItem::attach(RenderSpace &space) {
+void CanvasItem::attach(CanvasSpace &space) {
   if (this->space == &space)
     return;
 
   this->detach();
   this->space = &space;
-  space.addCanvasItem(this);
+  space.add(this);
 }
 
 void CanvasItem::detach() {
   if (this->space == nullptr)
     return;
 
-  this->space->removeCanvasItem(this);
+  this->space->remove(this);
   this->space = nullptr;
 }
 

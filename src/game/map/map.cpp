@@ -2,6 +2,7 @@
 
 #include "engine/scene/scene.h"
 #include "game/asset/map_asset.h"
+#include "game/entity/player.h"
 #include "game/map/level.h"
 
 #include <cstddef>
@@ -19,6 +20,7 @@ enum class ExitSide { Left, Right, Up, Down };
 
 constexpr float TRANSITION_TRIGGER_DEPTH = 2.0f;
 constexpr float LEVEL_SWITCH_DURATION = 0.65f;
+constexpr float FALL_DEATH_MARGIN = 4.0f;
 
 bool areAdjacent(const LevelAsset &a, const LevelAsset &b) {
   const int aRight = a.getX() + a.getWidth();
@@ -148,15 +150,18 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
 } // namespace
 
 Map::Map(const MapAsset &mapAsset, Scene &scene,
-         const std::string &startLevel)
-    : scene(scene), player(scene.createEntity<Player>()) {
+         const std::string &startLevel) {
+  this->player = &scene.createEntity<Player>();
+
   this->levels.resize(mapAsset.getLevels().size());
   for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
-    this->levels[i] =
-        std::make_unique<Level>(mapAsset.getLevels().at(i), this->scene,
-                                this->player);
+    this->levels[i] = std::make_unique<Level>(
+        mapAsset.getLevels().at(i), scene);
 
   connectAdjacentLevels(this->levels);
+
+  for (std::size_t i = 0; i < this->levels.size(); i++)
+    this->levels[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
 
   Level *start = nullptr;
   if (!this->levels.empty()) {
@@ -173,82 +178,101 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
     }
   }
 
-  if (start != nullptr)
+  if (start != nullptr) {
+    start->loadEntities();
     setActiveLevel(this->activeLevel, *start);
+  }
 
-  for (std::size_t i = 0; i < this->levels.size(); i++)
-    this->levels[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
-  this->player.setOrder(100000000);
+  Player &player = *this->player;
+  player.setOrder(100000000);
 
   if (this->activeLevel == nullptr)
     return;
 
-  this->player.setLevel(*this->activeLevel);
-
   const Vec2 respawn = this->activeLevel->getRespawnPoint();
-  const Vec2 size = this->player.getBody()->getBoundsSize();
-  this->player.getBody()->setPosition(
+  const Vec2 size = player.getBody()->getBoundsSize();
+  player.getBody()->setPosition(
       {respawn.getX() - size.getX() * .5f, respawn.getY() - size.getY()});
 }
 
 Map::~Map() {
   if (this->activeLevel != nullptr)
     this->activeLevel->deactivate();
+
+  for (const auto &level : this->levels)
+    level->unloadEntities();
 }
 
 void Map::update(float dt) {
+  Player &player = *this->player;
+
   if (this->levelSwitching) {
     this->levelSwitchElapsed += dt;
 
     if (this->levelSwitchElapsed >= LEVEL_SWITCH_DURATION) {
-      Body2D *body = this->player.getBody();
+      Body2D *body = player.getBody();
 
       body->setMode(this->savedPlayerMode);
 
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = false;
+
+      if (this->previousLevel != nullptr) {
+        this->previousLevel->unloadEntities();
+        this->previousLevel = nullptr;
+      }
     }
   }
 
-  if (!this->levelSwitching) {
-    this->player.update(dt);
-  }
+  if (!this->levelSwitching)
+    player.update(dt);
 }
 
 void Map::postPhysics(float dt) {
-  if (this->player.isDead())
+  Player &player = *this->player;
+
+  if (player.isDead())
     return;
 
   if (!this->levelSwitching) {
     Level *target = findExitTarget(this->levels, this->activeLevel,
-                                   this->player.getCenter());
+                                   player.getCenter());
     if (target != nullptr) {
-      this->player.onTransition();
+      player.onTransition();
 
-      Body2D *body = this->player.getBody();
+      Body2D *body = player.getBody();
 
       this->savedPlayerMode = body->getMode();
       body->setMode(BodyMode::Static);
 
-      target->updateRespawnPoint(this->player.getFoot());
+      target->updateRespawnPoint(player.getFoot());
+      target->loadEntities();
+      this->previousLevel = this->activeLevel;
       setActiveLevel(this->activeLevel, *target);
-      this->player.setLevel(*this->activeLevel);
 
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
     }
   }
 
-  this->activeLevel->update(dt, this->player);
+  if (player.getBody()->getBounds().min.getY() >
+      this->activeLevel->getBottom() + FALL_DEATH_MARGIN) {
+    player.die();
+    return;
+  }
 
-  if (this->player.isDead())
+  this->activeLevel->update(dt, player);
+
+  if (player.isDead())
     return;
 
-  this->player.lastUpdate(dt);
+  player.lastUpdate(dt);
 }
 
 void Map::present(float alpha) {
-  this->player.present(alpha);
+  Player &player = *this->player;
+
+  player.present(alpha);
   this->activeLevel->present(alpha);
 }
 
@@ -276,7 +300,17 @@ void Map::updateVisibility(const Vec2 &viewPosition, const Vec2 &viewSize) {
 
 bool Map::isSwitchingLevel() const { return this->levelSwitching; }
 
-Player &Map::getPlayer() { return this->player; }
+void Map::reloadCurrentLevel() {
+  if (this->previousLevel != nullptr) {
+    this->previousLevel->unloadEntities();
+    this->previousLevel = nullptr;
+  }
+
+  if (this->activeLevel != nullptr)
+    this->activeLevel->reload();
+}
+
+Player &Map::getPlayer() { return *this->player; }
 
 Level &Map::getCurrentLevel() { return *this->activeLevel; }
 

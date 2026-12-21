@@ -1,15 +1,15 @@
 #include "engine/engine.h"
 
 #include "engine/asset/asset.h"
-#include "engine/asset/importer/file_audio_clip_importer.h"
-#include "engine/asset/importer/json_bitmap_font_importer.h"
-#include "engine/asset/importer/json_material_importer.h"
-#include "engine/asset/importer/obj_mesh_importer.h"
-#include "engine/asset/importer/png_texture_importer.h"
 #include "engine/audio/audio_manager.h"
+#include "engine/audio/importer/file_audio_clip_importer.h"
 #include "engine/core/frame_info.h"
 #include "engine/core/time.h"
 #include "engine/input/input_router.h"
+#include "engine/render/importer/json_bitmap_font_importer.h"
+#include "engine/render/importer/json_material_importer.h"
+#include "engine/render/importer/obj_mesh_importer.h"
+#include "engine/render/importer/png_texture_importer.h"
 #include "engine/render/render_service.h"
 #include "engine/window/window.h"
 
@@ -41,15 +41,17 @@ Engine::Engine(EngineConfig config)
     : config(std::move(config)), sceneManager(*this) {
   this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
                            this->config.title);
-  this->addService<RenderService>(this->config.assetRoot);
+  RenderService &renderService =
+      this->addService<RenderService>(this->config.assetRoot);
 
   AssetManager &assetManager =
       this->addService<AssetManager>(this->config.assetRoot);
-  assetManager.registerImporter<Mesh>(std::make_shared<ObjMeshImporter>());
+  assetManager.registerImporter<Mesh>(
+      std::make_shared<ObjMeshImporter>(renderService));
   assetManager.registerImporter<Material>(
-      std::make_shared<JsonMaterialImporter>());
+      std::make_shared<JsonMaterialImporter>(renderService));
   assetManager.registerImporter<Texture>(
-      std::make_shared<PngTextureImporter>());
+      std::make_shared<PngTextureImporter>(renderService));
   assetManager.registerImporter<BitmapFont>(
       std::make_shared<JsonBitmapFontImporter>());
   assetManager.registerImporter<AudioClip>(
@@ -106,35 +108,26 @@ int Engine::run() {
     window->pollEvents();
     input->update();
 
+    int frameBufferWidth = 0;
+    int frameBufferHeight = 0;
+    window->getFrameBufferSize(frameBufferWidth, frameBufferHeight);
+    render->resizeSwapChain(frameBufferWidth, frameBufferHeight);
+
     time->tick(nowSeconds());
 
     while (time->consumeFixedStep()) {
-      Scene *scene = this->sceneManager.getActiveScene();
-      if (scene == nullptr)
-        continue;
-
-      const double delta = time->getFixedDelta();
-      scene->update(delta);
-      scene->getPhysicsSpace().step(static_cast<float>(delta));
-      scene->postPhysics(delta);
+      this->sceneManager.step(time->getFixedDelta());
     }
 
     audio->update();
 
+    this->sceneManager.commit();
+
     const FrameInfo frame{time->getDelta(), time->getAlpha()};
 
-    this->sceneManager.update(frame.frameDelta);
-
-    Scene *scene = this->sceneManager.getActiveScene();
-
-    if (scene != nullptr) {
-      RenderViews views;
-      scene->present(frame, views);
-      render->render(scene->getRenderSpace(), views,
-                     &this->sceneManager.getFrameOverlaySpace());
-    }
-
-    render->endFrame();
+    RenderFramePacket packet;
+    this->sceneManager.buildFrame(frame, packet);
+    render->submitFrameAndWait(std::move(packet));
   }
 
   this->sceneManager.stop();

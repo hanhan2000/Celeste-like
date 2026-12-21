@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/asset/asset_importer.h"
-#include "engine/rhi/device.h"
 #include "engine/service/service.h"
 
 #include <cstdio>
@@ -10,10 +9,6 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
-
-namespace celeste::rhi {
-class RenderDevice;
-}
 
 namespace celeste::asset {
 
@@ -27,7 +22,6 @@ public:
 class AssetManager : public service::Service {
 private:
   const std::string root;
-  rhi::RenderDevice *device = nullptr;
 
   std::unordered_map<std::string, std::shared_ptr<Asset>> assets;
   std::unordered_map<std::string, std::weak_ptr<Asset>> scopedAssets;
@@ -38,13 +32,12 @@ private:
   static std::string getExtension(std::string_view path);
 
 public:
-  AssetManager(const std::string &root);
+  explicit AssetManager(const std::string &root);
   ~AssetManager() override;
 
   AssetManager(const AssetManager &) = delete;
   AssetManager &operator=(const AssetManager &) = delete;
 
-  bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
   const std::string &getRoot() const { return this->root; }
@@ -58,8 +51,6 @@ public:
       this->importers.insert_or_assign(key, importer);
     }
   }
-
-  rhi::RenderDevice &getDevice();
 
 private:
   template <typename T>

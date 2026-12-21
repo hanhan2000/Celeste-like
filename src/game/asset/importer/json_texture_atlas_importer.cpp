@@ -12,6 +12,7 @@
 namespace celeste::game {
 
 using namespace celeste::asset;
+using namespace celeste::render;
 
 std::vector<std::string> JsonTextureAtlasImporter::getExtensions() const {
   return {"json"};

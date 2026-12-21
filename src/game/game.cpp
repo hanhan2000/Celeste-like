@@ -1,10 +1,9 @@
 #include "game.h"
 
 #include "engine/asset/asset.h"
-#include "engine/render/render_presentation.h"
-#include "game/asset/importer/json_dialogue_importer.h"
 #include "game/asset/importer/binary_map_importer.h"
 #include "game/asset/importer/json_animation_importer.h"
+#include "game/asset/importer/json_dialogue_importer.h"
 #include "game/asset/importer/json_script_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
 #include "game/save/save_manager.h"
@@ -70,10 +69,8 @@ Game::Game() : Engine(makeConfig()) {
   asset::AssetManager &assets = this->getAssetManager();
   assets.registerImporter<TextureAtlas>(
       std::make_shared<JsonTextureAtlasImporter>());
-  assets.registerImporter<Animation>(
-      std::make_shared<JsonAnimationImporter>());
-  assets.registerImporter<MapAsset>(
-      std::make_shared<BinaryMapImporter>());
+  assets.registerImporter<Animation>(std::make_shared<JsonAnimationImporter>());
+  assets.registerImporter<MapAsset>(std::make_shared<BinaryMapImporter>());
   assets.registerImporter<DialogueAsset>(
       std::make_shared<JsonDialogueImporter>());
   assets.registerImporter<script::ScriptAsset>(
@@ -81,18 +78,8 @@ Game::Game() : Engine(makeConfig()) {
 }
 
 void Game::onStartup() {
-  RenderPresentation presentation;
-  presentation.viewport = ViewportConfig{
-      .width = 1920,
-      .height = 1080,
-      .pixelSnap = true,
-      .fit = ViewportConfig::Fit::CONTINUOUS,
-      .filter = ViewportConfig::Filter::LINEAR,
-  };
-  presentation.pipeline = RenderPipelineType::Forward3D;
-
   this->getSceneManager().start(
-      presentation, [] { return std::make_unique<TitleScene>(); });
+      [] { return std::make_unique<TitleScene>(); });
 }
 
 } // namespace celeste::game

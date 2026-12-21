@@ -6,6 +6,7 @@
 namespace celeste::game {
 
 using namespace celeste::asset;
+using namespace celeste::render;
 
 std::string TextureAtlas::normalize(std::string_view name) {
   std::string result(name);

@@ -1,5 +1,7 @@
 #include "engine/core/easing.h"
 
+#include <cmath>
+
 namespace celeste::core {
 
 float Easing::linear(float progress) { return progress; }
@@ -19,6 +21,10 @@ float Easing::cubicInOut(float progress) {
 
   const float inverse = -2.0f * progress + 2.0f;
   return 1.0f - inverse * inverse * inverse * 0.5f;
+}
+
+float Easing::sineInOut(float progress) {
+  return -(std::cos(3.141592653589793f * progress) - 1.0f) * 0.5f;
 }
 
 } // namespace celeste::core

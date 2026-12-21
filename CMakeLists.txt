@@ -60,14 +60,40 @@ add_library(engine STATIC
   src/engine/rhi/opengl/opengl_command_list.h
   src/engine/rhi/opengl/opengl_command_list.cpp
   src/engine/render/color.h
+  src/engine/render/vertex2d.h
   src/engine/render/renderer2d.cpp
   src/engine/render/renderer2d.h
   src/engine/render/renderer3d.cpp
   src/engine/render/renderer3d.h
   src/engine/render/render_service.cpp
+  src/engine/render/render_resource_id.h
+  src/engine/render/render_constants.h
+  src/engine/render/render_resource_types.h
+  src/engine/render/render_resource_api.h
+  src/engine/render/canvas_display_list.h
+  src/engine/render/render_frame.h
+  src/engine/render/canvas_space.cpp
+  src/engine/render/canvas_space.h
+  src/engine/render/render_world.cpp
+  src/engine/render/render_world.h
+  src/engine/render/canvas_layer.h
+  src/engine/render/canvas_extractor.cpp
+  src/engine/render/canvas_extractor.h
+  src/engine/render/render_graph.cpp
+  src/engine/render/render_graph.h
+  src/engine/render/render_target_pool.cpp
+  src/engine/render/render_target_pool.h
+  src/engine/render/render_resource_manager.cpp
+  src/engine/render/render_resource_manager.h
+  src/engine/render/render_command.h
+  src/engine/render/render_core.cpp
+  src/engine/render/render_core.h
+  src/engine/render/render_thread.cpp
+  src/engine/render/render_thread.h
+  src/engine/render/frame_renderer.cpp
+  src/engine/render/frame_renderer.h
   src/engine/render/render_service.h
-  src/engine/render/render_presentation.h
-  src/engine/render/canvas2d.cpp
+    src/engine/render/canvas2d.cpp
   src/engine/render/canvas2d.h
   src/engine/render/canvas_item.cpp
   src/engine/render/canvas_item.h
@@ -75,25 +101,15 @@ add_library(engine STATIC
   src/engine/render/render_target.h
   src/engine/render/render_view.h
   src/engine/render/render_state.h
-  src/engine/render/render_space.cpp
-  src/engine/render/render_space.h
-  src/engine/render/render_pipeline.h
-  src/engine/render/canvas_pipeline.cpp
-  src/engine/render/canvas_pipeline.h
-  src/engine/render/forward_pipeline.cpp
-  src/engine/render/forward_pipeline.h
-  src/engine/render/viewport.cpp
+                src/engine/render/viewport.cpp
   src/engine/render/viewport.h
-  src/engine/render/canvas_pass.cpp
-  src/engine/render/canvas_pass.h
-  src/engine/render/blend_mode.h
-  src/engine/render/forward_pass.cpp
-  src/engine/render/forward_pass.h
-  src/engine/render/composite_pass.cpp
+      src/engine/render/blend_mode.h
+      src/engine/render/composite_pass.cpp
   src/engine/render/composite_pass.h
-  src/engine/render/overlay_pass.cpp
-  src/engine/render/overlay_pass.h
-  src/engine/render/lighting.cpp
+  src/engine/render/post_process.h
+  src/engine/render/blur_pass.cpp
+  src/engine/render/blur_pass.h
+      src/engine/render/lighting.cpp
   src/engine/render/lighting.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
@@ -103,8 +119,18 @@ add_library(engine STATIC
   src/engine/render/material_desc.h
   src/engine/render/mesh_instance.cpp
   src/engine/render/mesh_instance.h
-  src/engine/render/shadow_map.cpp
-  src/engine/render/shadow_map.h
+  src/engine/render/texture.cpp
+  src/engine/render/texture.h
+  src/engine/render/bitmap_font.cpp
+  src/engine/render/bitmap_font.h
+  src/engine/render/importer/json_bitmap_font_importer.cpp
+  src/engine/render/importer/json_bitmap_font_importer.h
+  src/engine/render/importer/json_material_importer.cpp
+  src/engine/render/importer/json_material_importer.h
+  src/engine/render/importer/obj_mesh_importer.cpp
+  src/engine/render/importer/obj_mesh_importer.h
+  src/engine/render/importer/png_texture_importer.cpp
+  src/engine/render/importer/png_texture_importer.h
 
   src/engine/effect/screen_effect.h
   src/engine/effect/screen_effects.cpp
@@ -152,26 +178,14 @@ add_library(engine STATIC
   src/engine/asset/asset.h
   src/engine/asset/asset_importer.h
   src/engine/asset/asset_scope.h
-  src/engine/asset/bitmap_font.cpp
-  src/engine/asset/bitmap_font.h
-  src/engine/asset/importer/file_audio_clip_importer.cpp
-  src/engine/asset/importer/file_audio_clip_importer.h
-  src/engine/asset/importer/json_bitmap_font_importer.cpp
-  src/engine/asset/importer/json_bitmap_font_importer.h
-  src/engine/asset/importer/json_material_importer.cpp
-  src/engine/asset/importer/json_material_importer.h
-  src/engine/asset/importer/obj_mesh_importer.cpp
-  src/engine/asset/importer/obj_mesh_importer.h
-  src/engine/asset/importer/png_texture_importer.cpp
-  src/engine/asset/importer/png_texture_importer.h
-  src/engine/asset/texture.cpp
-  src/engine/asset/texture.h
 
   src/engine/audio/audio_backend.h
   src/engine/audio/audio_buffer.h
   src/engine/audio/audio_clip.cpp
   src/engine/audio/audio_clip.h
   src/engine/audio/audio_decoder.h
+  src/engine/audio/importer/file_audio_clip_importer.cpp
+  src/engine/audio/importer/file_audio_clip_importer.h
   src/engine/audio/audio_manager.cpp
   src/engine/audio/audio_manager.h
   src/engine/audio/audio_mixer.cpp
@@ -217,6 +231,7 @@ add_library(engine STATIC
   src/engine/ui/menu.cpp
   src/engine/ui/menu.h
 
+  src/engine/scene/scene.cpp
   src/engine/scene/scene.h
   src/engine/scene/scene_context.h
   src/engine/scene/scene_layer.h
@@ -225,8 +240,6 @@ add_library(engine STATIC
   src/engine/scene/scene_layer_stack.h
   src/engine/scene/scene_manager.cpp
   src/engine/scene/scene_manager.h
-  src/engine/scene/scene_transition.cpp
-  src/engine/scene/scene_transition.h
 
   src/engine/script/task.h
   src/engine/script/script_asset.h
@@ -282,6 +295,8 @@ add_executable(Celeste-like
   src/game/entity/player_attribute.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
+  src/game/entity/checkpoint.cpp
+  src/game/entity/checkpoint.h
   src/game/entity/decorator/decorator.h
   src/game/entity/decorator/flutter_bird.cpp
   src/game/entity/decorator/flutter_bird.h
@@ -296,6 +311,8 @@ add_executable(Celeste-like
   src/game/entity/obstacle/snow_wall.h
   src/game/entity/npc00_granny.cpp
   src/game/entity/npc00_granny.h
+  src/game/entity/npc00_granny_state.cpp
+  src/game/entity/npc00_granny_state.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
 
@@ -311,16 +328,19 @@ add_executable(Celeste-like
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
   src/game/event/entity_land.h
+  src/game/event/granny_laugh.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
-  src/game/listener/player_respawn_listener.cpp
-  src/game/listener/player_respawn_listener.h
+  src/game/listener/player_death_transition_listener.cpp
+  src/game/listener/player_death_transition_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
+  src/game/render/camera_zoom.cpp
+  src/game/render/camera_zoom.h
   src/game/render/depth.h
   src/game/render/mountain_camera.cpp
   src/game/render/mountain_camera.h
@@ -364,6 +384,8 @@ add_executable(Celeste-like
 
   src/game/map/level.cpp
   src/game/map/level.h
+  src/game/map/level_loader.cpp
+  src/game/map/level_loader.h
   src/game/map/map.cpp
   src/game/map/map.h
   src/game/map/surface.cpp
@@ -371,8 +393,18 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/snowfall.cpp
+  src/game/effect/snowfall.h
+  src/game/effect/title_overlay.cpp
+  src/game/effect/title_overlay.h
+  src/game/effect/granny_hahaha.cpp
+  src/game/effect/granny_hahaha.h
+  src/game/effect/curtain_effect.cpp
+  src/game/effect/curtain_effect.h
   src/game/effect/player_death_effect.cpp
   src/game/effect/player_death_effect.h
+  src/game/effect/screen_fade.cpp
+  src/game/effect/screen_fade.h
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
@@ -384,8 +416,11 @@ add_executable(Celeste-like
   src/game/scene/particle_canvas_item.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
+  src/game/scene/ui_config.h
   src/game/scene/title/logo_layer.cpp
   src/game/scene/title/logo_layer.h
+  src/game/scene/title/file_select_layer.cpp
+  src/game/scene/title/file_select_layer.h
   src/game/scene/title/menu_layer.cpp
   src/game/scene/title/menu_layer.h
   src/game/scene/title/title_backdrop.cpp
