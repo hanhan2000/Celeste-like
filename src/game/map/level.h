@@ -40,6 +40,8 @@ private:
 
   physics::Body2D terrainBody;
 
+  math::Vec2 respawnPoint;
+
   bool active = false;
 
   void applyClipRect(render::CanvasItem &item);
@@ -64,6 +66,12 @@ public:
   void setRenderOrder(int order);
 
   const LevelAsset &getAsset() const;
+
+  math::Vec2 getSpawnPoint(const math::Vec2 &from) const;
+  void updateRespawnPoint(const math::Vec2 &from);
+  const math::Vec2 &getRespawnPoint() const { return this->respawnPoint; }
+
+  float getBottom() const;
 
   math::Vec2 getCameraOffset() const;
 

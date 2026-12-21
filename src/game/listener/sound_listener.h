@@ -19,6 +19,7 @@ class AudioManager;
 namespace celeste::game {
 
 class Map;
+class PlayerDeadEvent;
 class PlayerDashEvent;
 class PlayerDuckEvent;
 class PlayerFootstepEvent;
@@ -39,6 +40,7 @@ private:
   audio::AudioClip *jumpWallRight = nullptr;
   audio::AudioClip *jumpClimbLeft = nullptr;
   audio::AudioClip *jumpClimbRight = nullptr;
+  audio::AudioClip *death = nullptr;
   audio::AudioClip *dashRedLeft = nullptr;
   audio::AudioClip *dashRedRight = nullptr;
   audio::AudioClip *dashPinkLeft = nullptr;
@@ -57,6 +59,7 @@ private:
 
   audio::AudioClip *load(asset::AssetManager &assets, const char *path);
 
+  void onPlayerDead(const PlayerDeadEvent &event);
   void onPlayerDash(const PlayerDashEvent &event);
   void onPlayerDuck(const PlayerDuckEvent &event);
   void onPlayerFootstep(const PlayerFootstepEvent &event);

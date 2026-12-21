@@ -5,6 +5,7 @@
 #include "engine/audio/audio_manager.h"
 #include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
+#include "game/event/player_dead.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_duck.h"
 #include "game/event/player_footstep.h"
@@ -27,6 +28,7 @@ using namespace celeste::math;
 namespace {
 
 constexpr float PLAYER_SFX_VOLUME = 0.4f;
+constexpr float DEATH_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SHAKE_FADE_OUT_SECONDS = 0.05f;
 
@@ -39,6 +41,7 @@ constexpr const char *JUMP_CLIMB_LEFT_PATH =
     "audio/sfx/player/jump_climb_left.ogg";
 constexpr const char *JUMP_CLIMB_RIGHT_PATH =
     "audio/sfx/player/jump_climb_right.ogg";
+constexpr const char *DEATH_PATH = "audio/sfx/player/death.ogg";
 constexpr const char *DASH_RED_LEFT_PATH = "audio/sfx/player/dash_red_left.ogg";
 constexpr const char *DASH_RED_RIGHT_PATH =
     "audio/sfx/player/dash_red_right.ogg";
@@ -91,6 +94,7 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
   this->jumpWallRight = this->load(assets, JUMP_WALL_RIGHT_PATH);
   this->jumpClimbLeft = this->load(assets, JUMP_CLIMB_LEFT_PATH);
   this->jumpClimbRight = this->load(assets, JUMP_CLIMB_RIGHT_PATH);
+  this->death = this->load(assets, DEATH_PATH);
   this->dashRedLeft = this->load(assets, DASH_RED_LEFT_PATH);
   this->dashRedRight = this->load(assets, DASH_RED_RIGHT_PATH);
   this->dashPinkLeft = this->load(assets, DASH_PINK_LEFT_PATH);
@@ -139,6 +143,8 @@ AudioClip *SoundListener::load(AssetManager &assets, const char *path) {
 
 void SoundListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
+  this->subscriptions.push_back(events.subscribe<PlayerDeadEvent>(
+      [this](const PlayerDeadEvent &event) { this->onPlayerDead(event); }));
   this->subscriptions.push_back(events.subscribe<PlayerJumpEvent>(
       [this](const PlayerJumpEvent &event) { this->onPlayerJump(event); }));
   this->subscriptions.push_back(events.subscribe<PlayerDashEvent>(
@@ -161,6 +167,14 @@ void SoundListener::subscribe(EventManager &events) {
       [this](const SnowWallLandEvent &event) {
         this->onSnowWallLand(event);
       }));
+}
+
+void SoundListener::onPlayerDead(const PlayerDeadEvent &) {
+  if (this->death == nullptr)
+    return;
+
+  this->audio.play(*this->death,
+                   AudioPlayOptions{.volume = DEATH_SFX_VOLUME});
 }
 
 void SoundListener::onPlayerDash(const PlayerDashEvent &event) {

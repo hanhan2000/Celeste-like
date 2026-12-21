@@ -32,6 +32,7 @@ constexpr float CAMERA_OFFSET_X_INTERVAL = 48.0f;
 constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
+constexpr float FALL_DEATH_MARGIN = 4.0f;
 
 void createObstacles(const LevelAsset &asset, Scene &scene,
                      std::vector<Obstacle *> &obstacles) {
@@ -189,11 +190,11 @@ std::vector<StaticRect> buildStaticShapes(
         std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
   }
 
-  // 当前规则：关卡覆盖区域之外视为实心，生成外圈一格碰撞。
+  // 关卡覆盖区域之外视为实心；左、上、右生成外圈碰撞，
+  // 底部留空，作为掉出房间的死亡区。
   left -= 1;
   top -= 1;
   right += 1;
-  bottom += 1;
 
   for (int row = top; row < bottom; row++) {
     for (int col = left; col < right; col++) {
@@ -220,6 +221,10 @@ void Level::applyClipRect(render::CanvasItem &item) {
 
 Level::Level(const LevelAsset &asset, Scene &scene, Player &player)
     : asset(asset), scene(scene) {
+  this->updateRespawnPoint(
+      {static_cast<float>(this->asset.getX()),
+       static_cast<float>(this->asset.getY() + this->asset.getHeight())});
+
   TextureAtlas *atlas =
       scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
   if (atlas == nullptr)
@@ -356,6 +361,16 @@ void Level::update(float dt, Player &player) {
   if (!this->active)
     return;
 
+  for (Car *car : this->cars)
+    car->update(dt);
+
+  if (!player.isDead() &&
+      player.getBody()->getBounds().min.getY() >
+          this->getBottom() + FALL_DEATH_MARGIN) {
+    player.die();
+    return;
+  }
+
   for (auto &obstacle : this->obstacles) {
     obstacle->checkTrigger(player);
     obstacle->update(dt);
@@ -411,6 +426,40 @@ void Level::setRenderOrder(int order) {
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }
+
+Vec2 Level::getSpawnPoint(const Vec2 &from) const {
+  const std::vector<Vec2> &spawns = this->asset.getSpawns();
+  if (spawns.empty())
+    return from;
+
+  Vec2 closest = spawns.front();
+  const Vec2 firstDelta = closest - from;
+  float bestDistance =
+      firstDelta.getX() * firstDelta.getX() +
+      firstDelta.getY() * firstDelta.getY();
+
+  for (const Vec2 &spawn : spawns) {
+    const Vec2 delta = spawn - from;
+    const float distance =
+        delta.getX() * delta.getX() + delta.getY() * delta.getY();
+
+    if (distance >= bestDistance)
+      continue;
+
+    closest = spawn;
+    bestDistance = distance;
+  }
+
+  return closest;
+}
+
+void Level::updateRespawnPoint(const Vec2 &from) {
+  this->respawnPoint = this->getSpawnPoint(from);
+}
+
+float Level::getBottom() const {
+  return static_cast<float>(this->asset.getY() + this->asset.getHeight());
+}
 
 Vec2 Level::getCameraOffset() const {
   return {this->asset.getCameraOffsetX() * CAMERA_OFFSET_X_INTERVAL,

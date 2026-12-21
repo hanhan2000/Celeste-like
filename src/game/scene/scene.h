@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/core/camera.h"
+#include "engine/event/event_manager.h"
 #include "engine/scene/scene.h"
 
 #include "game/scene/backdrop_painter.h"
@@ -21,6 +22,8 @@ class ParticlePresets;
 class ParticleListener;
 class ParticleCanvasItem;
 class SoundListener;
+class PlayerDeathEffectListener;
+class PlayerRespawnListener;
 
 class GameScene : public scene::Scene {
 private:
@@ -38,7 +41,11 @@ private:
   std::unique_ptr<ParticleListener> particleListener;
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
+  std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
+  std::unique_ptr<PlayerRespawnListener> playerRespawnListener;
+  event::EventManager::Subscription respawnSubscription;
 
+  void snapCameraToPlayer();
   void updateSaveLocation();
 
 public:

@@ -12,7 +12,9 @@
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
+#include "game/event/player_dead.h"
 #include "game/event/player_footstep.h"
+#include "game/event/player_respawn.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -37,6 +39,8 @@ PlayerHair::PlayerHair(AssetScope &assets) {
   this->hairTexture = assets.load<Texture>("entity/player/hair/hair0.png");
   this->bangsTexture = assets.load<Texture>("entity/player/hair/bangs0.png");
 }
+
+void PlayerHair::reset() { this->initialized = false; }
 
 void PlayerHair::update(float dt, const Vec2 &head, bool facingRight) {
   this->facingRight = facingRight;
@@ -211,6 +215,71 @@ PlayerAttribute &Player::getAttribute() {
 
 const PlayerAttribute &Player::getAttribute() const {
   return this->playerAttribute;
+}
+
+void Player::die() {
+  if (this->dead)
+    return;
+
+  this->dead = true;
+  this->controller.getVelocity() = {};
+  this->controller.setGravityScale(0.0f);
+  this->body->setEnabled(false);
+  this->setVisible(false);
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+
+  if (events != nullptr && this->level != nullptr)
+    events->emit(PlayerDeadEvent(*this, *this->level, this->getCenter()));
+}
+
+void Player::respawn(const Vec2 &foot) {
+  if (!this->dead || this->physics == nullptr)
+    return;
+
+  this->dead = false;
+  this->setDucking(false);
+  this->setVisible(true);
+
+  this->climbing = false;
+  this->climbMove = 0;
+  this->wallSlideDir = 0;
+  this->previousFrame = nullptr;
+  this->scale = {1.0f, 1.0f};
+
+  this->onTransition();
+
+  this->jumpGraceTimer = 0.0f;
+  this->dashCooldownTimer = 0.0f;
+  this->dashRefillCooldownTimer = 0.0f;
+  this->fastJump = false;
+
+  this->controller.setGravityScale(1.0f);
+  this->controller.setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
+
+  const Vec2 size = this->body->getBoundsSize();
+
+  this->controller.detach();
+  this->body->setEnabled(true);
+  this->body->setPosition(
+      {foot.getX() - size.getX() * .5f, foot.getY() - size.getY()});
+  this->controller.attach(*this->physics, *this->body);
+
+  this->renderPosition = this->body->getPosition();
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+  this->animator.setInitialState("idle");
+
+  if (this->hair != nullptr)
+    this->hair->reset();
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+
+  if (events != nullptr)
+    events->emit(PlayerRespawnEvent(*this));
 }
 
 void Player::onAttach() {
@@ -604,6 +673,9 @@ void Player::bind(InputContext &inputContext) {
 }
 
 void Player::update(float dt) {
+  if (this->dead)
+    return;
+
   this->updateTimers(dt);
   this->flash.update(dt);
   this->stateMachine.update(*this, dt);
@@ -624,6 +696,9 @@ void Player::updateScale(float dt) {
 }
 
 void Player::lastUpdate(float dt) {
+  if (this->dead)
+    return;
+
   this->hair->updateColor(dt, this->dashes,
                           this->getAttribute().getMaxDashes());
 
