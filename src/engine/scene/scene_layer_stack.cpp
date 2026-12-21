@@ -30,8 +30,7 @@ private:
   SceneLayerStack &stack;
 
 public:
-  explicit SceneLayerStackCanvasItem(SceneLayerStack &stack)
-      : stack(stack) {
+  explicit SceneLayerStackCanvasItem(SceneLayerStack &stack) : stack(stack) {
     this->setTopLevel(true);
     this->setLayer(UI_LAYER);
     this->setOrder(UI_ORDER);
@@ -43,14 +42,20 @@ public:
 SceneLayerStack::SceneLayerStack(Scene &scene, SceneContext &context)
     : scene(scene), inputRouter(context.getInputRouter()),
       assetManager(context.getAssets().getManager()) {
-  const ViewportConfig &config = context.getPresentation().viewport;
+  const RenderPresentation &presentation = context.getPresentation();
+  RenderSpace &screenSpace = this->scene.getScreenSpace();
 
   this->canvasItem = std::make_unique<SceneLayerStackCanvasItem>(*this);
-  this->canvasItem->attach(this->scene.getRenderSpace());
+  this->canvasItem->attach(screenSpace);
 
-  this->fade = std::make_unique<FadeTransition>(
-      this->scene.getRenderSpace(), UI_LAYER, UI_FADE_ORDER);
-  this->fade->setViewportSize(config.width, config.height);
+  this->fade =
+      std::make_unique<FadeTransition>(screenSpace, UI_LAYER, UI_FADE_ORDER);
+
+  const int fadeWidth = presentation.screen ? presentation.screen->width
+                                            : presentation.world.width;
+  const int fadeHeight = presentation.screen ? presentation.screen->height
+                                             : presentation.world.height;
+  this->fade->setViewportSize(fadeWidth, fadeHeight);
 }
 
 SceneLayerStack::~SceneLayerStack() {
@@ -120,10 +125,8 @@ bool SceneLayerStack::push(SceneLayerFactory factory,
   if (this->phase != Phase::Idle || !factory)
     return false;
 
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
-    std::unique_ptr<LayerInstance> instance =
-        this->createInstance(factory);
+  if (transition.fadeOutSeconds <= 0.0f && transition.fadeInSeconds <= 0.0f) {
+    std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
     if (instance == nullptr)
       return false;
 
@@ -133,8 +136,7 @@ bool SceneLayerStack::push(SceneLayerFactory factory,
 
   return this->beginTransition(
       transition, [this, factory = std::move(factory)] {
-        std::unique_ptr<LayerInstance> instance =
-            this->createInstance(factory);
+        std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
         if (instance != nullptr)
           this->activate(std::move(instance));
       });
@@ -145,10 +147,8 @@ bool SceneLayerStack::replace(SceneLayerFactory factory,
   if (this->phase != Phase::Idle || this->layers.empty() || !factory)
     return false;
 
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
-    std::unique_ptr<LayerInstance> instance =
-        this->createInstance(factory);
+  if (transition.fadeOutSeconds <= 0.0f && transition.fadeInSeconds <= 0.0f) {
+    std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
     if (instance == nullptr)
       return false;
 
@@ -158,10 +158,9 @@ bool SceneLayerStack::replace(SceneLayerFactory factory,
     return true;
   }
 
-  const bool started = this->beginTransition(
-      transition, [this, factory = std::move(factory)] {
-        std::unique_ptr<LayerInstance> instance =
-            this->createInstance(factory);
+  const bool started =
+      this->beginTransition(transition, [this, factory = std::move(factory)] {
+        std::unique_ptr<LayerInstance> instance = this->createInstance(factory);
         if (instance == nullptr) {
           if (!this->layers.empty())
             this->layers.back()->layer->onEnter();
@@ -182,15 +181,14 @@ bool SceneLayerStack::pop(SceneTransitionSpec transition) {
   if (this->phase != Phase::Idle || this->layers.empty())
     return false;
 
-  if (transition.fadeOutSeconds <= 0.0f &&
-      transition.fadeInSeconds <= 0.0f) {
+  if (transition.fadeOutSeconds <= 0.0f && transition.fadeInSeconds <= 0.0f) {
     this->layers.back()->layer->onBeginExit();
     this->removeTop();
     return true;
   }
 
-  const bool started = this->beginTransition(
-      transition, [this] { this->removeTop(); });
+  const bool started =
+      this->beginTransition(transition, [this] { this->removeTop(); });
   if (!started)
     return false;
 

@@ -29,9 +29,7 @@ Vec2 quadratic(const Vec2 &begin, const Vec2 &control, const Vec2 &end,
 
 } // namespace
 
-CurtainEffect::CurtainEffect(float screenWidth, float screenHeight,
-                             bool wipeIn)
-    : screenWidth(screenWidth), screenHeight(screenHeight), wipeIn(wipeIn) {
+CurtainEffect::CurtainEffect(bool wipeIn) : wipeIn(wipeIn) {
   this->setTopLevel(true);
   this->setLayer(CurtainEffect::LAYER);
   this->setOrder(0);
@@ -99,8 +97,9 @@ void CurtainEffect::draw(Canvas2D &canvas) {
   }
 
   const Color black = Color::fromHex(0x000000);
-  const float scaleX = this->screenWidth / DESIGN_WIDTH;
-  const float scaleY = this->screenHeight / DESIGN_HEIGHT;
+  const View2D &view = canvas.getView();
+  const float scaleX = view.size.getX() / DESIGN_WIDTH;
+  const float scaleY = view.size.getY() / DESIGN_HEIGHT;
 
   std::vector<Vertex2D> vertices;
   vertices.reserve(VERTEX_COUNT * 2);

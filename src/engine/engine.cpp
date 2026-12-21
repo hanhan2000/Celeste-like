@@ -130,8 +130,8 @@ int Engine::run() {
     if (scene != nullptr) {
       RenderViews views;
       scene->present(frame, views);
-      render->render(scene->getRenderSpace(), views,
-                     &this->sceneManager.getFrameOverlaySpace());
+      render->render(scene->getRenderSpace(), scene->getScreenSpace(),
+                     &this->sceneManager.getFrameOverlaySpace(), views);
     }
 
     render->endFrame();

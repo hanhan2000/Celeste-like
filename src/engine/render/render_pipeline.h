@@ -19,7 +19,6 @@ struct ViewportConfig;
 struct RenderContext {
   RenderSpace &space;
   const RenderViews &views;
-  RenderSpace *overlaySpace = nullptr;
   RenderTarget *finalTarget = nullptr;
   const ViewportConfig *viewport = nullptr;
   rhi::CommandList &commandList;

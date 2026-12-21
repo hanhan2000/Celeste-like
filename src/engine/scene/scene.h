@@ -33,6 +33,7 @@ private:
   service::ServiceHost services;
 
   render::RenderSpace renderSpace;
+  render::RenderSpace screenSpace;
   physics::PhysicsSpace physicsSpace;
 
   entity::EntityTracker entityTracker;
@@ -83,7 +84,6 @@ public:
   virtual void onUnload() {}
 
   void update(double dt) {
-    // 过场先于世界更新，剧本里的命令在本 tick 的 onUpdate 生效
     this->cutscenePlayer->update(static_cast<float>(dt));
     this->onUpdate(dt);
     this->layers->update(dt);
@@ -101,13 +101,23 @@ public:
     return this->renderSpace;
   }
 
+  render::RenderSpace &getScreenSpace() {
+    if (this->context == nullptr ||
+        !this->context->getPresentation().screen.has_value())
+      return this->renderSpace;
+
+    return this->screenSpace;
+  }
+
   physics::PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
   const physics::PhysicsSpace &getPhysicsSpace() const {
     return this->physicsSpace;
   }
 
   entity::EntityTracker &getTracker() { return this->entityTracker; }
-  const entity::EntityTracker &getTracker() const { return this->entityTracker; }
+  const entity::EntityTracker &getTracker() const {
+    return this->entityTracker;
+  }
 
   SceneLayerStack &getLayers() { return *this->layers; }
 

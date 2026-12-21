@@ -8,6 +8,7 @@
 #include "engine/service/service.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace celeste::rhi {
@@ -37,6 +38,9 @@ private:
   std::unique_ptr<Viewport> viewport;
   std::unique_ptr<RenderPipeline> activePipeline;
 
+  std::optional<ScreenCanvasConfig> screenConfig;
+  RenderTarget screenTarget;
+
   bool recording = false;
 
   std::string assetRoot;
@@ -54,8 +58,8 @@ public:
 
   bool setPresentation(const RenderPresentation &presentation);
 
-  void render(RenderSpace &space, const RenderViews &views,
-              RenderSpace *overlaySpace);
+  void render(RenderSpace &space, RenderSpace &screenSpace,
+              RenderSpace *frameOverlaySpace, const RenderViews &views);
   void endFrame();
 
   rhi::RenderDevice &getDevice();

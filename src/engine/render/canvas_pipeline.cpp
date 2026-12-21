@@ -2,7 +2,6 @@
 
 #include "engine/render/canvas_pass.h"
 #include "engine/render/composite_pass.h"
-#include "engine/render/overlay_pass.h"
 #include "engine/render/renderer2d.h"
 #include "engine/render/viewport.h"
 #include "engine/rhi/device.h"
@@ -31,7 +30,6 @@ bool Canvas2DPipeline::create(rhi::RenderDevice &device,
   if (!composite->create(device, this->assetRoot))
     return false;
   this->addPass(std::move(composite));
-  this->addPass(std::make_unique<OverlayPass>(this->renderer2D));
   return true;
 }
 

@@ -1,9 +1,11 @@
 #include "engine/render/render_service.h"
 
+#include "engine/render/canvas_pass.h"
 #include "engine/render/canvas_pipeline.h"
 #include "engine/render/forward_pipeline.h"
 #include "engine/render/render_pipeline.h"
 #include "engine/render/render_space.h"
+#include "engine/render/render_view.h"
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
 #include "engine/service/service_host.h"
@@ -66,6 +68,8 @@ bool RenderService::initialize(ServiceHost &host) {
 
 void RenderService::shutdown() {
   this->activePipeline.reset();
+  this->screenTarget.destroy();
+  this->screenConfig.reset();
   this->viewport.reset();
   this->renderer3D.destroy();
   this->renderer2D.destroy();
@@ -94,14 +98,26 @@ bool RenderService::setPresentation(const RenderPresentation &presentation) {
       this->viewport == nullptr)
     return false;
 
-  if (!this->viewport->init(*this->device, presentation.viewport))
+  if (!this->viewport->init(*this->device, presentation.world))
     return false;
+
+  this->screenConfig = presentation.screen;
+  if (this->screenConfig.has_value()) {
+    const RenderTargetConfig screenTargetConfig{
+        this->screenConfig->width, this->screenConfig->height,
+        RenderTargetFormat::RGBA8, false,
+        this->screenConfig->filter == ViewportConfig::Filter::LINEAR};
+    if (!this->screenTarget.create(*this->device, screenTargetConfig))
+      return false;
+  } else {
+    this->screenTarget.destroy();
+  }
 
   this->activePipeline = this->createPipeline(presentation);
   if (this->activePipeline == nullptr)
     return false;
 
-  if (!this->activePipeline->create(*this->device, presentation.viewport)) {
+  if (!this->activePipeline->create(*this->device, presentation.world)) {
     this->activePipeline.reset();
     return false;
   }
@@ -109,8 +125,9 @@ bool RenderService::setPresentation(const RenderPresentation &presentation) {
   return true;
 }
 
-void RenderService::render(RenderSpace &space, const RenderViews &views,
-                           RenderSpace *overlaySpace) {
+void RenderService::render(RenderSpace &space, RenderSpace &screenSpace,
+                           RenderSpace *frameOverlaySpace,
+                           const RenderViews &views) {
   if (this->viewport == nullptr || this->activePipeline == nullptr ||
       this->device == nullptr || this->commandList == nullptr)
     return;
@@ -123,13 +140,52 @@ void RenderService::render(RenderSpace &space, const RenderViews &views,
   this->commandList->begin();
   this->recording = true;
 
-  RenderContext context{space,
-                        views,
-                        overlaySpace,
-                        finalTarget,
-                        &this->viewport->getConfig(),
+  RenderContext context{space, views, finalTarget, &this->viewport->getConfig(),
                         *this->commandList};
   this->activePipeline->execute(context);
+
+  const ViewportConfig &world = this->viewport->getConfig();
+  RenderTarget *overlayTarget = finalTarget;
+  View2D overlayView{
+      {0.0f, 0.0f},
+      {static_cast<float>(world.width), static_cast<float>(world.height)}};
+  float overlayScale =
+      static_cast<float>(overlayTarget->getWidth()) / overlayView.size.getX();
+  bool overlayPixelSnap = world.pixelSnap;
+
+  if (this->screenConfig.has_value()) {
+    const ScreenCanvasConfig &screen = *this->screenConfig;
+
+    overlayTarget = &this->screenTarget;
+    overlayView.size = {static_cast<float>(screen.width),
+                        static_cast<float>(screen.height)};
+    overlayScale =
+        static_cast<float>(overlayTarget->getWidth()) / overlayView.size.getX();
+    overlayPixelSnap = screen.pixelSnap;
+
+    rhi::ClearDesc screenClear;
+    screenClear.color = true;
+    screenClear.r = 0.0f;
+    screenClear.g = 0.0f;
+    screenClear.b = 0.0f;
+    screenClear.a = 0.0f;
+    this->commandList->beginRenderTarget(this->screenTarget.getHandle(),
+                                         screenClear);
+    drawCanvasSpace(this->renderer2D, screenSpace, this->screenTarget,
+                    *this->commandList, overlayView, overlayScale,
+                    overlayPixelSnap);
+    this->commandList->endRenderTarget();
+  }
+
+  if (frameOverlaySpace == nullptr)
+    return;
+
+  this->commandList->beginRenderTarget(overlayTarget->getHandle(),
+                                       rhi::ClearDesc{});
+  drawCanvasSpace(this->renderer2D, *frameOverlaySpace, *overlayTarget,
+                  *this->commandList, overlayView, overlayScale,
+                  overlayPixelSnap);
+  this->commandList->endRenderTarget();
 }
 
 void RenderService::endFrame() {
@@ -168,6 +224,11 @@ void RenderService::endFrame() {
                          frameBufferHeight);
   this->renderer2D.drawFrame(*finalTarget, x, y, width, height);
   this->renderer2D.flush();
+
+  if (this->screenConfig.has_value()) {
+    this->renderer2D.drawFrame(this->screenTarget, x, y, width, height);
+    this->renderer2D.flush();
+  }
 
   this->commandList->endRenderTarget();
   this->commandList->end();

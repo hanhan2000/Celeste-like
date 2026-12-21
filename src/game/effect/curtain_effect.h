@@ -13,14 +13,12 @@ private:
   static constexpr int LAYER = 1000;
   static constexpr float DURATION = 0.5f;
 
-  float screenWidth = 0.0f;
-  float screenHeight = 0.0f;
   float elapsed = 0.0f;
   bool wipeIn = false;
   bool finished = false;
 
 public:
-  CurtainEffect(float screenWidth, float screenHeight, bool wipeIn);
+  explicit CurtainEffect(bool wipeIn);
 
   void update(double dt) override;
 

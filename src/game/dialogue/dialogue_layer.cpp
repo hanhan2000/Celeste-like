@@ -23,14 +23,13 @@ using namespace celeste::render;
 
 namespace {
 
-// GameScene 的逻辑分辨率是 320x180，以下尺寸由原版 1080p 对白布局按 1/6 烘焙
-constexpr float TEXTBOX_WIDTH = 1688.0f / 6.0f;
-constexpr float TEXTBOX_HEIGHT = 272.0f / 6.0f;
-constexpr float TEXTBOX_INNER_HEIGHT = 240.0f / 6.0f;
-constexpr float TEXTBOX_BOTTOM_MARGIN = 58.0f / 6.0f;
-// 世界前景深度最低到 -1000000，UI 必须更靠后
-constexpr int BOX_DEPTH = -2000000;
-constexpr int TEXT_DEPTH = -2000001;
+// 对白运行在独立的 1920x1080 屏幕空间画布上，使用原版 1080p 布局
+constexpr float TEXTBOX_WIDTH = 1688.0f;
+constexpr float TEXTBOX_HEIGHT = 272.0f;
+constexpr float TEXTBOX_INNER_HEIGHT = 240.0f;
+constexpr float TEXTBOX_BOTTOM_MARGIN = 58.0f;
+constexpr int BOX_DEPTH = 0;
+constexpr int TEXT_DEPTH = -1;
 const Color TEXT_COLOR = Color::fromHex(0xD3D3D3);
 
 struct BoxDesc {
@@ -43,9 +42,9 @@ struct BoxDesc {
 };
 
 constexpr BoxDesc BOX_DESCS[] = {
-    {"default", "ui/textbox/default.png", 281.0f, 45.0f, 0.0f, 0.0f},
-    {"granny", "ui/textbox/granny.png", 300.0f, 67.0f, -6.0f, -7.0f},
-    {"madeline", "ui/textbox/madeline.png", 300.0f, 67.0f, -5.0f, -5.0f},
+    {"default", "ui/textbox/default.png", 1688.0f, 272.0f, 0.0f, 0.0f},
+    {"granny", "ui/textbox/granny.png", 1800.0f, 402.0f, -36.0f, -42.0f},
+    {"madeline", "ui/textbox/madeline.png", 1800.0f, 402.0f, -30.0f, -30.0f},
 };
 
 std::size_t utf8Length(unsigned char first) {
@@ -194,7 +193,7 @@ DialogueLayer::DialogueLayer(std::vector<DialogueLine> entries)
     : entries(std::move(entries)) {}
 
 bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
-  this->font = context.getAssets().load<BitmapFont>("fonts/chinese_16.json");
+  this->font = context.getAssets().load<BitmapFont>("fonts/chinese.json");
   if (this->font == nullptr)
     return false;
 

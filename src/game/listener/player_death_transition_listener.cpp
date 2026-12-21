@@ -19,9 +19,8 @@ constexpr float DEATH_WAIT_RATIO = 0.65f;
 
 PlayerDeathTransitionListener::PlayerDeathTransitionListener(
     asset::AssetScope &assets, effect::ScreenEffects &screenEffects,
-    input::InputRouter &inputRouter, float screenWidth, float screenHeight)
-    : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter),
-      screenWidth(screenWidth), screenHeight(screenHeight) {}
+    input::InputRouter &inputRouter)
+    : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter) {}
 
 void PlayerDeathTransitionListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
@@ -39,7 +38,7 @@ script::Task PlayerDeathTransitionListener::run(Player &player, Level &level) {
   co_await script::wait(PlayerDeathEffect::DURATION * DEATH_WAIT_RATIO);
 
   auto *out = this->screenEffects.add<CurtainEffect>(
-      this->assets, this->screenWidth, this->screenHeight, false);
+      this->assets, false);
 
   if (out != nullptr) {
     co_await script::waitUntil([out] { return out->isFinished(); });
@@ -49,7 +48,7 @@ script::Task PlayerDeathTransitionListener::run(Player &player, Level &level) {
   player.respawn(level.getRespawnPoint());
 
   auto *in = this->screenEffects.add<CurtainEffect>(
-      this->assets, this->screenWidth, this->screenHeight, true);
+      this->assets, true);
 
   if (in != nullptr) {
     co_await script::waitUntil([in] { return in->isFinished(); });

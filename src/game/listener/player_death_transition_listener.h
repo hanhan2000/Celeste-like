@@ -26,9 +26,6 @@ private:
   effect::ScreenEffects &screenEffects;
   input::InputRouter &inputRouter;
 
-  float screenWidth = 0.0f;
-  float screenHeight = 0.0f;
-
   script::Task task;
   std::optional<input::InputRouter::Barrier> inputBarrier;
   std::vector<event::EventManager::Subscription> subscriptions;
@@ -38,8 +35,7 @@ private:
 public:
   PlayerDeathTransitionListener(asset::AssetScope &assets,
                                 effect::ScreenEffects &screenEffects,
-                                input::InputRouter &inputRouter,
-                                float screenWidth, float screenHeight);
+                                input::InputRouter &inputRouter);
 
   void subscribe(event::EventManager &events);
 

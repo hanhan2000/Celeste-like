@@ -56,7 +56,7 @@ bool GameScene::onLoad(SceneContext &context) {
   ParticleManager *particles = this->getService<ParticleManager>();
   EventManager *events = this->getService<EventManager>();
   AudioManager *audio = this->getService<AudioManager>();
-  const ViewportConfig &viewport = context.getPresentation().viewport;
+  const ViewportConfig &viewport = context.getPresentation().world;
 
   if (assets == nullptr || particles == nullptr || events == nullptr ||
       audio == nullptr)
@@ -115,13 +115,12 @@ bool GameScene::onLoad(SceneContext &context) {
   this->playerDeathEffectListener->subscribe(*events);
 
   this->screenEffects =
-      std::make_unique<effect::ScreenEffects>(this->getRenderSpace());
+      std::make_unique<effect::ScreenEffects>(this->getScreenSpace());
 
   this->playerDeathTransitionListener =
       std::make_unique<PlayerDeathTransitionListener>(
-          context.getAssets(), *this->screenEffects, context.getInputRouter(),
-          static_cast<float>(viewport.width),
-          static_cast<float>(viewport.height));
+          context.getAssets(), *this->screenEffects,
+          context.getInputRouter());
   this->playerDeathTransitionListener->subscribe(*events);
 
   this->respawnSubscription = events->subscribe<PlayerRespawnEvent>(

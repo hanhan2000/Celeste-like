@@ -5,7 +5,6 @@
 #include "engine/render/composite_pass.h"
 #include "engine/render/forward_pass.h"
 #include "engine/render/glow_pass.h"
-#include "engine/render/overlay_pass.h"
 #include "engine/render/renderer2d.h"
 #include "engine/render/renderer3d.h"
 #include "engine/render/viewport.h"
@@ -70,7 +69,6 @@ bool ForwardPipeline::create(rhi::RenderDevice &device,
   if (!composite->create(device, this->assetRoot))
     return false;
   this->addPass(std::move(composite));
-  this->addPass(std::make_unique<OverlayPass>(this->renderer2D));
   return true;
 }
 

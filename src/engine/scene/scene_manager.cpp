@@ -20,8 +20,8 @@ constexpr int FRAME_OVERLAY_LAYER = 1000;
 } // namespace
 
 SceneManager::SceneManager(Engine &engine) : engine(engine) {
-  this->fade = std::make_unique<FadeTransition>(
-      this->frameOverlaySpace, FRAME_OVERLAY_LAYER, 0);
+  this->fade = std::make_unique<FadeTransition>(this->frameOverlaySpace,
+                                                FRAME_OVERLAY_LAYER, 0);
 }
 
 SceneManager::~SceneManager() {
@@ -83,13 +83,17 @@ bool SceneManager::start(const RenderPresentation &presentation,
   if (instance == nullptr)
     return false;
 
-  if (!this->engine.getRenderService().setPresentation(instance->presentation)) {
+  if (!this->engine.getRenderService().setPresentation(
+          instance->presentation)) {
     this->destroyInstance(std::move(instance));
     return false;
   }
 
-  this->fade->setViewportSize(presentation.viewport.width,
-                              presentation.viewport.height);
+  const int fadeWidth = presentation.screen ? presentation.screen->width
+                                            : presentation.world.width;
+  const int fadeHeight = presentation.screen ? presentation.screen->height
+                                             : presentation.world.height;
+  this->fade->setViewportSize(fadeWidth, fadeHeight);
   this->fade->snapTo(0.0f);
   this->activate(std::move(instance));
   return true;
@@ -143,8 +147,7 @@ void SceneManager::update(float frameDelta) {
       return;
     }
 
-    if (!this->engine.getRenderService().setPresentation(
-            next->presentation)) {
+    if (!this->engine.getRenderService().setPresentation(next->presentation)) {
       if (this->current != nullptr)
         this->engine.getRenderService().setPresentation(
             this->current->presentation);
@@ -154,8 +157,14 @@ void SceneManager::update(float frameDelta) {
       return;
     }
 
-    this->fade->setViewportSize(next->presentation.viewport.width,
-                                next->presentation.viewport.height);
+    const RenderPresentation &nextPresentation = next->presentation;
+    const int fadeWidth = nextPresentation.screen
+                              ? nextPresentation.screen->width
+                              : nextPresentation.world.width;
+    const int fadeHeight = nextPresentation.screen
+                               ? nextPresentation.screen->height
+                               : nextPresentation.world.height;
+    this->fade->setViewportSize(fadeWidth, fadeHeight);
     this->destroyInstance(std::move(this->current));
     this->activate(std::move(next));
 

@@ -193,12 +193,18 @@ void TitleScene::startGame() {
   */
 
   RenderPresentation presentation;
-  presentation.viewport = ViewportConfig{
+  presentation.world = ViewportConfig{
       .width = 320,
       .height = 180,
       .pixelSnap = true,
       .fit = ViewportConfig::Fit::INTEGER_SCALE,
       .filter = ViewportConfig::Filter::NEAREST,
+  };
+  presentation.screen = ScreenCanvasConfig{
+      .width = 1920,
+      .height = 1080,
+      .pixelSnap = true,
+      .filter = ViewportConfig::Filter::LINEAR,
   };
   presentation.pipeline = RenderPipelineType::Canvas2D;
 

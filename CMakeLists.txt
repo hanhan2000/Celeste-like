@@ -97,8 +97,6 @@ add_library(engine STATIC
   src/engine/render/blur_pass.h
   src/engine/render/glow_pass.cpp
   src/engine/render/glow_pass.h
-  src/engine/render/overlay_pass.cpp
-  src/engine/render/overlay_pass.h
   src/engine/render/lighting.cpp
   src/engine/render/lighting.h
   src/engine/render/mesh.cpp

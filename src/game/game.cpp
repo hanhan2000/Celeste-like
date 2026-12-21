@@ -80,7 +80,7 @@ Game::Game() : Engine(makeConfig()) {
 
 void Game::onStartup() {
   RenderPresentation presentation;
-  presentation.viewport = ViewportConfig{
+  presentation.world = ViewportConfig{
       .width = 1920,
       .height = 1080,
       .pixelSnap = true,
