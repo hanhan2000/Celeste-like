@@ -42,6 +42,8 @@ public:
     return raw;
   }
 
+  void remove(ScreenEffect &effect);
+
   void update(double dt);
 };
 

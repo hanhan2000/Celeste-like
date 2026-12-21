@@ -60,6 +60,7 @@ add_library(engine STATIC
   src/engine/rhi/opengl/opengl_command_list.h
   src/engine/rhi/opengl/opengl_command_list.cpp
   src/engine/render/color.h
+  src/engine/render/vertex2d.h
   src/engine/render/renderer2d.cpp
   src/engine/render/renderer2d.h
   src/engine/render/renderer3d.cpp
@@ -324,8 +325,8 @@ add_executable(Celeste-like
   src/game/listener/particle_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
-  src/game/listener/player_respawn_listener.cpp
-  src/game/listener/player_respawn_listener.h
+  src/game/listener/player_death_transition_listener.cpp
+  src/game/listener/player_death_transition_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
@@ -379,8 +380,12 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/snowfall.cpp
+  src/game/effect/snowfall.h
   src/game/effect/granny_hahaha.cpp
   src/game/effect/granny_hahaha.h
+  src/game/effect/curtain_effect.cpp
+  src/game/effect/curtain_effect.h
   src/game/effect/player_death_effect.cpp
   src/game/effect/player_death_effect.h
 

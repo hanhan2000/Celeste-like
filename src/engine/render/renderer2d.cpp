@@ -27,7 +27,7 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->shader.getHandle();
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(Vertex2D),
+      rhi::VertexLayout{sizeof(GpuVertex2D),
                         {
                             {0, rhi::VertexFormat::Float2, 0},
                             {1, rhi::VertexFormat::Float2, 8},
@@ -46,7 +46,7 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   pipelineDesc.blend = rhi::BlendMode::Additive;
   this->additivePipeline = device.createPipeline(pipelineDesc);
 
-  const rhi::BufferDesc vertexDesc{MAX_VERTICES * sizeof(Vertex2D),
+  const rhi::BufferDesc vertexDesc{MAX_VERTICES * sizeof(GpuVertex2D),
                                    rhi::BufferUsage::Vertex, true};
   this->vertexBuffer = device.createBuffer(vertexDesc, nullptr);
   const rhi::BufferDesc indexDesc{MAX_INDICES * sizeof(uint32_t),
@@ -180,7 +180,7 @@ void Renderer2D::flush() {
 
   rhi::CommandList &commandList = *this->commandList;
   commandList.updateBuffer(this->vertexBuffer, 0, this->vertices.data(),
-                           this->vertices.size() * sizeof(Vertex2D));
+                           this->vertices.size() * sizeof(GpuVertex2D));
   commandList.updateBuffer(this->indexBuffer, 0, this->indices.data(),
                            this->indices.size() * sizeof(uint32_t));
 
@@ -241,6 +241,25 @@ void Renderer2D::drawRect(float x, float y, float width, float height,
                           const Color &color, int depth) {
   this->pushQuad(this->whiteTexture, this->whiteSampler, x, y, width, height,
                  0.0f, 0.0f, 1.0f, 1.0f, color, depth);
+}
+
+void Renderer2D::drawTriangles(std::span<const Vertex2D> vertices, int depth) {
+  if (vertices.empty() || vertices.size() % 3 != 0)
+    return;
+
+  this->ensureCapacity(vertices.size(), vertices.size());
+  this->pushBatch(this->whiteTexture, this->whiteSampler, depth);
+
+  const uint32_t base = static_cast<uint32_t>(this->vertices.size());
+
+  for (const Vertex2D &vertex : vertices) {
+    this->vertices.push_back(
+        {vertex.position.getX(), vertex.position.getY(), 0.0f, 0.0f,
+         vertex.color.r, vertex.color.g, vertex.color.b, vertex.color.a});
+  }
+
+  for (std::size_t i = 0; i < vertices.size(); ++i)
+    this->indices.push_back(base + static_cast<uint32_t>(i));
 }
 
 void Renderer2D::drawFrame(const RenderTarget &target, float x, float y,

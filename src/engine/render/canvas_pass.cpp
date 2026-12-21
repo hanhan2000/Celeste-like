@@ -28,9 +28,18 @@ void drawCanvasSpace(Renderer2D &renderer, RenderSpace &space,
                    });
 
   Canvas2D canvas(renderer, renderScale, pixelSnap, view);
+  int currentLayer = 0;
+  bool hasLayer = false;
+
   for (CanvasItem *item : items) {
     if (item == nullptr || !item->isVisible())
       continue;
+
+    if (hasLayer && item->getLayer() != currentLayer)
+      renderer.flush();
+
+    currentLayer = item->getLayer();
+    hasLayer = true;
 
     renderer.setBlendMode(item->getBlendMode());
 

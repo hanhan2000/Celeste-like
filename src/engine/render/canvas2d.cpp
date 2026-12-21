@@ -165,6 +165,23 @@ void Canvas2D::drawRect(float x, float y, float width, float height,
                           height * this->current.scaleY, tint, depth);
 }
 
+void Canvas2D::drawTriangles(std::span<const Vertex2D> vertices, int depth) {
+  if (vertices.empty() || vertices.size() % 3 != 0)
+    return;
+
+  std::vector<Vertex2D> transformed;
+  transformed.reserve(vertices.size());
+
+  for (const Vertex2D &vertex : vertices) {
+    transformed.push_back(Vertex2D{
+        {this->toScreenX(vertex.position.getX()),
+         this->toScreenY(vertex.position.getY())},
+        vertex.color.withAlpha(vertex.color.a * this->current.alpha)});
+  }
+
+  this->renderer.drawTriangles(transformed, depth);
+}
+
 void Canvas2D::drawString(const BitmapFont &font, const std::string &text,
                           float x, float y, const Color &color, int depth) {
   float penX = x;

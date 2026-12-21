@@ -3,7 +3,9 @@
 #include "engine/asset/texture.h"
 #include "engine/render/color.h"
 #include "engine/render/render_view.h"
+#include "engine/render/vertex2d.h"
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -71,6 +73,8 @@ public:
 
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
+
+  void drawTriangles(std::span<const Vertex2D> vertices, int depth = 0);
 
   void drawString(const asset::BitmapFont &font, const std::string &text,
                   float x, float y, const Color &color = Color::WHITE,

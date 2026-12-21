@@ -3,10 +3,12 @@
 #include "engine/render/blend_mode.h"
 #include "engine/render/color.h"
 #include "engine/render/shader.h"
+#include "engine/render/vertex2d.h"
 #include "engine/rhi/types.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -31,7 +33,7 @@ private:
     bool operator==(const ClipState &other) const = default;
   };
 
-  struct Vertex2D {
+  struct GpuVertex2D {
     float x, y;
     float u, v;
     float r, g, b, a;
@@ -58,7 +60,7 @@ private:
   rhi::SamplerHandle whiteSampler;
   rhi::CommandList *commandList = nullptr;
 
-  std::vector<Vertex2D> vertices;
+  std::vector<GpuVertex2D> vertices;
   std::vector<uint32_t> indices;
   std::vector<Batch2D> batches;
 
@@ -102,6 +104,8 @@ public:
 
   void drawRect(float x, float y, float width, float height,
                 const Color &color = Color::WHITE, int depth = 0);
+
+  void drawTriangles(std::span<const Vertex2D> vertices, int depth = 0);
 
   void drawFrame(const RenderTarget &target, float x, float y, float width,
                  float height, int depth = 0);
