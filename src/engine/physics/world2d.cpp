@@ -4,7 +4,6 @@
 #include "engine/physics/collision2d.h"
 #include "engine/physics/collision_interaction.h"
 #include "engine/physics/contact_modifier.h"
-#include "engine/physics/custom_physics.h"
 
 #include <algorithm>
 #include <cmath>
@@ -197,8 +196,6 @@ void PhysicsWorld2D::step(float dt) {
     if (controller != nullptr)
       controller->step(dt);
   }
-
-  this->applyCustomPhysics(dt);
 
   for (Body2D *body : this->bodies) {
     if (body == nullptr || !body->enabled || body->mode != BodyMode::Dynamic)
@@ -452,22 +449,6 @@ void PhysicsWorld2D::step(float dt) {
   this->activeContacts = std::move(current);
 
   this->refreshBroadphase();
-}
-
-void PhysicsWorld2D::applyCustomPhysics(float dt) {
-  for (Body2D *body : this->bodies) {
-    if (body == nullptr || !body->enabled)
-      continue;
-    if (body->mode == BodyMode::Static || body->externallyDriven)
-      continue;
-    if (body->customPhysicsCallbacks.empty())
-      continue;
-
-    for (CustomPhysicsCallback2D *callback : body->customPhysicsCallbacks) {
-      if (callback != nullptr)
-        callback->applyCustomPhysics(*this, *body, dt);
-    }
-  }
 }
 
 void PhysicsWorld2D::modifyContacts(float dt) {

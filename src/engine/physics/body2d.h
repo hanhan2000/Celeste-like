@@ -3,13 +3,11 @@
 #include "engine/physics/collider2d.h"
 
 #include <deque>
-#include <vector>
 
 namespace celeste::physics {
 
 class PhysicsWorld2D;
 class Collider2D;
-class CustomPhysicsCallback2D;
 
 class Body2D {
   friend class Collider2D;
@@ -41,7 +39,6 @@ private:
 
   CollisionFilter filter;
   std::deque<Collider2D> colliders;
-  std::vector<CustomPhysicsCallback2D *> customPhysicsCallbacks;
 
   void markDirty();
 
@@ -120,13 +117,6 @@ public:
 
   void applyForce(const math::Vec2 &force);
   void applyImpulse(const math::Vec2 &impulse);
-
-  void addCustomPhysics(CustomPhysicsCallback2D &callback);
-  void removeCustomPhysics(CustomPhysicsCallback2D &callback);
-  const std::vector<CustomPhysicsCallback2D *> &
-  getCustomPhysicsCallbacks() const {
-    return this->customPhysicsCallbacks;
-  }
 
 private:
   void integratePosition(float dt);

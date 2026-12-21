@@ -16,6 +16,7 @@ class Level;
 class Car : public entity::PhysicsEntity2D {
 private:
   Level *level = nullptr;
+  physics::PhysicsWorld2D *world = nullptr;
 
   OneWayPlatformInteraction2D oneWay;
 
@@ -23,10 +24,16 @@ private:
   asset::Subtexture wheelsFrame;
   asset::Subtexture barrierFrame;
 
+  math::Vec2 anchor;
+  int dipPixels = 0;
+  float recovery = 0.0f;
+  bool hadRider = false;
+
 public:
   Car(const math::Vec2 &position, Level &level);
 
   void onAttach() override;
+  void update(float dt) override;
 
   void activate(physics::PhysicsWorld2D &world);
   void deactivate();

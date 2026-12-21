@@ -139,7 +139,6 @@ add_library(engine STATIC
   src/engine/physics/listeners.cpp
   src/engine/physics/collision_interaction.h
   src/engine/physics/contact_modifier.h
-  src/engine/physics/custom_physics.h
   src/engine/physics/world2d.cpp
   src/engine/physics/world2d.h
   src/engine/physics/world3d.cpp
@@ -305,6 +304,8 @@ add_executable(Celeste-like
   src/game/event/player_jump.h
   src/game/event/player_duck.h
   src/game/event/player_footstep.h
+  src/game/event/player_dead.h
+  src/game/event/player_respawn.h
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
@@ -312,6 +313,10 @@ add_executable(Celeste-like
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
+  src/game/listener/player_death_effect_listener.cpp
+  src/game/listener/player_death_effect_listener.h
+  src/game/listener/player_respawn_listener.cpp
+  src/game/listener/player_respawn_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
@@ -365,6 +370,8 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/player_death_effect.cpp
+  src/game/effect/player_death_effect.h
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h

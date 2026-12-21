@@ -2,7 +2,6 @@
 
 #include "engine/physics/body2d.h"
 #include "engine/physics/broadphase.h"
-#include "engine/physics/collision2d.h"
 #include "engine/physics/listeners.h"
 #include "engine/physics/queries.h"
 
@@ -50,7 +49,6 @@ private:
   void addController(CharacterController2D *controller);
   void removeController(CharacterController2D *controller);
 
-  void applyCustomPhysics(float dt);
   void modifyContacts(float dt);
 
 public:
