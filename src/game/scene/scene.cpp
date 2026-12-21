@@ -96,10 +96,11 @@ bool GameScene::onLoad(SceneContext &context) {
       .width = 320,
       .height = 180,
       .pixelSnap = true,
-      .fit = render::ViewportConfig::Fit::INTEGER_SCALE,
+      .fit = render::ViewportConfig::Fit::CONTINUOUS,
       .filter = render::ViewportConfig::Filter::NEAREST,
   };
   view.view2D = render::View2D{{0.0f, 0.0f}, {320.0f, 180.0f}};
+  view.renderMode = render::ViewRenderMode::LOGICAL;
   view.settings.render3D = false;
 
   for (int layerIndex = static_cast<int>(GameRenderLayer::Background);

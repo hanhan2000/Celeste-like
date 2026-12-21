@@ -5,6 +5,7 @@
 #include "engine/rhi/device.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 namespace celeste::render {
@@ -72,32 +73,28 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
   const PixelRect outputRect{0.0f, 0.0f, static_cast<float>(output.width),
                              static_cast<float>(output.height)};
 
+  std::vector<PixelRect> viewPresentRects(frame.views.size());
+  for (std::size_t i = 0; i < frame.views.size(); ++i)
+    viewPresentRects[i] =
+        getPresentRect(frame.views[i].viewport, outputRect);
+
   for (std::size_t i = 0; i < frame.views.size(); ++i) {
     const ViewPacket &view = frame.views[i];
     if (view.worldIndex < 0 ||
         static_cast<std::size_t>(view.worldIndex) >= frame.worlds.size())
       continue;
 
-    int renderPixelScale = 1;
-    const PixelRect viewDestination =
-        getPresentRect(view.viewport, outputRect);
-    if (view.viewport.pixelSnap && view.viewport.width > 0 &&
-        view.viewport.height > 0 && viewDestination.width > 0.0f &&
-        viewDestination.height > 0.0f) {
-      const float scaleX =
-          viewDestination.width / static_cast<float>(view.viewport.width);
-      const float scaleY =
-          viewDestination.height / static_cast<float>(view.viewport.height);
-      const int roundedX = static_cast<int>(std::lround(scaleX));
-      const int roundedY = static_cast<int>(std::lround(scaleY));
-      if (roundedX >= 1 && roundedX == roundedY &&
-          std::fabs(scaleX - static_cast<float>(roundedX)) < 0.01f &&
-          std::fabs(scaleY - static_cast<float>(roundedY)) < 0.01f)
-        renderPixelScale = roundedX;
+    int width = view.viewport.width;
+    int height = view.viewport.height;
+    if (view.renderMode == ViewRenderMode::PRESENTATION) {
+      width = static_cast<int>(std::lround(viewPresentRects[i].width));
+      height = static_cast<int>(std::lround(viewPresentRects[i].height));
+    } else if (view.renderMode == ViewRenderMode::FIXED_SCALE) {
+      width = static_cast<int>(
+          std::lround(static_cast<float>(width) * view.renderScale));
+      height = static_cast<int>(
+          std::lround(static_cast<float>(height) * view.renderScale));
     }
-
-    const int width = view.viewport.width * renderPixelScale;
-    const int height = view.viewport.height * renderPixelScale;
     if (width <= 0 || height <= 0)
       continue;
 
@@ -407,16 +404,12 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
     const PixelRect outputRect{0.0f, 0.0f, static_cast<float>(out.width),
                                static_cast<float>(out.height)};
 
-    std::vector<PixelRect> viewRects(framePacket.views.size());
-    for (std::size_t i = 0; i < framePacket.views.size(); ++i)
-      viewRects[i] = getPresentRect(framePacket.views[i].viewport, outputRect);
-
     for (std::size_t i = 0; i < framePacket.views.size(); ++i) {
       if (!viewResults[i].color)
         continue;
 
       const RenderTargetRef &source = ctx.getTarget(viewResults[i].color);
-      const PixelRect &destination = viewRects[i];
+      const PixelRect &destination = viewPresentRects[i];
       if (destination.width <= 0.0f || destination.height <= 0.0f)
         continue;
 
@@ -474,8 +467,10 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
 
       const PixelRect *layout = nullptr;
       if (layer.layoutView >= 0 &&
-          static_cast<std::size_t>(layer.layoutView) < viewRects.size())
-        layout = &viewRects[static_cast<std::size_t>(layer.layoutView)];
+          static_cast<std::size_t>(layer.layoutView) <
+              viewPresentRects.size())
+        layout =
+            &viewPresentRects[static_cast<std::size_t>(layer.layoutView)];
 
       const PixelRect destination =
           layout != nullptr ? getPresentRect(layer.viewport, *layout)

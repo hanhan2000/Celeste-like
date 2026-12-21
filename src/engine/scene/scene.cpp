@@ -81,6 +81,8 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
     ViewPacket viewPacket;
     viewPacket.worldIndex = worldIndex;
     viewPacket.viewport = view.viewport;
+    viewPacket.renderMode = view.renderMode;
+    viewPacket.renderScale = view.renderScale;
     viewPacket.view2D = renderView;
     viewPacket.view3D = view.view3D;
     viewPacket.zoom = renderZoom;

@@ -21,6 +21,12 @@ struct RenderSettings {
   bool render3D = true;
 };
 
+enum class ViewRenderMode {
+  LOGICAL,
+  PRESENTATION,
+  FIXED_SCALE,
+};
+
 enum class ViewLayerSource {
   Scene3D,
   Canvas,
@@ -37,6 +43,8 @@ struct ViewLayer {
 struct WorldView {
   RenderWorld *world = nullptr;
   ViewportConfig viewport;
+  ViewRenderMode renderMode = ViewRenderMode::LOGICAL;
+  float renderScale = 1.0f;
   View2D view2D;
   View3D view3D;
   ViewZoom zoom;
@@ -74,6 +82,8 @@ struct ViewPacket {
   int worldIndex = -1;
 
   ViewportConfig viewport;
+  ViewRenderMode renderMode = ViewRenderMode::LOGICAL;
+  float renderScale = 1.0f;
   View2D view2D;
   View3D view3D;
   ViewZoom zoom;

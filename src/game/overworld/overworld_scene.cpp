@@ -73,6 +73,7 @@ bool OverworldScene::onLoad(SceneContext &context) {
       .filter = ViewportConfig::Filter::LINEAR,
   };
   view.view2D = View2D{{0.0f, 0.0f}, {1920.0f, 1080.0f}};
+  view.renderMode = ViewRenderMode::PRESENTATION;
   view.settings.render3D = true;
 
   ViewLayer scene3D;
