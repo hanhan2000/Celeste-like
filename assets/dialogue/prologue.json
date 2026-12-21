@@ -1,4 +1,12 @@
 {
+  "CH0_INTRO": {
+    "anchor": "top",
+    "entries": [
+      { "text": "就是这样，{+MADELINE}。" },
+      { "text": "只需呼吸。" },
+      { "text": "为什么你这么紧张？" }
+    ]
+  },
   "CH0_GRANNY": {
     "anchor": "top",
     "entries": [

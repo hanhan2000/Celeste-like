@@ -456,6 +456,8 @@ add_executable(Celeste-like
   src/game/scene/scene.h
   src/game/scene/ui_config.h
   src/game/scene/ui_draw.h
+  src/game/scene/intro/intro_vignette_scene.cpp
+  src/game/scene/intro/intro_vignette_scene.h
   src/game/scene/title/assist_mode_panel.cpp
   src/game/scene/title/assist_mode_panel.h
   src/game/scene/title/logo_layer.cpp
