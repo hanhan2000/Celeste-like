@@ -30,8 +30,7 @@ private:
   std::unique_ptr<SceneInstance> pending;
   bool preparing = false;
 
-  std::unique_ptr<SceneInstance>
-  createInstance(const SceneFactory &factory);
+  std::unique_ptr<SceneInstance> createInstance(const SceneFactory &factory);
   void destroyInstance(std::unique_ptr<SceneInstance> instance);
   void activate(std::unique_ptr<SceneInstance> instance);
 
@@ -46,16 +45,12 @@ public:
 
   void stop();
 
-  // 创建并加载下一个场景；成功后当前场景停止推进和接收输入，等待 commit。
   bool requestChange(SceneFactory factory);
 
-  // 仅在场景回调之外调用，完成待处理场景切换。
   void commit();
 
-  // 推进活跃场景一个固定步。
   void step(double dt);
 
-  // 构建完整渲染帧。
   void buildFrame(const core::FrameInfo &frame,
                   render::RenderFramePacket &packet);
 

@@ -102,22 +102,18 @@ public:
 
   virtual void onUnload() {}
 
-  // 固定步唯一入口：由 SceneManager 每个固定步调用。
   void step(double dt);
 
   virtual void onUpdate(double dt) = 0;
 
   virtual void postPhysics(double) {}
 
-  // 只更新表现态：相机、插值、动画、视图参数。
   virtual void present(const core::FrameInfo &frame) = 0;
 
-  // 每帧唯一入口：先更新表现态，再提取 CPU 渲染数据。
   void buildFrame(const core::FrameInfo &frame,
                   render::RenderFramePacket &packet);
 
 private:
-  // Game Thread 上提取 CPU 渲染数据，渲染线程不会读取场景对象。
   void extractFrame(render::RenderFramePacket &packet) const;
 
 public:
@@ -137,9 +133,7 @@ public:
   const render::CanvasLayer &getUiLayer() const { return this->uiLayer; }
 
   std::vector<render::WorldView> &getViews() { return this->views; }
-  const std::vector<render::WorldView> &getViews() const {
-    return this->views;
-  }
+  const std::vector<render::WorldView> &getViews() const { return this->views; }
 
   physics::PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
   const physics::PhysicsSpace &getPhysicsSpace() const {

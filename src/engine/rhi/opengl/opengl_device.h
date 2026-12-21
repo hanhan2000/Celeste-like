@@ -113,26 +113,37 @@ public:
   void submit(CommandList &commandList, FenceHandle fence) override;
 
   FenceHandle createFence() override;
+
   void destroyFence(FenceHandle fence) override;
-  bool waitFence(FenceHandle fence,
-                 uint64_t timeoutNanoseconds) override;
+
+  bool waitFence(FenceHandle fence, uint64_t timeoutNanoseconds) override;
+
   bool isFenceSignaled(FenceHandle fence) override;
 
   SwapChainHandle createSwapChain(const SwapChainDesc &desc) override;
+
   void destroySwapChain(SwapChainHandle handle) override;
+
   RenderTargetHandle
   getSwapChainRenderTarget(SwapChainHandle handle) const override;
+
   bool beginFrame(SwapChainHandle handle) override;
-  void resizeSwapChain(SwapChainHandle handle, int width,
-                       int height) override;
+
+  void resizeSwapChain(SwapChainHandle handle, int width, int height) override;
   void present(SwapChainHandle handle) override;
 
   OpenGLBuffer *findBuffer(BufferHandle handle);
+
   OpenGLTexture *findTexture(TextureHandle handle);
+
   OpenGLSampler *findSampler(SamplerHandle handle);
+
   OpenGLPipeline *findPipeline(PipelineHandle handle);
+
   OpenGLRenderTarget *findRenderTarget(RenderTargetHandle handle);
+
   GLuint getPushConstantBuffer() const { return this->pushConstantBuffer; }
+
   GLuint getScratchVao() const { return this->scratchVao; }
 };
 
