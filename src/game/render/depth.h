@@ -19,6 +19,7 @@ enum class GameDepth : int {
   WireAbove = -8500,
   FlutterBird = -9999,
   MapForegroundTerrain = -10000,
+  FlutterBirdFlying = -10001,
   Pavement = -10001,
   MapForegroundDecals = -10500,
   SnowWall = -10501,

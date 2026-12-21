@@ -197,6 +197,7 @@ add_library(engine STATIC
   src/engine/animation/animation_player.h
   src/engine/animation/animation_state.h
   src/engine/entity/entity.h
+  src/engine/entity/entity_tracker.h
   src/engine/entity/entity2d.cpp
   src/engine/entity/entity2d.h
   src/engine/entity/entity3d.cpp

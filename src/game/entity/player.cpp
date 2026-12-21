@@ -1,6 +1,5 @@
 #include "game/entity/player.h"
 
-#include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
 #include "engine/input/action.h"
@@ -167,8 +166,8 @@ void PlayerHair::draw(Canvas2D &canvas, int depth,
       canvas.push(centerX * 2.0f, 0.0f, -1.0f, 1.0f);
     }
 
-    canvas.draw(*texture, node.getX() - width * .5f,
-                node.getY() - height * .5f, width, height, this->color, depth);
+    canvas.draw(*texture, node.getX() - width * .5f, node.getY() - height * .5f,
+                width, height, this->color, depth);
 
     if (flip)
       canvas.pop();
@@ -209,9 +208,7 @@ Player::Player() {
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
 
-PlayerAttribute &Player::getAttribute() {
-  return this->playerAttribute;
-}
+PlayerAttribute &Player::getAttribute() { return this->playerAttribute; }
 
 const PlayerAttribute &Player::getAttribute() const {
   return this->playerAttribute;
@@ -295,14 +292,10 @@ void Player::onAttach() {
 
   this->hair = std::make_unique<PlayerHair>(assets);
 
-  Animation *idle =
-      assets.load<Animation>("animation/player/idle.json");
-  Animation *lookup =
-      assets.load<Animation>("animation/player/lookup.json");
-  Animation *run =
-      assets.load<Animation>("animation/player/runFast.json");
-  Animation *push =
-      assets.load<Animation>("animation/player/push.json");
+  Animation *idle = assets.load<Animation>("animation/player/idle.json");
+  Animation *lookup = assets.load<Animation>("animation/player/lookup.json");
+  Animation *run = assets.load<Animation>("animation/player/runFast.json");
+  Animation *push = assets.load<Animation>("animation/player/push.json");
   Animation *jumpSlow =
       assets.load<Animation>("animation/player/jumpSlow.json");
   Animation *jumpFast =
@@ -311,16 +304,13 @@ void Player::onAttach() {
       assets.load<Animation>("animation/player/fallSlow.json");
   Animation *fallFast =
       assets.load<Animation>("animation/player/fallFast.json");
-  Animation *dash =
-      assets.load<Animation>("animation/player/dash.json");
+  Animation *dash = assets.load<Animation>("animation/player/dash.json");
   Animation *wallSlide =
       assets.load<Animation>("animation/player/wallSlide.json");
-  Animation *climbUp =
-      assets.load<Animation>("animation/player/climbUp.json");
+  Animation *climbUp = assets.load<Animation>("animation/player/climbUp.json");
   Animation *dangling =
       assets.load<Animation>("animation/player/dangling.json");
-  Animation *duck =
-      assets.load<Animation>("animation/player/duck.json");
+  Animation *duck = assets.load<Animation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
   this->animator.addState({"lookup", lookup});
@@ -892,8 +882,8 @@ void Player::setDucking(bool value) {
       this->ducking ? Player::DUCK_BODY_HEIGHT : Player::BODY_HEIGHT;
 
   this->body->clearColliders();
-  this->body->addBoxColliderFromTopLeft(
-      {Player::BODY_WIDTH, height}, {0.0f, Player::BODY_HEIGHT - height});
+  this->body->addBoxColliderFromTopLeft({Player::BODY_WIDTH, height},
+                                        {0.0f, Player::BODY_HEIGHT - height});
 }
 
 bool Player::canUnduck() const {

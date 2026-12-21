@@ -11,7 +11,9 @@ class Level;
 class PlayerDeadEvent final : public event::Event {
 private:
   Player &player;
+
   Level &level;
+
   math::Vec2 center;
 
 public:
@@ -19,7 +21,9 @@ public:
       : player(player), level(level), center(center) {}
 
   Player &getPlayer() const { return this->player; }
+
   Level &getLevel() const { return this->level; }
+
   const math::Vec2 &getCenter() const { return this->center; }
 };
 

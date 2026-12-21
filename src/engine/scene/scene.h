@@ -3,6 +3,7 @@
 #include "engine/core/frame_info.h"
 #include "engine/cutscene/cutscene_player.h"
 #include "engine/entity/entity.h"
+#include "engine/entity/entity_tracker.h"
 #include "engine/physics/physics_space.h"
 #include "engine/render/render_space.h"
 #include "engine/render/render_view.h"
@@ -34,6 +35,7 @@ private:
   render::RenderSpace renderSpace;
   physics::PhysicsSpace physicsSpace;
 
+  entity::EntityTracker entityTracker;
   std::vector<std::unique_ptr<entity::Entity>> entities;
   std::unique_ptr<SceneLayerStack> layers;
   std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
@@ -66,6 +68,7 @@ public:
     T *raw = entity.get();
 
     this->entities.push_back(std::move(entity));
+    this->entityTracker.track(*raw);
     static_cast<entity::Entity &>(*raw).bind(*this);
 
     return *raw;
@@ -103,6 +106,9 @@ public:
     return this->physicsSpace;
   }
 
+  entity::EntityTracker &getTracker() { return this->entityTracker; }
+  const entity::EntityTracker &getTracker() const { return this->entityTracker; }
+
   SceneLayerStack &getLayers() { return *this->layers; }
 
   bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
@@ -118,7 +124,10 @@ public:
 protected:
   SceneContext &getContext() const { return *this->context; }
 
-  void clearEntities() { this->entities.clear(); }
+  void clearEntities() {
+    this->entityTracker.clear();
+    this->entities.clear();
+  }
 
   template <typename T, typename... Args> T &addService(Args &&...args) {
     return this->services.add<T>(std::forward<Args>(args)...);

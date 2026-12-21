@@ -1,6 +1,5 @@
 #include "game/map/level.h"
 
-#include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
 #include "engine/render/canvas_item.h"
@@ -60,13 +59,13 @@ void createObstacles(const LevelAsset &asset, Scene &scene,
 
 void createDecorators(const LevelAsset &asset, Scene &scene,
                       const TextureAtlas &textureAtlas,
-                      std::vector<Decorator *> &decorators) {
+                      std::vector<Decorator *> &decorators, Level &level) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name == "flutterbird") {
       const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
                           static_cast<float>(asset.getY()) + entity.y};
 
-      auto &bird = scene.createEntity<FlutterBird>(position);
+      auto &bird = scene.createEntity<FlutterBird>(position, level);
       decorators.push_back(&bird);
       continue;
     }
@@ -97,8 +96,8 @@ void createDecorators(const LevelAsset &asset, Scene &scene,
   }
 }
 
-void createCars(const LevelAsset &asset, Scene &scene,
-                std::vector<Car *> &cars, Level &level) {
+void createCars(const LevelAsset &asset, Scene &scene, std::vector<Car *> &cars,
+                Level &level) {
   for (const EntityData &entity : asset.getEntities()) {
     if (entity.name != "introCar")
       continue;
@@ -169,9 +168,9 @@ struct StaticRect {
   Vec2 size;
 };
 
-std::vector<StaticRect> buildStaticShapes(
-    const LevelAsset &asset,
-    const std::vector<const LevelAsset *> &neighbors) {
+std::vector<StaticRect>
+buildStaticShapes(const LevelAsset &asset,
+                  const std::vector<const LevelAsset *> &neighbors) {
   std::vector<StaticRect> shapes;
 
   int left = asset.getX() / 8;
@@ -186,8 +185,7 @@ std::vector<StaticRect> buildStaticShapes(
     left = std::min(left, neighbor->getX() / 8);
     top = std::min(top, neighbor->getY() / 8);
     right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
-    bottom =
-        std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
+    bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
   }
 
   // 关卡覆盖区域之外视为实心；左、上、右生成外圈碰撞，
@@ -201,9 +199,9 @@ std::vector<StaticRect> buildStaticShapes(
       if (!isWorldCellSolid(asset, neighbors, col, row))
         continue;
 
-      shapes.push_back({{static_cast<float>(col) * 8.0f,
-                         static_cast<float>(row) * 8.0f},
-                        {8.0f, 8.0f}});
+      shapes.push_back(
+          {{static_cast<float>(col) * 8.0f, static_cast<float>(row) * 8.0f},
+           {8.0f, 8.0f}});
     }
   }
 
@@ -231,7 +229,7 @@ Level::Level(const LevelAsset &asset, Scene &scene, Player &player)
     return;
 
   createObstacles(this->asset, scene, this->obstacles);
-  createDecorators(this->asset, scene, *atlas, this->decorators);
+  createDecorators(this->asset, scene, *atlas, this->decorators, *this);
   createCars(this->asset, scene, this->cars, *this);
 
   for (const EntityData &entity : this->asset.getEntities()) {
@@ -274,8 +272,7 @@ void Level::activate() {
 
   this->terrainBody.clearColliders();
   this->terrainBody.setMode(BodyMode::Static);
-  this->terrainBody.getFilter() =
-      CollisionFilter{LayerWorld, 0xFFFFFFFFu};
+  this->terrainBody.getFilter() = CollisionFilter{LayerWorld, 0xFFFFFFFFu};
   this->terrainBody.setTransform(Transform2D{});
   for (const StaticRect &rect :
        buildStaticShapes(this->asset, this->terrainNeighbors))
@@ -331,10 +328,10 @@ bool Level::isSolidAt(int worldX, int worldY) const {
 }
 
 SurfaceType Level::getSurfaceAt(const Vec2 &point) const {
-  const WorldCell cell = findWorldCell(
-      this->asset, this->terrainNeighbors,
-      static_cast<int>(std::floor(point.getX() / 8.0f)),
-      static_cast<int>(std::floor(point.getY() / 8.0f)));
+  const WorldCell cell =
+      findWorldCell(this->asset, this->terrainNeighbors,
+                    static_cast<int>(std::floor(point.getX() / 8.0f)),
+                    static_cast<int>(std::floor(point.getY() / 8.0f)));
 
   if (!cell.covered || cell.tile == '0')
     return SurfaceType::None;
@@ -364,9 +361,8 @@ void Level::update(float dt, Player &player) {
   for (Car *car : this->cars)
     car->update(dt);
 
-  if (!player.isDead() &&
-      player.getBody()->getBounds().min.getY() >
-          this->getBottom() + FALL_DEATH_MARGIN) {
+  if (!player.isDead() && player.getBody()->getBounds().min.getY() >
+                              this->getBottom() + FALL_DEATH_MARGIN) {
     player.die();
     return;
   }
@@ -434,9 +430,8 @@ Vec2 Level::getSpawnPoint(const Vec2 &from) const {
 
   Vec2 closest = spawns.front();
   const Vec2 firstDelta = closest - from;
-  float bestDistance =
-      firstDelta.getX() * firstDelta.getX() +
-      firstDelta.getY() * firstDelta.getY();
+  float bestDistance = firstDelta.getX() * firstDelta.getX() +
+                       firstDelta.getY() * firstDelta.getY();
 
   for (const Vec2 &spawn : spawns) {
     const Vec2 delta = spawn - from;
