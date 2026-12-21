@@ -94,8 +94,6 @@ bool TitleScene::onLoad(SceneContext &context) {
 
   this->backdrop.load(context.getAssets());
   this->effects = std::make_unique<ScreenEffects>(this->getCanvasSpace());
-  if (this->effects->add<TitleOverlay>(context.getAssets()) == nullptr)
-    return false;
 
   this->snowfall = this->effects->add<Snowfall>(context.getAssets());
   if (this->snowfall == nullptr)
@@ -106,6 +104,11 @@ bool TitleScene::onLoad(SceneContext &context) {
       std::make_unique<ScreenEffects>(this->getUiLayer().getCanvasSpace());
   this->snow = this->foregroundEffects->add<HiresSnow>(context.getAssets());
   if (this->snow == nullptr)
+    return false;
+
+  // 原版的加色光效覆盖整个标题界面，包括存档卡片等 UI
+  if (this->foregroundEffects->add<TitleOverlay>(context.getAssets()) ==
+      nullptr)
     return false;
 
   this->screenFade =
@@ -181,9 +184,7 @@ std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
         if (this->snowfall != nullptr)
           this->snowfall->setVisible(false);
       },
-      [this] {
-        this->showMenu(LOGO_TO_MENU_FADE_OUT, LOGO_TO_MENU_FADE_IN);
-      },
+      [this] { this->showMenu(LOGO_TO_MENU_FADE_OUT, LOGO_TO_MENU_FADE_IN); },
       [this](const char *path) { this->playUiSound(path); }, animateEnter);
 }
 
@@ -282,13 +283,13 @@ void TitleScene::transitionLayer(
 
   this->transitioning = true;
   this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
-  this->screenFade->fadeTo(
-      1.0f, fadeOutSeconds,
-      [this, factory = std::move(factory), fadeInSeconds] {
-        this->getLayers().replace(factory);
-        this->screenFade->fadeTo(0.0f, fadeInSeconds,
+  this->screenFade->fadeTo(1.0f, fadeOutSeconds,
+                           [this, factory = std::move(factory), fadeInSeconds] {
+                             this->getLayers().replace(factory);
+                             this->screenFade->fadeTo(
+                                 0.0f, fadeInSeconds,
                                  [this] { this->finishTransition(); });
-      });
+                           });
 }
 
 void TitleScene::finishTransition() {
@@ -316,10 +317,10 @@ bool TitleScene::startGame(int slot, const FileSelectSlot &selection) {
     break;
   case SaveLoadStatus::NotFound:
     saves->startNew(slot, NewSaveSettings{
-                             .playerName = selection.playerName,
-                             .assistMode = selection.assistMode,
-                             .variantMode = selection.variantMode,
-                         });
+                              .playerName = selection.playerName,
+                              .assistMode = selection.assistMode,
+                              .variantMode = selection.variantMode,
+                          });
     break;
   case SaveLoadStatus::Corrupted:
     std::fprintf(stderr, "存档已损坏，且没有可用备份\n");
@@ -336,8 +337,7 @@ bool TitleScene::startGame(int slot, const FileSelectSlot &selection) {
   this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
   this->screenFade->fadeTo(1.0f, TITLE_TO_GAME_FADE_OUT, [this] {
     SceneManager &scenes = this->getContext().getSceneManager();
-    if (!scenes.requestChange(
-            [] { return std::make_unique<GameScene>(); })) {
+    if (!scenes.requestChange([] { return std::make_unique<GameScene>(); })) {
       this->screenFade->fadeTo(0.0f, TITLE_TO_GAME_FADE_IN,
                                [this] { this->finishTransition(); });
       return;

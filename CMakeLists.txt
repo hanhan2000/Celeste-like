@@ -293,6 +293,7 @@ add_executable(Celeste-like
   src/game/entity/player.cpp
   src/game/entity/player.h
   src/game/entity/player_attribute.h
+  src/game/entity/player_snapshot.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
@@ -339,6 +340,8 @@ add_executable(Celeste-like
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
+  src/game/listener/player_dash_trail_listener.cpp
+  src/game/listener/player_dash_trail_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
@@ -410,6 +413,8 @@ add_executable(Celeste-like
   src/game/effect/curtain_effect.h
   src/game/effect/player_death_effect.cpp
   src/game/effect/player_death_effect.h
+  src/game/effect/player_dash_trail.cpp
+  src/game/effect/player_dash_trail.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 

@@ -29,6 +29,7 @@ struct CanvasDrawCommand {
   BlendMode blend = BlendMode::Alpha;
   int layer = 0;
   int depth = 0;
+  bool silhouette = false;
 
   bool topLevel = false;
   bool clipEnabled = false;

@@ -5,7 +5,6 @@
 #include "engine/rhi/device.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 
 namespace celeste::render {
@@ -16,7 +15,9 @@ bool FrameRenderer::create(rhi::RenderDevice &device,
   this->device = &device;
 
   if (!this->renderer2D.create(device, assetRoot + "/shaders/component.vert",
-                               assetRoot + "/shaders/component.frag") ||
+                               assetRoot + "/shaders/component.frag",
+                               assetRoot +
+                                   "/shaders/component_silhouette.frag") ||
       !this->renderer3D.create(device, assetRoot) ||
       !this->compositePass.create(device, assetRoot) ||
       !this->blurPass.create(device, assetRoot)) {
@@ -45,16 +46,16 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
   RenderGraph &graph = this->graph;
   graph.beginFrame(*this->device, targetPool, frameSerial);
 
-  const RenderGraph::TextureHandle outputHandle = graph.importTexture(
-      output, RenderGraph::TextureDesc{
-                  .width = output.width,
-                  .height = output.height,
-                  .format = RenderTargetFormat::RGBA8,
-                  .color = true,
-                  .depth = false,
-                  .depthSampled = false,
-                  .linear = false,
-              });
+  const RenderGraph::TextureHandle outputHandle =
+      graph.importTexture(output, RenderGraph::TextureDesc{
+                                      .width = output.width,
+                                      .height = output.height,
+                                      .format = RenderTargetFormat::RGBA8,
+                                      .color = true,
+                                      .depth = false,
+                                      .depthSampled = false,
+                                      .linear = false,
+                                  });
 
   struct ViewResult {
     RenderGraph::TextureHandle color;
@@ -77,8 +78,8 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
     const WorldPacket &world =
         frame.worlds[static_cast<std::size_t>(view.worldIndex)];
 
-    const RenderGraph::TextureHandle canvas2D = graph.createTexture(
-        RenderGraph::TextureDesc{
+    const RenderGraph::TextureHandle canvas2D =
+        graph.createTexture(RenderGraph::TextureDesc{
             .width = width,
             .height = height,
             .format = RenderTargetFormat::RGBA8,
@@ -103,15 +104,13 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
       clear.a = 0.0f;
       cmd.beginRenderTarget(target.handle, clear);
 
-      const PixelRect targetRect{
-          0.0f, 0.0f, static_cast<float>(target.width),
-          static_cast<float>(target.height)};
-      const CanvasRenderContext renderContext =
-          makeCanvasRenderContext(viewPacket.view2D, targetRect,
-                                  viewPacket.viewport.pixelSnap);
-      this->renderer2D.recordDisplayList(
-          cmd, resources, viewPacket.worldCanvas, renderContext, target.width,
-          target.height, frameSlot);
+      const PixelRect targetRect{0.0f, 0.0f, static_cast<float>(target.width),
+                                 static_cast<float>(target.height)};
+      const CanvasRenderContext renderContext = makeCanvasRenderContext(
+          viewPacket.view2D, targetRect, viewPacket.viewport.pixelSnap);
+      this->renderer2D.recordDisplayList(cmd, resources, viewPacket.worldCanvas,
+                                         renderContext, target.width,
+                                         target.height, frameSlot);
       cmd.endRenderTarget();
     });
 
@@ -148,8 +147,8 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
         auto shadow = graph.addPass("Shadow3D");
         shadow.write(shadowMap, rhi::ResourceState::DepthWrite);
         shadow.execute([&, i, shadowMap](RenderPassContext &ctx) {
-          this->renderer3D.recordShadowPass(
-              ctx.getCommandList(), frame3D[i], ctx.getTarget(shadowMap));
+          this->renderer3D.recordShadowPass(ctx.getCommandList(), frame3D[i],
+                                            ctx.getTarget(shadowMap));
         });
       }
 
@@ -160,9 +159,9 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
       forward3D.execute([&, i, scene3D, shadowMap](RenderPassContext &ctx) {
         const RenderTargetRef *shadow =
             shadowMap ? &ctx.getTarget(shadowMap) : nullptr;
-        this->renderer3D.recordForwardPass(
-            ctx.getCommandList(), frame3D[i], ctx.getTarget(scene3D), shadow,
-            resources);
+        this->renderer3D.recordForwardPass(ctx.getCommandList(), frame3D[i],
+                                           ctx.getTarget(scene3D), shadow,
+                                           resources);
       });
 
       const PostProcessConfig &post = view.postProcess;
@@ -192,32 +191,29 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
         blurH.read(scene3D, rhi::ResourceState::ShaderRead);
         blurH.write(blurA, rhi::ResourceState::RenderTarget);
         blurH.execute([&, scene3D, blurA](RenderPassContext &ctx) {
-          this->blurPass.record(ctx.getCommandList(),
-                                ctx.getTarget(scene3D), ctx.getTarget(blurA),
-                                true);
+          this->blurPass.record(ctx.getCommandList(), ctx.getTarget(scene3D),
+                                ctx.getTarget(blurA), true);
         });
 
         auto blurV = graph.addPass("BlurV");
         blurV.read(blurA, rhi::ResourceState::ShaderRead);
         blurV.write(blurB, rhi::ResourceState::RenderTarget);
         blurV.execute([&, blurA, blurB](RenderPassContext &ctx) {
-          this->blurPass.record(ctx.getCommandList(),
-                                ctx.getTarget(blurA), ctx.getTarget(blurB),
-                                false);
+          this->blurPass.record(ctx.getCommandList(), ctx.getTarget(blurA),
+                                ctx.getTarget(blurB), false);
         });
       }
     }
 
-    const RenderGraph::TextureHandle worldColor = graph.createTexture(
-        RenderGraph::TextureDesc{
+    const RenderGraph::TextureHandle worldColor =
+        graph.createTexture(RenderGraph::TextureDesc{
             .width = width,
             .height = height,
             .format = RenderTargetFormat::RGBA8,
             .color = true,
             .depth = false,
             .depthSampled = false,
-            .linear =
-                view.viewport.filter == ViewportConfig::Filter::LINEAR,
+            .linear = view.viewport.filter == ViewportConfig::Filter::LINEAR,
         });
 
     auto composite = graph.addPass("Composite");
@@ -231,13 +227,12 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
                        worldColor](RenderPassContext &ctx) {
       const RenderTargetRef *scene =
           scene3D ? &ctx.getTarget(scene3D) : nullptr;
-      const RenderTargetRef *glow =
-          blurB ? &ctx.getTarget(blurB) : nullptr;
+      const RenderTargetRef *glow = blurB ? &ctx.getTarget(blurB) : nullptr;
       const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
-      this->compositePass.record(
-          ctx.getCommandList(), ctx.getTarget(worldColor), scene,
-          ctx.getTarget(canvas2D), glow, viewPacket.background,
-          viewPacket.postProcess);
+      this->compositePass.record(ctx.getCommandList(),
+                                 ctx.getTarget(worldColor), scene,
+                                 ctx.getTarget(canvas2D), glow,
+                                 viewPacket.background, viewPacket.postProcess);
     });
 
     viewResults[i].color = worldColor;
@@ -266,14 +261,12 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
     clear.a = 1.0f;
     cmd.beginRenderTarget(out.handle, clear);
 
-    const PixelRect outputRect{
-        0.0f, 0.0f, static_cast<float>(out.width),
-        static_cast<float>(out.height)};
+    const PixelRect outputRect{0.0f, 0.0f, static_cast<float>(out.width),
+                               static_cast<float>(out.height)};
 
     std::vector<PixelRect> viewRects(framePacket.views.size());
     for (std::size_t i = 0; i < framePacket.views.size(); ++i)
-      viewRects[i] =
-          getPresentRect(framePacket.views[i].viewport, outputRect);
+      viewRects[i] = getPresentRect(framePacket.views[i].viewport, outputRect);
 
     for (std::size_t i = 0; i < framePacket.views.size(); ++i) {
       if (!viewResults[i].color)
@@ -295,12 +288,10 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
           snapView2D(view.view2D, view.viewport.pixelSnap);
       if (zoom > 1.0f && renderView.size.getX() > 0.0f &&
           renderView.size.getY() > 0.0f) {
-        const float focusX =
-            view.zoom.focus.getX() / renderView.size.getX() *
-            static_cast<float>(source.width);
-        const float focusY =
-            view.zoom.focus.getY() / renderView.size.getY() *
-            static_cast<float>(source.height);
+        const float focusX = view.zoom.focus.getX() / renderView.size.getX() *
+                             static_cast<float>(source.width);
+        const float focusY = view.zoom.focus.getY() / renderView.size.getY() *
+                             static_cast<float>(source.height);
 
         sourceWidth = static_cast<float>(source.width) / zoom;
         sourceHeight = static_cast<float>(source.height) / zoom;
@@ -308,12 +299,10 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
         const float targetZoom = view.zoom.targetScale;
         if (targetZoom > 1.0f) {
           const float originScaleX =
-              (targetZoom * focusX -
-               static_cast<float>(source.width) * 0.5f) /
+              (targetZoom * focusX - static_cast<float>(source.width) * 0.5f) /
               (targetZoom - 1.0f);
           const float originScaleY =
-              (targetZoom * focusY -
-               static_cast<float>(source.height) * 0.5f) /
+              (targetZoom * focusY - static_cast<float>(source.height) * 0.5f) /
               (targetZoom - 1.0f);
           sourceX = originScaleX * (zoom - 1.0f) / zoom;
           sourceY = originScaleY * (zoom - 1.0f) / zoom;
@@ -326,16 +315,14 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
       }
 
       const float u0 = sourceX / static_cast<float>(source.width);
-      const float u1 = (sourceX + sourceWidth) / static_cast<float>(source.width);
-      const float v0 =
-          1.0f - sourceY / static_cast<float>(source.height);
+      const float u1 =
+          (sourceX + sourceWidth) / static_cast<float>(source.width);
+      const float v0 = 1.0f - sourceY / static_cast<float>(source.height);
       const float v1 =
-          1.0f - (sourceY + sourceHeight) /
-                     static_cast<float>(source.height);
+          1.0f - (sourceY + sourceHeight) / static_cast<float>(source.height);
 
-      this->renderer2D.recordTargetRegion(
-          cmd, source, destination, u0, v0, u1, v1, out.width, out.height,
-          frameSlot);
+      this->renderer2D.recordTargetRegion(cmd, source, destination, u0, v0, u1,
+                                          v1, out.width, out.height, frameSlot);
     }
 
     for (const CanvasLayerPacket &layer : framePacket.layers) {
@@ -353,12 +340,11 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
       if (destination.width <= 0.0f || destination.height <= 0.0f)
         continue;
 
-      const CanvasRenderContext renderContext =
-          makeCanvasRenderContext(layer.view, destination,
-                                  layer.viewport.pixelSnap);
-      this->renderer2D.recordDisplayList(
-          cmd, resources, layer.displayList, renderContext, out.width,
-          out.height, frameSlot);
+      const CanvasRenderContext renderContext = makeCanvasRenderContext(
+          layer.view, destination, layer.viewport.pixelSnap);
+      this->renderer2D.recordDisplayList(cmd, resources, layer.displayList,
+                                         renderContext, out.width, out.height,
+                                         frameSlot);
     }
 
     cmd.endRenderTarget();

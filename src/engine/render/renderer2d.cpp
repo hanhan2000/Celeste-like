@@ -24,10 +24,8 @@ CanvasRenderContext makeCanvasRenderContext(const View2D &view,
   CanvasRenderContext context;
   context.transform.scaleX = scaleX;
   context.transform.scaleY = scaleY;
-  context.transform.offsetX =
-      destination.x - snapped.position.getX() * scaleX;
-  context.transform.offsetY =
-      destination.y - snapped.position.getY() * scaleY;
+  context.transform.offsetX = destination.x - snapped.position.getX() * scaleX;
+  context.transform.offsetY = destination.y - snapped.position.getY() * scaleY;
   context.topLevelTransform.scaleX = scaleX;
   context.topLevelTransform.scaleY = scaleY;
   context.topLevelTransform.offsetX = destination.x;
@@ -38,20 +36,22 @@ CanvasRenderContext makeCanvasRenderContext(const View2D &view,
 
 bool Renderer2D::create(rhi::RenderDevice &device,
                         const std::string &vertexPath,
-                        const std::string &fragmentPath) {
+                        const std::string &fragmentPath,
+                        const std::string &silhouetteFragmentPath) {
   this->destroy();
   this->device = &device;
 
   ShaderLayout layout;
   layout.textures = {{"uTexture", 0}};
   layout.pushConstantSize = 16;
-  if (!this->shader.load(device, vertexPath, fragmentPath, layout)) {
+  if (!this->shader.load(device, vertexPath, fragmentPath, layout) ||
+      !this->silhouetteShader.load(device, vertexPath, silhouetteFragmentPath,
+                                   layout)) {
     this->destroy();
     return false;
   }
 
   rhi::PipelineDesc pipelineDesc;
-  pipelineDesc.shader = this->shader.getHandle();
   pipelineDesc.vertexLayout =
       rhi::VertexLayout{sizeof(GpuVertex2D),
                         {
@@ -68,7 +68,13 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   pipelineDesc.hasDepth = false;
 
   pipelineDesc.blend = rhi::BlendMode::Alpha;
+  pipelineDesc.shader = this->shader.getHandle();
   this->alphaPipeline = device.createPipeline(pipelineDesc);
+
+  pipelineDesc.shader = this->silhouetteShader.getHandle();
+  this->silhouettePipeline = device.createPipeline(pipelineDesc);
+
+  pipelineDesc.shader = this->shader.getHandle();
   pipelineDesc.blend = rhi::BlendMode::Additive;
   this->additivePipeline = device.createPipeline(pipelineDesc);
 
@@ -96,7 +102,7 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   this->whiteSampler = device.createSampler(samplerDesc);
 
   if (!this->alphaPipeline || !this->additivePipeline ||
-      !this->whiteTexture || !this->whiteSampler) {
+      !this->silhouettePipeline || !this->whiteTexture || !this->whiteSampler) {
     this->destroy();
     return false;
   }
@@ -117,6 +123,8 @@ void Renderer2D::destroy() {
       this->device->destroyPipeline(this->alphaPipeline);
     if (this->additivePipeline)
       this->device->destroyPipeline(this->additivePipeline);
+    if (this->silhouettePipeline)
+      this->device->destroyPipeline(this->silhouettePipeline);
     for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
       if (this->vertexBuffers[i])
         this->device->destroyBuffer(this->vertexBuffers[i]);
@@ -132,9 +140,11 @@ void Renderer2D::destroy() {
   }
 
   this->shader.destroy();
+  this->silhouetteShader.destroy();
   this->device = nullptr;
   this->alphaPipeline = {};
   this->additivePipeline = {};
+  this->silhouettePipeline = {};
   this->whiteTexture = {};
   this->whiteSampler = {};
   this->vertices.clear();
@@ -161,9 +171,6 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
   commandList.updateBuffer(indexBuffer, 0, this->indices.data(),
                            this->indices.size() * sizeof(std::uint32_t));
 
-  commandList.bindPipeline(blendMode == BlendMode::Additive
-                               ? this->additivePipeline
-                               : this->alphaPipeline);
   const float resolution[4] = {static_cast<float>(targetWidth),
                                static_cast<float>(targetHeight), 0.0f, 0.0f};
   commandList.setPushConstants(resolution, sizeof(resolution));
@@ -171,6 +178,13 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
   commandList.bindIndexBuffer(indexBuffer);
 
   for (const Batch2D &batch : this->batches) {
+    if (batch.silhouette)
+      commandList.bindPipeline(this->silhouettePipeline);
+    else if (blendMode == BlendMode::Additive)
+      commandList.bindPipeline(this->additivePipeline);
+    else
+      commandList.bindPipeline(this->alphaPipeline);
+
     if (batch.clip.enabled) {
       commandList.enableScissor(batch.clip.x, batch.clip.y, batch.clip.width,
                                 batch.clip.height);
@@ -201,13 +215,12 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
   if (!vertexBuffer || !indexBuffer)
     return;
 
-  const int clipLeftBase =
-      static_cast<int>(std::floor(context.clipRect.x));
+  const int clipLeftBase = static_cast<int>(std::floor(context.clipRect.x));
   const int clipTopBase = static_cast<int>(std::floor(context.clipRect.y));
-  const int clipRightBase = static_cast<int>(
-      std::ceil(context.clipRect.x + context.clipRect.width));
-  const int clipBottomBase = static_cast<int>(
-      std::ceil(context.clipRect.y + context.clipRect.height));
+  const int clipRightBase =
+      static_cast<int>(std::ceil(context.clipRect.x + context.clipRect.width));
+  const int clipBottomBase =
+      static_cast<int>(std::ceil(context.clipRect.y + context.clipRect.height));
 
   std::size_t segmentBegin = 0;
   while (segmentBegin < list.commands.size()) {
@@ -223,18 +236,17 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
     order.reserve(segmentEnd - segmentBegin);
     for (std::size_t i = segmentBegin; i < segmentEnd; ++i)
       order.push_back(&list.commands[i]);
-    std::stable_sort(order.begin(), order.end(),
-                     [](const CanvasDrawCommand *a,
-                        const CanvasDrawCommand *b) {
-                       return a->depth > b->depth;
-                     });
+    std::stable_sort(
+        order.begin(), order.end(),
+        [](const CanvasDrawCommand *a, const CanvasDrawCommand *b) {
+          return a->depth > b->depth;
+        });
 
     this->resetBatchState();
 
     for (const CanvasDrawCommand *command : order) {
-      const CanvasTransform &transform = command->topLevel
-                                             ? context.topLevelTransform
-                                             : context.transform;
+      const CanvasTransform &transform =
+          command->topLevel ? context.topLevelTransform : context.transform;
 
       ClipState clip;
       clip.enabled = true;
@@ -291,6 +303,7 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
           this->batches.back().texture == textureHandle &&
           this->batches.back().sampler == samplerHandle &&
           this->batches.back().depth == command->depth &&
+          this->batches.back().silhouette == command->silhouette &&
           this->batches.back().clip == clip;
       if (!sameBatch) {
         Batch2D batch;
@@ -298,6 +311,7 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
         batch.sampler = samplerHandle;
         batch.indexOffset = static_cast<std::uint32_t>(this->indices.size());
         batch.depth = command->depth;
+        batch.silhouette = command->silhouette;
         batch.clip = clip;
         this->batches.push_back(batch);
       }
@@ -305,8 +319,7 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
       const std::uint32_t baseVertex =
           static_cast<std::uint32_t>(this->vertices.size());
       for (std::uint32_t i = 0; i < command->vertexCount; ++i) {
-        const CanvasVertex &source =
-            list.vertices[command->vertexOffset + i];
+        const CanvasVertex &source = list.vertices[command->vertexOffset + i];
         this->vertices.push_back(GpuVertex2D{
             source.position.getX() * transform.scaleX + transform.offsetX,
             source.position.getY() * transform.scaleY + transform.offsetY,
@@ -320,17 +333,15 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
       }
 
       for (std::uint32_t i = 0; i < command->indexCount; ++i) {
-        const std::uint32_t index =
-            list.indices[command->indexOffset + i];
-        this->indices.push_back(
-            baseVertex + (index - command->vertexOffset));
+        const std::uint32_t index = list.indices[command->indexOffset + i];
+        this->indices.push_back(baseVertex + (index - command->vertexOffset));
       }
 
       this->batches.back().indexCount += command->indexCount;
     }
 
-    this->flushBatchChunk(commandList, vertexBuffer, indexBuffer,
-                          first.blend, targetWidth, targetHeight);
+    this->flushBatchChunk(commandList, vertexBuffer, indexBuffer, first.blend,
+                          targetWidth, targetHeight);
     this->resetBatchState();
 
     segmentBegin = segmentEnd;

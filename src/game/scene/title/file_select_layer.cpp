@@ -1,12 +1,12 @@
 #include "game/scene/title/file_select_layer.h"
 
 #include "engine/asset/asset_scope.h"
-#include "engine/render/bitmap_font.h"
-#include "engine/render/texture.h"
 #include "engine/core/easing.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
+#include "engine/render/bitmap_font.h"
 #include "engine/render/canvas2d.h"
+#include "engine/render/texture.h"
 #include "engine/scene/scene_layer_context.h"
 #include "game/asset/texture_atlas.h"
 #include "game/save/save_data.h"
@@ -83,7 +83,8 @@ constexpr const char *PORTRAIT_PATH = "ui/file_select/portrait_madeline.png";
 
 // 原版 savefile 专用音效尚未导出，先复用现有 UI 音效，后续只需替换路径
 constexpr const char *WHOOSH_IN_SOUND_PATH = "audio/sfx/ui/whoosh_list_in.ogg";
-constexpr const char *WHOOSH_OUT_SOUND_PATH = "audio/sfx/ui/whoosh_list_out.ogg";
+constexpr const char *WHOOSH_OUT_SOUND_PATH =
+    "audio/sfx/ui/whoosh_list_out.ogg";
 constexpr const char *ROLL_UP_SOUND_PATH = "audio/sfx/ui/roll_up.ogg";
 constexpr const char *ROLL_DOWN_SOUND_PATH = "audio/sfx/ui/roll_down.ogg";
 constexpr const char *BUTTON_SELECT_SOUND_PATH =
@@ -92,14 +93,10 @@ constexpr const char *BUTTON_BACK_SOUND_PATH = "audio/sfx/ui/button_back.ogg";
 constexpr const char *START_SOUND_PATH = "audio/sfx/ui/button_climb.ogg";
 constexpr const char *DELETE_PROMPT_SOUND_PATH =
     "audio/sfx/ui/button_select.ogg";
-constexpr const char *DELETE_DONE_SOUND_PATH =
-    "audio/sfx/ui/button_climb.ogg";
-constexpr const char *DELETE_FAILED_SOUND_PATH =
-    "audio/sfx/ui/button_back.ogg";
-constexpr const char *TOGGLE_ON_SOUND_PATH =
-    "audio/sfx/ui/button_select.ogg";
-constexpr const char *TOGGLE_OFF_SOUND_PATH =
-    "audio/sfx/ui/button_back.ogg";
+constexpr const char *DELETE_DONE_SOUND_PATH = "audio/sfx/ui/button_climb.ogg";
+constexpr const char *DELETE_FAILED_SOUND_PATH = "audio/sfx/ui/button_back.ogg";
+constexpr const char *TOGGLE_ON_SOUND_PATH = "audio/sfx/ui/button_select.ogg";
+constexpr const char *TOGGLE_OFF_SOUND_PATH = "audio/sfx/ui/button_back.ogg";
 
 const Color SELECTED_COLOR_A = Color::fromHex(0x84FF54);
 const Color SELECTED_COLOR_B = Color::fromHex(0xFCFF59);
@@ -180,12 +177,14 @@ bool FileSelectLayer::onLoad(SceneLayerContext &context) {
   this->buttonFont = context.getAssets().load<BitmapFont>(BUTTON_FONT_PATH);
   this->portrait = context.getAssets().load<Texture>(PORTRAIT_PATH);
 
+  if (this->portrait != nullptr)
+    this->portrait->setLinear(true);
+
   if (this->cardSprite == nullptr || this->ticketSprite == nullptr ||
-      this->portraitOverlaySprite == nullptr ||
-      this->assistSprite == nullptr || this->variantsSprite == nullptr ||
-      this->skullSprite == nullptr || this->xSprite == nullptr ||
-      this->font == nullptr || this->buttonFont == nullptr ||
-      this->portrait == nullptr)
+      this->portraitOverlaySprite == nullptr || this->assistSprite == nullptr ||
+      this->variantsSprite == nullptr || this->skullSprite == nullptr ||
+      this->xSprite == nullptr || this->font == nullptr ||
+      this->buttonFont == nullptr || this->portrait == nullptr)
     return false;
 
   for (int i = 0; i < SLOT_COUNT; i++) {
@@ -312,8 +311,7 @@ bool FileSelectLayer::canAcceptInput() const {
 
 bool FileSelectLayer::isSlotAnimating(int index) const {
   const SlotVisual &visual = this->visuals[index];
-  return visual.moveDelay > 0.0f ||
-         visual.moveElapsed < visual.moveDuration ||
+  return visual.moveDelay > 0.0f || visual.moveElapsed < visual.moveDuration ||
          visual.selectedElapsed < visual.selectedDuration;
 }
 
@@ -583,9 +581,9 @@ void FileSelectLayer::rebuildButtons() {
   }
 
   if (slot.status != FileSelectSlot::Status::Corrupted) {
-    this->buttons.push_back(
-        {SlotAction::Assist, slot.assistMode ? "辅助模式：开" : "辅助模式：关",
-         SMALL_BUTTON_SCALE});
+    this->buttons.push_back({SlotAction::Assist,
+                             slot.assistMode ? "辅助模式：开" : "辅助模式：关",
+                             SMALL_BUTTON_SCALE});
     if (this->isVariantUnlocked())
       this->buttons.push_back(
           {SlotAction::Variant,
@@ -599,9 +597,8 @@ void FileSelectLayer::rebuildButtons() {
   if (this->buttons.empty())
     this->buttonIndex = 0;
   else
-    this->buttonIndex =
-        std::clamp(this->buttonIndex, 0,
-                   static_cast<int>(this->buttons.size()) - 1);
+    this->buttonIndex = std::clamp(this->buttonIndex, 0,
+                                   static_cast<int>(this->buttons.size()) - 1);
 }
 
 void FileSelectLayer::activateButton(SlotAction action) {
@@ -656,20 +653,20 @@ void FileSelectLayer::startAssistMode() {
   this->overlay = Overlay::Assist;
   this->inputDelay = INPUT_DELAY;
   this->playSound(BUTTON_SELECT_SOUND_PATH);
-  this->assistPanel.open(
-      this->slots[this->slotIndex].assistMode,
-      [this](std::optional<bool> enabled) {
-        if (enabled.has_value()) {
-          FileSelectSlot &slot = this->slots[this->slotIndex];
-          slot.assistMode = *enabled;
-          if (slot.assistMode)
-            slot.variantMode = false;
-          this->rebuildButtons();
-        }
+  this->assistPanel.open(this->slots[this->slotIndex].assistMode,
+                         [this](std::optional<bool> enabled) {
+                           if (enabled.has_value()) {
+                             FileSelectSlot &slot =
+                                 this->slots[this->slotIndex];
+                             slot.assistMode = *enabled;
+                             if (slot.assistMode)
+                               slot.variantMode = false;
+                             this->rebuildButtons();
+                           }
 
-        this->overlay = Overlay::None;
-        this->inputDelay = INPUT_DELAY;
-      });
+                           this->overlay = Overlay::None;
+                           this->inputDelay = INPUT_DELAY;
+                         });
 }
 
 void FileSelectLayer::toggleVariant() {
@@ -794,9 +791,8 @@ void FileSelectLayer::updateVisuals(float dt) {
 
 void FileSelectLayer::updateAnimation(float dt) {
   const bool deleting = this->overlay == Overlay::Delete;
-  this->deletingEase = approach(
-      this->deletingEase, deleting ? 1.0f : 0.0f,
-      dt * CUBE_RESPONSE_SPEED);
+  this->deletingEase = approach(this->deletingEase, deleting ? 1.0f : 0.0f,
+                                dt * CUBE_RESPONSE_SPEED);
   this->failedDeleteEase = approach(
       this->failedDeleteEase, this->failedDeleteTimer > 0.0f ? 1.0f : 0.0f,
       dt * CUBE_RESPONSE_SPEED);
@@ -826,10 +822,8 @@ void FileSelectLayer::draw(Canvas2D &canvas) const {
     this->assistPanel.draw(canvas, *this->font, *this->buttonFont);
 
   if (this->screenFlash > 0.0f)
-    canvas.drawRect(-10.0f, -10.0f, SCREEN_WIDTH + 20.0f,
-                    SCREEN_HEIGHT + 20.0f,
-                    Color::WHITE.withAlpha(
-                        Easing::cubicOut(this->screenFlash)),
+    canvas.drawRect(-10.0f, -10.0f, SCREEN_WIDTH + 20.0f, SCREEN_HEIGHT + 20.0f,
+                    Color::WHITE.withAlpha(Easing::cubicOut(this->screenFlash)),
                     UI_DEPTH);
 }
 
@@ -867,25 +861,25 @@ void FileSelectLayer::drawTicket(Canvas2D &canvas, const FileSelectSlot &slot,
 
   const float statsY = centerY + TICKET_STATS_Y;
   const float deathsX = centerX + TICKET_DEATHS_X;
-  drawSubtextureCentered(canvas, *this->skullSprite,
-                         deathsX + TICKET_SKULL_X, statsY, Color::WHITE);
+  drawSubtextureCentered(canvas, *this->skullSprite, deathsX + TICKET_SKULL_X,
+                         statsY, Color::WHITE);
 
   const float xCenterX =
       deathsX + TICKET_X_SYMBOL_X + this->xSprite->getSourceWidth() * 0.5f;
   drawSubtextureCentered(canvas, *this->xSprite, xCenterX, statsY + 2.0f,
                          Color::WHITE);
 
-  const float amountLeftX = deathsX + TICKET_X_SYMBOL_X +
-                            this->xSprite->getSourceWidth() + 2.0f;
+  const float amountLeftX =
+      deathsX + TICKET_X_SYMBOL_X + this->xSprite->getSourceWidth() + 2.0f;
   drawTextLeftCentered(canvas, *this->buttonFont, std::to_string(slot.deaths),
                        amountLeftX, statsY, 1.0f, Color::WHITE);
 
   const bool hasHours = slot.playTimeSeconds >= 3600.0;
   const float timeScale = hasHours ? TIME_LONG_SCALE : 1.0f;
-  drawTextRightCentered(
-      canvas, *this->font, formatPlayTime(slot.playTimeSeconds),
-      centerX + TICKET_TIME_RIGHT_X, statsY, timeScale,
-      TEXT_BLACK.withAlpha(0.6f));
+  drawTextRightCentered(canvas, *this->font,
+                        formatPlayTime(slot.playTimeSeconds),
+                        centerX + TICKET_TIME_RIGHT_X, statsY, timeScale,
+                        TEXT_BLACK.withAlpha(0.6f));
 }
 
 void FileSelectLayer::drawCard(Canvas2D &canvas, const FileSelectSlot &slot,
@@ -921,10 +915,10 @@ void FileSelectLayer::drawCard(Canvas2D &canvas, const FileSelectSlot &slot,
   const float nameScale =
       nameWidth > CARD_NAME_MAX_WIDTH ? CARD_NAME_MAX_WIDTH / nameWidth : 1.0f;
   const bool empty = slot.status == FileSelectSlot::Status::Empty;
-  drawTextBottomCentered(
-      canvas, *this->font, name, centerX + CARD_TEXT_CENTER_X,
-      centerY + (empty ? CARD_NEW_NAME_Y : CARD_NAME_Y), nameScale,
-      TEXT_BLACK.withAlpha(0.8f * alpha));
+  drawTextBottomCentered(canvas, *this->font, name,
+                         centerX + CARD_TEXT_CENTER_X,
+                         centerY + (empty ? CARD_NEW_NAME_Y : CARD_NAME_Y),
+                         nameScale, TEXT_BLACK.withAlpha(0.8f * alpha));
 
   if (empty || slot.areaName.empty())
     return;
@@ -965,10 +959,10 @@ void FileSelectLayer::drawButtons(Canvas2D &canvas,
     const Button &button = this->buttons[i];
     const bool selected =
         i == this->buttonIndex && this->overlay != Overlay::Delete;
-    const Color color =
-        selected ? (this->selectionFlashAlternate ? SELECTED_COLOR_B
-                                                  : SELECTED_COLOR_A)
-                 : Color::WHITE;
+    const Color color = selected
+                            ? (this->selectionFlashAlternate ? SELECTED_COLOR_B
+                                                             : SELECTED_COLOR_A)
+                            : Color::WHITE;
     drawTextTopCentered(canvas, *this->buttonFont, button.label,
                         visual.x + (selected ? wiggle : 0.0f), y, button.scale,
                         color);
@@ -980,36 +974,32 @@ void FileSelectLayer::drawDeleteConfirmation(Canvas2D &canvas) const {
   const float ease = Easing::cubicOut(this->deletingEase);
   const float lineHeight = this->buttonFont->getLineHeight();
 
-  canvas.drawRect(-10.0f, -10.0f, SCREEN_WIDTH + 20.0f,
-                  SCREEN_HEIGHT + 20.0f,
+  canvas.drawRect(-10.0f, -10.0f, SCREEN_WIDTH + 20.0f, SCREEN_HEIGHT + 20.0f,
                   TEXT_BLACK.withAlpha(DELETE_OVERLAY_ALPHA * ease), UI_DEPTH);
 
   drawTextBottomCentered(canvas, *this->buttonFont, "确定要删除吗？", CENTER_X,
                          CENTER_Y - 16.0f - 64.0f * (1.0f - ease), 1.0f,
                          Color::WHITE.withAlpha(ease));
 
-  const float wiggle =
-      this->wiggler.getValue() * WIGGLE_DISTANCE * DELETE_WIGGLE_DISTANCE * ease;
+  const float wiggle = this->wiggler.getValue() * WIGGLE_DISTANCE *
+                       DELETE_WIGGLE_DISTANCE * ease;
   const float optionsY = CENTER_Y + 16.0f + 64.0f * (1.0f - ease);
 
   const bool yesSelected =
       this->overlay == Overlay::Delete && this->deleteIndex == 0;
   const bool noSelected =
       this->overlay == Overlay::Delete && this->deleteIndex == 1;
-  const Color highlightColor = this->selectionFlashAlternate
-                                   ? SELECTED_COLOR_B
-                                   : SELECTED_COLOR_A;
+  const Color highlightColor =
+      this->selectionFlashAlternate ? SELECTED_COLOR_B : SELECTED_COLOR_A;
 
-  drawTextTopCentered(canvas, *this->buttonFont, "是",
-                      CENTER_X + (yesSelected ? wiggle : 0.0f), optionsY,
-                      BUTTON_SELECT_SCALE,
-                      (yesSelected ? highlightColor : DELETED_OPTION_COLOR)
-                          .withAlpha(ease));
-  drawTextTopCentered(canvas, *this->buttonFont, "否",
-                      CENTER_X + (noSelected ? wiggle : 0.0f),
-                      optionsY + lineHeight, BUTTON_SELECT_SCALE,
-                      (noSelected ? highlightColor : DELETED_OPTION_COLOR)
-                          .withAlpha(ease));
+  drawTextTopCentered(
+      canvas, *this->buttonFont, "是", CENTER_X + (yesSelected ? wiggle : 0.0f),
+      optionsY, BUTTON_SELECT_SCALE,
+      (yesSelected ? highlightColor : DELETED_OPTION_COLOR).withAlpha(ease));
+  drawTextTopCentered(
+      canvas, *this->buttonFont, "否", CENTER_X + (noSelected ? wiggle : 0.0f),
+      optionsY + lineHeight, BUTTON_SELECT_SCALE,
+      (noSelected ? highlightColor : DELETED_OPTION_COLOR).withAlpha(ease));
 
   if (this->failedDeleteEase <= 0.0f)
     return;

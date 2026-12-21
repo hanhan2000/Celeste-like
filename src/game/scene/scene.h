@@ -27,6 +27,7 @@ class ParticleListener;
 class ParticleCanvasItem;
 class SoundListener;
 class PlayerDeathEffectListener;
+class PlayerDashTrailListener;
 class PlayerDeathTransitionListener;
 class ScreenFade;
 
@@ -47,6 +48,7 @@ private:
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
   std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
+  std::unique_ptr<PlayerDashTrailListener> playerDashTrailListener;
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;

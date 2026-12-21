@@ -140,6 +140,14 @@ void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   }
 }
 
+void PlayerHair::capture(PlayerSnapshot &snapshot) const {
+  snapshot.hairFacingRight = this->facingRight;
+  snapshot.hairTexture = this->hairTexture;
+  snapshot.bangsTexture = this->bangsTexture;
+  for (int i = 0; i < PlayerHair::NODE_COUNT; i++)
+    snapshot.hairNodes[i] = this->nodes[i];
+}
+
 void PlayerHair::draw(Canvas2D &canvas, int depth,
                       float horizontalScale) const {
   if (!this->initialized)
@@ -768,6 +776,25 @@ void Player::present(float alpha) {
                       9.0f * this->scale.getY() + frame->getHairOffsetY()};
 
   this->hair->present(alpha, head, facing > 0.0f);
+}
+
+PlayerSnapshot Player::captureSnapshot() const {
+  PlayerSnapshot snapshot;
+
+  const AABB2D bounds = this->body->getBounds();
+  snapshot.position = bounds.min;
+  snapshot.bodySize = this->body->getBoundsSize();
+  snapshot.scale = this->scale;
+  snapshot.facing = this->direction == Direction::LEFT ? -1 : 1;
+
+  const Frame *base = this->animator.getCurrentFrame();
+  if (base != nullptr)
+    snapshot.frame = static_cast<const PlayerFrame *>(base)->getSubtexture();
+
+  if (this->hair != nullptr)
+    this->hair->capture(snapshot);
+
+  return snapshot;
 }
 
 void Player::draw(Canvas2D &canvas) {

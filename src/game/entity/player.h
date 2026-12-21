@@ -1,15 +1,16 @@
 #pragma once
 
 #include "engine/animation/animation_machine.h"
-#include "engine/render/texture.h"
 #include "engine/entity/physics_entity.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
 #include "engine/physics/character2d.h"
-#include "engine/render/color.h"
 #include "engine/render/canvas2d.h"
+#include "engine/render/color.h"
+#include "engine/render/texture.h"
 #include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
+#include "game/entity/player_snapshot.h"
 
 #include <memory>
 #include <string>
@@ -31,12 +32,16 @@ namespace celeste::game {
 class PlayerFrame;
 
 class PlayerHair {
-private:
-  static constexpr int NODE_COUNT = 4;
-
-  static constexpr render::Color NORMAL_COLOR = render::Color::fromHex(0xAC3232);
+public:
+  static constexpr render::Color NORMAL_COLOR =
+      render::Color::fromHex(0xAC3232);
   static constexpr render::Color USED_COLOR = render::Color::fromHex(0x44B7FF);
-  static constexpr render::Color TWO_DASH_COLOR = render::Color::fromHex(0xFF6DEF);
+
+private:
+  static constexpr int NODE_COUNT = PlayerSnapshot::HAIR_NODE_COUNT;
+
+  static constexpr render::Color TWO_DASH_COLOR =
+      render::Color::fromHex(0xFF6DEF);
   static constexpr render::Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
 
   static constexpr float FLASH_TIME = .05f;
@@ -67,6 +72,8 @@ public:
   void updateColor(float dt, int dashes, int maxDashes);
 
   void present(float alpha, const math::Vec2 &head, bool facingRight);
+
+  void capture(PlayerSnapshot &snapshot) const;
 
   void draw(render::Canvas2D &canvas, int depth, float horizontalScale) const;
 };
@@ -235,6 +242,8 @@ public:
   void lastUpdate(float dt);
 
   void present(float alpha);
+
+  PlayerSnapshot captureSnapshot() const;
 
   void draw(render::Canvas2D &canvas) override;
 

@@ -40,6 +40,7 @@ private:
   bool currentTopLevel = false;
   bool currentClipEnabled = false;
   ClipRect currentClip;
+  bool currentSilhouette = false;
 
   float toCanvasX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;
@@ -76,6 +77,10 @@ public:
   void pop();
 
   void setAlpha(float alpha);
+
+  void setSilhouette(bool silhouette) {
+    this->currentSilhouette = silhouette;
+  }
 
   void draw(const Texture &texture, float x, float y, float width,
             float height, const Color &color = Color::WHITE, int depth = 0);

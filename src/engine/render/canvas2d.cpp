@@ -63,6 +63,7 @@ CanvasDrawCommand Canvas2D::makeCommand(TextureResourceId texture,
       .blend = this->currentBlend,
       .layer = this->currentLayer,
       .depth = depth,
+      .silhouette = this->currentSilhouette,
       .topLevel = this->currentTopLevel,
       .clipEnabled = this->currentClipEnabled,
       .clip = this->currentClip,
@@ -99,6 +100,7 @@ void Canvas2D::beginItem(const CanvasItem &item) {
   this->currentClipEnabled = item.hasClipRect();
   this->currentClip =
       this->currentClipEnabled ? item.getClipRect() : ClipRect{};
+  this->currentSilhouette = false;
 }
 
 void Canvas2D::endItem() {

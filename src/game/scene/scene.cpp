@@ -15,6 +15,7 @@
 #include "game/event/player_respawn.h"
 #include "game/effect/screen_fade.h"
 #include "game/listener/player_death_effect_listener.h"
+#include "game/listener/player_dash_trail_listener.h"
 #include "game/listener/player_death_transition_listener.h"
 #include "game/listener/particle_listener.h"
 #include "game/listener/sound_listener.h"
@@ -60,6 +61,7 @@ GameScene::~GameScene() {
   this->screenEffects.reset();
   this->screenFade.reset();
   this->playerDeathEffectListener.reset();
+  this->playerDashTrailListener.reset();
   this->levelTransition.reset();
   this->map.reset();
   this->clearEntities();
@@ -145,6 +147,12 @@ bool GameScene::onLoad(SceneContext &context) {
       this->map->getPlayer().getOrder() + 1);
   this->playerDeathEffectListener->subscribe(*events);
 
+  this->playerDashTrailListener =
+      std::make_unique<PlayerDashTrailListener>(
+          this->map->getPlayer(), this->getCanvasSpace(),
+          this->map->getPlayer().getOrder() - 1);
+  this->playerDashTrailListener->subscribe(*events);
+
   this->screenEffects =
       std::make_unique<effect::ScreenEffects>(
           this->getUiLayer().getCanvasSpace());
@@ -209,6 +217,9 @@ void GameScene::onUpdate(double dt) {
 void GameScene::postPhysics(double dt) {
   if (this->map != nullptr) {
     this->map->postPhysics(static_cast<float>(dt));
+
+    if (this->playerDashTrailListener != nullptr)
+      this->playerDashTrailListener->update(static_cast<float>(dt));
 
     if (this->playerDeathEffectListener != nullptr)
       this->playerDeathEffectListener->update(static_cast<float>(dt));
