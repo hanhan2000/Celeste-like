@@ -28,13 +28,15 @@ class ParticleCanvasItem;
 class SoundListener;
 class PlayerDeathEffectListener;
 class PlayerDashTrailListener;
+class PlayerDashScreenListener;
 class PlayerDeathTransitionListener;
 class ScreenFade;
 
 class GameScene : public scene::Scene {
 private:
   core::Camera2D camera;
-  BackdropPainter backdropPainter;
+  BackdropPainter backdropBackground{false};
+  BackdropPainter backdropForeground{true};
 
   std::unique_ptr<Map> map;
   std::unique_ptr<LevelTransition> levelTransition;
@@ -49,15 +51,18 @@ private:
   std::unique_ptr<SoundListener> soundListener;
   std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
   std::unique_ptr<PlayerDashTrailListener> playerDashTrailListener;
+  std::unique_ptr<PlayerDashScreenListener> playerDashScreenListener;
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
+  bool leaving = false;
   event::EventManager::Subscription deathSubscription;
   event::EventManager::Subscription respawnSubscription;
 
   void snapCameraToPlayer();
   void updateSaveSession();
   void checkAreaCompletion();
+  void returnToOverworld();
 
 public:
   GameScene();

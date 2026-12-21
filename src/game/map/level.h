@@ -7,6 +7,7 @@
 #include "game/map/surface.h"
 #include "game/scene/level_painter.h"
 
+#include <memory>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -22,6 +23,8 @@ private:
   scene::Scene &scene;
 
   LevelPainter levelPainter;
+  std::unique_ptr<LevelPainterLayer> backgroundPainter;
+  std::unique_ptr<LevelPainterLayer> foregroundPainter;
 
   std::vector<const LevelAsset *> terrainNeighbors;
 

@@ -45,4 +45,10 @@ float Time::getElapsed() const {
   return static_cast<float>(this->elapsed + this->accumulator);
 }
 
+void Time::setRate(float value) {
+  this->rate = std::max(value, 0.0f);
+}
+
+float Time::getRate() const { return this->rate; }
+
 } // namespace celeste::core

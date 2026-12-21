@@ -72,34 +72,40 @@ void setActiveLevel(Level *&activeLevel, Level &level) {
 
 Level *findAdjacentLevel(const std::vector<std::unique_ptr<Level>> &levels,
                          const Level *activeLevel, const LevelAsset &from,
-                         ExitSide side) {
+                         ExitSide side, const Vec2 &center) {
+  const int fromLeft = from.getX();
+  const int fromTop = from.getY();
+  const int fromRight = fromLeft + from.getWidth();
+  const int fromBottom = fromTop + from.getHeight();
+
   for (const auto &level : levels) {
     if (!level || level.get() == activeLevel)
       continue;
 
     const LevelAsset &asset = level->getAsset();
-    const int fromTop = from.getY();
-    const int fromBottom = fromTop + from.getHeight();
-    const int fromLeft = from.getX();
-    const int fromRight = fromLeft + from.getWidth();
-    const int top = asset.getY();
-    const int bottom = top + asset.getHeight();
+    if (!areAdjacent(from, asset))
+      continue;
+
     const int left = asset.getX();
+    const int top = asset.getY();
     const int right = left + asset.getWidth();
+    const int bottom = top + asset.getHeight();
 
-    const bool overlapsY = fromTop < bottom && top < fromBottom;
-    const bool overlapsX = fromLeft < right && left < fromRight;
+    const bool coversY = center.getY() > static_cast<float>(top) &&
+                         center.getY() < static_cast<float>(bottom);
+    const bool coversX = center.getX() > static_cast<float>(left) &&
+                         center.getX() < static_cast<float>(right);
 
-    if (side == ExitSide::Left && right == fromLeft && overlapsY)
+    if (side == ExitSide::Left && right == fromLeft && coversY)
       return level.get();
 
-    if (side == ExitSide::Right && left == fromRight && overlapsY)
+    if (side == ExitSide::Right && left == fromRight && coversY)
       return level.get();
 
-    if (side == ExitSide::Up && bottom == fromTop && overlapsX)
+    if (side == ExitSide::Up && bottom == fromTop && coversX)
       return level.get();
 
-    if (side == ExitSide::Down && top == fromBottom && overlapsX)
+    if (side == ExitSide::Down && top == fromBottom && coversX)
       return level.get();
   }
 
@@ -134,7 +140,8 @@ Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
                             ExitSide::Down};
 
   for (ExitSide side : sides) {
-    Level *candidate = findAdjacentLevel(levels, activeLevel, asset, side);
+    Level *candidate =
+        findAdjacentLevel(levels, activeLevel, asset, side, center);
     if (candidate == nullptr)
       continue;
 
@@ -181,6 +188,7 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
   if (start != nullptr) {
     start->loadEntities();
     setActiveLevel(this->activeLevel, *start);
+    this->syncPlayerLevelBounds();
   }
 
   Player &player = *this->player;
@@ -228,6 +236,68 @@ void Map::update(float dt) {
     player.update(dt);
 }
 
+void Map::syncPlayerLevelBounds() {
+  if (this->player == nullptr || this->activeLevel == nullptr)
+    return;
+
+  const LevelAsset &asset = this->activeLevel->getAsset();
+  this->player->setLevelBounds(
+      {static_cast<float>(asset.getX()), static_cast<float>(asset.getY())},
+      {static_cast<float>(asset.getX() + asset.getWidth()),
+       static_cast<float>(asset.getY() + asset.getHeight())});
+}
+
+void Map::enforcePlayerBounds(Player &player) {
+  if (this->activeLevel == nullptr || player.isDead())
+    return;
+
+  const LevelAsset &asset = this->activeLevel->getAsset();
+  const Vec2 center = player.getCenter();
+  const bool leftOpen = findAdjacentLevel(
+                            this->levels, this->activeLevel, asset,
+                            ExitSide::Left, center) != nullptr;
+  const bool rightOpen = findAdjacentLevel(
+                             this->levels, this->activeLevel, asset,
+                             ExitSide::Right, center) != nullptr;
+  const bool upOpen = findAdjacentLevel(
+                          this->levels, this->activeLevel, asset,
+                          ExitSide::Up, center) != nullptr;
+
+  const float left = static_cast<float>(asset.getX());
+  const float top = static_cast<float>(asset.getY());
+  const float right = left + static_cast<float>(asset.getWidth());
+
+  Body2D &body = *player.getBody();
+  const AABB2D bounds = body.getBounds();
+  Vec2 position = body.getPosition();
+  Vec2 &velocity = player.getController().getVelocity();
+  bool clamped = false;
+
+  if (!leftOpen && bounds.min.getX() < left) {
+    position.setX(position.getX() + left - bounds.min.getX());
+    if (velocity.getX() < 0.0f)
+      velocity.setX(0.0f);
+    clamped = true;
+  }
+
+  if (!rightOpen && bounds.max.getX() > right) {
+    position.setX(position.getX() - (bounds.max.getX() - right));
+    if (velocity.getX() > 0.0f)
+      velocity.setX(0.0f);
+    clamped = true;
+  }
+
+  if (!upOpen && bounds.min.getY() < top) {
+    position.setY(position.getY() + top - bounds.min.getY());
+    if (velocity.getY() < 0.0f)
+      velocity.setY(0.0f);
+    clamped = true;
+  }
+
+  if (clamped)
+    body.setPosition(position);
+}
+
 void Map::postPhysics(float dt) {
   Player &player = *this->player;
 
@@ -247,6 +317,7 @@ void Map::postPhysics(float dt) {
         target->loadEntities();
         this->previousLevel = this->activeLevel;
         setActiveLevel(this->activeLevel, *target);
+        this->syncPlayerLevelBounds();
 
         this->levelSwitchElapsed = 0.0f;
         this->levelSwitching = true;
@@ -256,6 +327,8 @@ void Map::postPhysics(float dt) {
     if (player.getBody()->getBounds().min.getY() >
         this->activeLevel->getBottom() + FALL_DEATH_MARGIN)
       player.die();
+
+    this->enforcePlayerBounds(player);
   }
 
   this->activeLevel->update(dt, player);

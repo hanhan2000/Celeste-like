@@ -255,6 +255,7 @@ void Player::respawn(const Vec2 &foot) {
     return;
 
   this->dead = false;
+  this->frozen = false;
   this->setDucking(false);
   this->setVisible(true);
 
@@ -295,6 +296,17 @@ void Player::respawn(const Vec2 &foot) {
 
   if (events != nullptr)
     events->emit(PlayerRespawnEvent(*this));
+}
+
+void Player::setFrozen(bool value) {
+  if (this->frozen == value)
+    return;
+
+  this->frozen = value;
+  if (value)
+    this->stateMachine.change(*this, std::make_unique<PlayerFrozenState>());
+  else
+    this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
 
 void Player::onAttach() {
@@ -908,6 +920,24 @@ bool Player::isSolidAt(const Vec2 &point) const {
     return false;
 
   return this->physics->isSolidAt(point);
+}
+
+void Player::setLevelBounds(const Vec2 &min, const Vec2 &max) {
+  this->levelBoundsMin = min;
+  this->levelBoundsMax = max;
+  this->hasLevelBounds = true;
+}
+
+bool Player::isWithinClimbBounds(int direction) const {
+  if (!this->hasLevelBounds)
+    return true;
+
+  const AABB2D bounds = this->body->getBounds();
+  const float offset =
+      static_cast<float>(direction) * Player::CLIMB_BOUNDS_CHECK_DIST;
+
+  return bounds.min.getX() + offset >= this->levelBoundsMin.getX() &&
+         bounds.max.getX() + offset < this->levelBoundsMax.getX();
 }
 
 void Player::setDucking(bool value) {

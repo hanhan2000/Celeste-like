@@ -8,6 +8,7 @@ namespace celeste::core {
 class Camera2D {
 private:
   math::Vec2 position;
+  math::Vec2 previousPosition;
   math::Vec2 viewSize;
 
   float boundsX = 0.0f, boundsY = 0.0f;
@@ -23,6 +24,8 @@ public:
   void setBounds(float x, float y, float width, float height);
 
   const math::Vec2 &getPosition() const;
+
+  math::Vec2 getRenderPosition(float alpha) const;
 
   const math::Vec2 &getViewSize() const;
 

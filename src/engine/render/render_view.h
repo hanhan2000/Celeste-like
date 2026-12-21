@@ -14,12 +14,15 @@ struct View2D {
 };
 
 // 将 2D 视图原点对齐到渲染目标像素网格。
-inline View2D snapView2D(const View2D &view, bool pixelSnap) {
+inline View2D snapView2D(const View2D &view, bool pixelSnap,
+                         float snapScale = 1.0f) {
   if (!pixelSnap)
     return view;
 
+  const float scale = snapScale > 0.0f ? snapScale : 1.0f;
   return View2D{
-      {std::floor(view.position.getX()), std::floor(view.position.getY())},
+      {std::floor(view.position.getX() * scale) / scale,
+       std::floor(view.position.getY() * scale) / scale},
       view.size,
   };
 }

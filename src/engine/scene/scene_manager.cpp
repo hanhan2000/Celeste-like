@@ -113,11 +113,11 @@ void SceneManager::commit() {
   this->activate(std::move(next));
 }
 
-void SceneManager::step(double dt) {
+void SceneManager::step(double dt, double rawDt) {
   if (this->current == nullptr || this->pending != nullptr)
     return;
 
-  this->current->scene->step(dt);
+  this->current->scene->step(dt, rawDt);
 }
 
 void SceneManager::buildFrame(const core::FrameInfo &frame,

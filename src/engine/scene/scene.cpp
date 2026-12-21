@@ -14,16 +14,17 @@ using namespace celeste::render;
 Scene::Scene(render::ViewportConfig uiViewport, int uiLayoutView) {
   this->uiLayer.setViewport(uiViewport);
   this->uiLayer.setLayoutView(uiLayoutView);
+  this->addRenderLayer();
 }
 
-void Scene::step(double dt) {
+void Scene::step(double dt, double rawDt) {
   if (this->cutscenePlayer != nullptr)
-    this->cutscenePlayer->update(static_cast<float>(dt));
+    this->cutscenePlayer->update(static_cast<float>(rawDt));
 
   this->onUpdate(dt);
 
   if (this->layers != nullptr)
-    this->layers->update(dt);
+    this->layers->update(rawDt);
 
   this->physicsSpace.step(static_cast<float>(dt));
   this->postPhysics(dt);
@@ -38,6 +39,9 @@ void Scene::buildFrame(const core::FrameInfo &frame,
 
   if (this->layers != nullptr)
     this->layers->commit();
+
+  for (WorldView &view : this->views)
+    view.cameraEffects.update(frame);
 
   this->extractFrame(packet);
 }
@@ -70,18 +74,57 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
     if (view.world != &this->renderWorld)
       continue;
 
+    View2D renderView = view.view2D;
+    ViewZoom renderZoom = view.zoom;
+    view.cameraEffects.apply(renderView, renderZoom);
+
     ViewPacket viewPacket;
     viewPacket.worldIndex = worldIndex;
     viewPacket.viewport = view.viewport;
-    viewPacket.view2D = view.view2D;
+    viewPacket.view2D = renderView;
     viewPacket.view3D = view.view3D;
-    viewPacket.zoom = view.zoom;
-    viewPacket.render3D = view.settings.render3D;
-    viewPacket.postProcess = view.settings.postProcess;
+    viewPacket.zoom = renderZoom;
     viewPacket.background = view.background;
 
-    extractCanvasSpace(this->renderWorld.getCanvasSpace(), view.view2D,
-                       view.viewport.pixelSnap, viewPacket.worldCanvas);
+    if (view.layers.empty()) {
+      ViewLayerPacket fallback;
+      fallback.scene3D = view.settings.render3D;
+      if (!fallback.scene3D &&
+          this->defaultRenderLayer >= 0 &&
+          static_cast<std::size_t>(this->defaultRenderLayer) <
+              this->renderLayers.size()) {
+        extractCanvasSpace(
+            this->renderLayers[this->defaultRenderLayer]->getCanvasSpace(),
+            renderView, view.viewport.pixelSnap, fallback.canvas);
+      }
+      viewPacket.layers.push_back(std::move(fallback));
+    } else {
+      for (const ViewLayer &layer : view.layers) {
+        ViewLayerPacket layerPacket;
+        layerPacket.postProcess = layer.postProcess;
+
+        if (layer.source == ViewLayerSource::Scene3D) {
+          layerPacket.scene3D = true;
+          viewPacket.layers.push_back(std::move(layerPacket));
+          continue;
+        }
+
+        if (layer.renderLayer < 0 ||
+            static_cast<std::size_t>(layer.renderLayer) >=
+                this->renderLayers.size())
+          continue;
+
+        const RenderLayer &renderLayer =
+            *this->renderLayers[static_cast<std::size_t>(layer.renderLayer)];
+        if (!renderLayer.isVisible())
+          continue;
+
+        extractCanvasSpace(renderLayer.getCanvasSpace(), renderView,
+                           view.viewport.pixelSnap, layerPacket.canvas);
+        viewPacket.layers.push_back(std::move(layerPacket));
+      }
+    }
+
     packet.views.push_back(std::move(viewPacket));
   }
 
@@ -93,6 +136,37 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
   extractCanvasSpace(this->uiLayer.getCanvasSpace(), ui.view,
                      ui.viewport.pixelSnap, ui.displayList);
   packet.layers.push_back(std::move(ui));
+}
+
+int Scene::addRenderLayer() {
+  this->renderLayers.push_back(std::make_unique<RenderLayer>());
+  return static_cast<int>(this->renderLayers.size()) - 1;
+}
+
+RenderLayer &Scene::getRenderLayer(int index) {
+  return *this->renderLayers.at(static_cast<std::size_t>(index));
+}
+
+const RenderLayer &Scene::getRenderLayer(int index) const {
+  return *this->renderLayers.at(static_cast<std::size_t>(index));
+}
+
+void Scene::setDefaultRenderLayer(int index) {
+  if (index < 0 || static_cast<std::size_t>(index) >= this->renderLayers.size())
+    return;
+
+  this->defaultRenderLayer = index;
+}
+
+CanvasSpace &Scene::getCanvasSpace() {
+  if (this->renderLayers.empty())
+    this->addRenderLayer();
+
+  return this->getRenderLayer(this->defaultRenderLayer).getCanvasSpace();
+}
+
+const CanvasSpace &Scene::getCanvasSpace() const {
+  return this->getRenderLayer(this->defaultRenderLayer).getCanvasSpace();
 }
 
 SceneLayerStack &Scene::getLayers() {

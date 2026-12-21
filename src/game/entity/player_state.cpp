@@ -64,10 +64,12 @@ void wallJump(Player &player, int direction, float inputX) {
 int resolveWallJumpDirection(Player &player) {
   const float distance = player.getAttribute().getWallJumpCheckDist();
 
-  if (player.isBlocked({1.0f, 0.0f}, distance))
+  if (player.isWithinClimbBounds(1) &&
+      player.isBlocked({1.0f, 0.0f}, distance))
     return -1;
 
-  if (player.isBlocked({-1.0f, 0.0f}, distance))
+  if (player.isWithinClimbBounds(-1) &&
+      player.isBlocked({-1.0f, 0.0f}, distance))
     return 1;
 
   return 0;
@@ -131,7 +133,9 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   }
 
   if (input.getGrab() && !player.isDucking() && !player.isTired() &&
-      vel.getY() >= 0.0f && !movingAway && player.isBlocked({facing, 0.0f}))
+      vel.getY() >= 0.0f && !movingAway &&
+      player.isWithinClimbBounds(static_cast<int>(facing)) &&
+      player.isBlocked({facing, 0.0f}))
     return std::make_unique<PlayerClimbState>();
 
   if (player.isDucking()) {
@@ -209,8 +213,9 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   const bool wallSlideInput =
       inputX == facing || (inputX == 0.0f && input.getGrab());
   if (!grounded && wallSlideInput && !input.getDown() && vel.getY() >= 0.0f &&
-      player.getWallSlideTimer() > 0.0f && player.isBlocked({facing, 0.0f}) &&
-      player.canUnduck()) {
+      player.getWallSlideTimer() > 0.0f &&
+      player.isWithinClimbBounds(static_cast<int>(facing)) &&
+      player.isBlocked({facing, 0.0f}) && player.canUnduck()) {
     if (player.isDucking())
       player.setDucking(false);
 
@@ -330,7 +335,8 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
   if (!input.getGrab())
     return std::make_unique<PlayerNormalState>();
 
-  if (!player.isBlocked({facing, 0.0f})) {
+  if (!player.isWithinClimbBounds(static_cast<int>(facing)) ||
+      !player.isBlocked({facing, 0.0f})) {
     if (player.getController().getVelocity().getY() < 0.0f)
       this->hop(player);
     return std::make_unique<PlayerNormalState>();
@@ -465,6 +471,23 @@ std::unique_ptr<EntityState<Player>> PlayerDashState::update(Player &player,
 void PlayerDashState::exit(Player &player) {
   player.getController().setGravityScale(1.0f);
   player.setAnimationBool("dashing", false);
+}
+
+void PlayerFrozenState::enter(Player &player) {
+  player.getController().getVelocity() = {};
+  player.getController().setGravityScale(0.0f);
+  player.consumeJumpBuffer();
+  player.consumeDashBuffer();
+  player.setVarJumpTimer(0.0f);
+}
+
+std::unique_ptr<EntityState<Player>> PlayerFrozenState::update(Player &,
+                                                               float) {
+  return nullptr;
+}
+
+void PlayerFrozenState::exit(Player &player) {
+  player.getController().setGravityScale(1.0f);
 }
 
 Vec2 PlayerDashState::resolveDirection(Player &player) {

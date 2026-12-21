@@ -30,6 +30,7 @@ struct CanvasDrawCommand {
   int layer = 0;
   int depth = 0;
   bool silhouette = false;
+  bool snapToRenderTarget = false;
 
   bool topLevel = false;
   bool clipEnabled = false;

@@ -116,14 +116,17 @@ int Engine::run() {
     time->tick(nowSeconds());
 
     while (time->consumeFixedStep()) {
-      this->sceneManager.step(time->getFixedDelta());
+      const float rawDt = time->getFixedDelta();
+      this->sceneManager.step(rawDt * time->getRate(), rawDt);
     }
 
     audio->update();
 
     this->sceneManager.commit();
 
-    const FrameInfo frame{time->getDelta(), time->getAlpha()};
+    const FrameInfo frame{time->getDelta(),
+                          time->getDelta() * time->getRate(),
+                          time->getAlpha()};
 
     RenderFramePacket packet;
     this->sceneManager.buildFrame(frame, packet);

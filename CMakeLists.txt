@@ -65,6 +65,10 @@ add_library(engine STATIC
   src/engine/render/renderer2d.h
   src/engine/render/renderer3d.cpp
   src/engine/render/renderer3d.h
+  src/engine/render/camera_effect.cpp
+  src/engine/render/camera_effect.h
+  src/engine/render/camera_shake.cpp
+  src/engine/render/camera_shake.h
   src/engine/render/render_service.cpp
   src/engine/render/render_resource_id.h
   src/engine/render/render_constants.h
@@ -72,6 +76,11 @@ add_library(engine STATIC
   src/engine/render/render_resource_api.h
   src/engine/render/canvas_display_list.h
   src/engine/render/render_frame.h
+  src/engine/render/render_layer.h
+  src/engine/render/screen_distortion_pass.cpp
+  src/engine/render/screen_distortion_pass.h
+  src/engine/render/layer_composite_pass.cpp
+  src/engine/render/layer_composite_pass.h
   src/engine/render/canvas_space.cpp
   src/engine/render/canvas_space.h
   src/engine/render/render_world.cpp
@@ -298,6 +307,8 @@ add_executable(Celeste-like
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
+  src/game/entity/bird_npc.cpp
+  src/game/entity/bird_npc.h
   src/game/entity/bridge/bridge.cpp
   src/game/entity/bridge/bridge.h
   src/game/entity/bridge/bridge_tile.cpp
@@ -342,6 +353,8 @@ add_executable(Celeste-like
   src/game/listener/particle_listener.h
   src/game/listener/player_dash_trail_listener.cpp
   src/game/listener/player_dash_trail_listener.h
+  src/game/listener/player_dash_screen_listener.cpp
+  src/game/listener/player_dash_screen_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
@@ -351,9 +364,10 @@ add_executable(Celeste-like
 
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
+  src/game/render/render_layer.h
   src/game/render/depth.h
-  src/game/render/mountain_camera.cpp
-  src/game/render/mountain_camera.h
+  src/game/render/mountain_backdrop.cpp
+  src/game/render/mountain_backdrop.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_presets.cpp
@@ -389,6 +403,10 @@ add_executable(Celeste-like
   src/game/dialogue/dialogue_layer.cpp
   src/game/dialogue/dialogue_layer.h
 
+  src/game/cutscene/bird_tutorial_layer.cpp
+  src/game/cutscene/bird_tutorial_layer.h
+  src/game/cutscene/cs00_ending.cpp
+  src/game/cutscene/cs00_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
 
@@ -415,6 +433,8 @@ add_executable(Celeste-like
   src/game/effect/player_death_effect.h
   src/game/effect/player_dash_trail.cpp
   src/game/effect/player_dash_trail.h
+  src/game/effect/player_dash_wave.cpp
+  src/game/effect/player_dash_wave.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 
@@ -440,10 +460,15 @@ add_executable(Celeste-like
   src/game/scene/title/menu_layer.h
   src/game/scene/title/name_entry_panel.cpp
   src/game/scene/title/name_entry_panel.h
-  src/game/scene/title/title_backdrop.cpp
-  src/game/scene/title/title_backdrop.h
   src/game/scene/title/title_scene.cpp
   src/game/scene/title/title_scene.h
+
+  src/game/overworld/chapter_catalog.cpp
+  src/game/overworld/chapter_catalog.h
+  src/game/overworld/chapter_select_layer.cpp
+  src/game/overworld/chapter_select_layer.h
+  src/game/overworld/overworld_scene.cpp
+  src/game/overworld/overworld_scene.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

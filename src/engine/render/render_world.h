@@ -1,6 +1,5 @@
 #pragma once
 
-#include "engine/render/canvas_space.h"
 #include "engine/render/lighting.h"
 #include "engine/math/vec.h"
 
@@ -13,15 +12,11 @@ class DirectionalLight;
 
 class RenderWorld {
 private:
-  CanvasSpace canvas;
   std::vector<MeshInstance *> meshInstances;
   std::vector<DirectionalLight *> lights;
   math::Vec3 ambientLight{0.25f, 0.25f, 0.3f};
 
 public:
-  CanvasSpace &getCanvasSpace() { return this->canvas; }
-  const CanvasSpace &getCanvasSpace() const { return this->canvas; }
-
   void addMeshInstance(MeshInstance *instance);
   void removeMeshInstance(MeshInstance *instance);
 

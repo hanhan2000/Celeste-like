@@ -1,6 +1,7 @@
 #include "game/scene/level_painter.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/render/canvas_space.h"
 #include "game/render/depth.h"
 
 #include <cmath>
@@ -214,7 +215,7 @@ void LevelPainter::update(double dt) {
   this->elapsed += static_cast<float>(dt);
 }
 
-void LevelPainter::draw(Canvas2D &canvas) {
+void LevelPainter::drawBackground(Canvas2D &canvas) const {
   if (this->level == nullptr)
     return;
 
@@ -230,6 +231,14 @@ void LevelPainter::draw(Canvas2D &canvas) {
                   static_cast<int>(GameDepth::MapBackgroundTerrain));
   this->drawDecals(canvas, this->backgroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapBackgroundDecals));
+}
+
+void LevelPainter::drawForeground(Canvas2D &canvas) const {
+  if (this->level == nullptr)
+    return;
+
+  const float originX = static_cast<float>(this->level->getX());
+  const float originY = static_cast<float>(this->level->getY());
 
   this->drawTiles(canvas, this->foregroundTiles.cols, this->foregroundTiles.rows,
                   this->foregroundTiles.tiles, originX, originY,
@@ -240,6 +249,21 @@ void LevelPainter::draw(Canvas2D &canvas) {
                   static_cast<int>(GameDepth::MapForegroundTerrain));
   this->drawDecals(canvas, this->foregroundDecals, originX, originY,
                    static_cast<int>(GameDepth::MapForegroundDecals));
+}
+
+LevelPainterLayer::LevelPainterLayer(LevelPainter &painter,
+                                     CanvasSpace &space, bool foreground,
+                                     int order)
+    : painter(painter), foreground(foreground) {
+  this->setOrder(order);
+  this->attach(space);
+}
+
+void LevelPainterLayer::draw(Canvas2D &canvas) {
+  if (this->foreground)
+    this->painter.drawForeground(canvas);
+  else
+    this->painter.drawBackground(canvas);
 }
 
 } // namespace celeste::game

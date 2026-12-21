@@ -3,8 +3,9 @@
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
-#include "game/entity/checkpoint.h"
+#include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
+#include "game/entity/checkpoint.h"
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/npc00_granny.h"
 #include "game/entity/obstacle/obstacle.h"
@@ -12,6 +13,7 @@
 #include "game/entity/vehicle/car.h"
 #include "game/map/level_loader.h"
 #include "game/physics_layers.h"
+#include "game/render/render_layer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -79,10 +81,9 @@ bool isWorldCellSolid(const LevelAsset &asset,
                       const std::vector<const LevelAsset *> &neighbors,
                       int worldCol, int worldRow) {
   const WorldCell cell = findWorldCell(asset, neighbors, worldCol, worldRow);
-  if (!cell.covered)
-    return true;
 
-  return cell.tile != '0';
+  // 没被任何房间覆盖的格子是空气，房间边界不在这里建模
+  return cell.covered && cell.tile != '0';
 }
 
 struct StaticRect {
@@ -109,10 +110,6 @@ buildStaticShapes(const LevelAsset &asset,
     right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
     bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
   }
-
-  left -= 1;
-  top -= 1;
-  right += 1;
 
   for (int row = top; row < bottom; row++) {
     for (int col = left; col < right; col++) {
@@ -144,12 +141,25 @@ Level::Level(const LevelAsset &asset, Scene &scene)
   if (!this->levelPainter.load(this->scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
-  this->levelPainter.attach(this->scene.getCanvasSpace());
-  this->levelPainter.setClipRect(
-      static_cast<float>(this->asset.getX()),
-      static_cast<float>(this->asset.getY()),
-      static_cast<float>(this->asset.getWidth()),
-      static_cast<float>(this->asset.getHeight()));
+  this->backgroundPainter = std::make_unique<LevelPainterLayer>(
+      this->levelPainter,
+      this->scene
+          .getRenderLayer(static_cast<int>(GameRenderLayer::Background))
+          .getCanvasSpace(),
+      false, 0);
+  this->foregroundPainter = std::make_unique<LevelPainterLayer>(
+      this->levelPainter,
+      this->scene
+          .getRenderLayer(static_cast<int>(GameRenderLayer::Foreground))
+          .getCanvasSpace(),
+      true, 0);
+
+  const float left = static_cast<float>(this->asset.getX());
+  const float top = static_cast<float>(this->asset.getY());
+  const float width = static_cast<float>(this->asset.getWidth());
+  const float height = static_cast<float>(this->asset.getHeight());
+  this->backgroundPainter->setClipRect(left, top, width, height);
+  this->foregroundPainter->setClipRect(left, top, width, height);
 }
 
 void Level::clipEntity(entity::Entity2D &entity) {
@@ -255,7 +265,7 @@ void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
 bool Level::isSolid(int col, int row) const {
   if (col < 0 || row < 0 || col >= this->asset.getCols() ||
       row >= this->asset.getRows())
-    return true;
+    return false;
 
   return this->asset.getCell(col, row) != '0';
 }
@@ -313,6 +323,9 @@ void Level::update(float dt, Player &player) {
   for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
     npc->update(dt);
 
+  for (BirdNPC *bird : this->getEntities<BirdNPC>())
+    bird->update(dt);
+
   for (Bridge *bridge : this->getEntities<Bridge>())
     bridge->update(dt);
 
@@ -328,7 +341,10 @@ void Level::present(float alpha) {
 }
 
 void Level::setVisible(bool visible) {
-  this->levelPainter.setVisible(visible);
+  if (this->backgroundPainter != nullptr)
+    this->backgroundPainter->setVisible(visible);
+  if (this->foregroundPainter != nullptr)
+    this->foregroundPainter->setVisible(visible);
 
   for (entity::Entity2D *entity : this->entities)
     entity->setVisible(visible);
@@ -336,7 +352,10 @@ void Level::setVisible(bool visible) {
 
 void Level::setRenderOrder(int order) {
   this->renderOrder = order;
-  this->levelPainter.setOrder(order);
+  if (this->backgroundPainter != nullptr)
+    this->backgroundPainter->setOrder(order);
+  if (this->foregroundPainter != nullptr)
+    this->foregroundPainter->setOrder(order);
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

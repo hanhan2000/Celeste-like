@@ -41,6 +41,7 @@ private:
   bool currentClipEnabled = false;
   ClipRect currentClip;
   bool currentSilhouette = false;
+  bool currentSnapToRenderTarget = false;
 
   float toCanvasX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;

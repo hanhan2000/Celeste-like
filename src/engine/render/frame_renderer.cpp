@@ -20,7 +20,9 @@ bool FrameRenderer::create(rhi::RenderDevice &device,
                                    "/shaders/component_silhouette.frag") ||
       !this->renderer3D.create(device, assetRoot) ||
       !this->compositePass.create(device, assetRoot) ||
-      !this->blurPass.create(device, assetRoot)) {
+      !this->blurPass.create(device, assetRoot) ||
+      !this->screenDistortionPass.create(device, assetRoot) ||
+      !this->layerCompositePass.create(device, assetRoot)) {
     this->destroy();
     return false;
   }
@@ -29,6 +31,8 @@ bool FrameRenderer::create(rhi::RenderDevice &device,
 }
 
 void FrameRenderer::destroy() {
+  this->layerCompositePass.destroy();
+  this->screenDistortionPass.destroy();
   this->blurPass.destroy();
   this->compositePass.destroy();
   this->renderer3D.destroy();
@@ -63,6 +67,10 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
 
   std::vector<ViewResult> viewResults(frame.views.size());
   std::vector<Renderer3D::FrameData> frame3D(frame.views.size());
+  std::vector<bool> frame3DPrepared(frame.views.size(), false);
+
+  const PixelRect outputRect{0.0f, 0.0f, static_cast<float>(output.width),
+                             static_cast<float>(output.height)};
 
   for (std::size_t i = 0; i < frame.views.size(); ++i) {
     const ViewPacket &view = frame.views[i];
@@ -70,172 +78,307 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
         static_cast<std::size_t>(view.worldIndex) >= frame.worlds.size())
       continue;
 
-    const int width = view.viewport.width;
-    const int height = view.viewport.height;
+    int renderPixelScale = 1;
+    const PixelRect viewDestination =
+        getPresentRect(view.viewport, outputRect);
+    if (view.viewport.pixelSnap && view.viewport.width > 0 &&
+        view.viewport.height > 0 && viewDestination.width > 0.0f &&
+        viewDestination.height > 0.0f) {
+      const float scaleX =
+          viewDestination.width / static_cast<float>(view.viewport.width);
+      const float scaleY =
+          viewDestination.height / static_cast<float>(view.viewport.height);
+      const int roundedX = static_cast<int>(std::lround(scaleX));
+      const int roundedY = static_cast<int>(std::lround(scaleY));
+      if (roundedX >= 1 && roundedX == roundedY &&
+          std::fabs(scaleX - static_cast<float>(roundedX)) < 0.01f &&
+          std::fabs(scaleY - static_cast<float>(roundedY)) < 0.01f)
+        renderPixelScale = roundedX;
+    }
+
+    const int width = view.viewport.width * renderPixelScale;
+    const int height = view.viewport.height * renderPixelScale;
     if (width <= 0 || height <= 0)
       continue;
 
     const WorldPacket &world =
         frame.worlds[static_cast<std::size_t>(view.worldIndex)];
 
-    const RenderGraph::TextureHandle canvas2D =
-        graph.createTexture(RenderGraph::TextureDesc{
+    const bool linearOutput =
+        view.viewport.filter == ViewportConfig::Filter::LINEAR;
+
+    RenderGraph::TextureHandle composed = graph.createTexture(
+        RenderGraph::TextureDesc{
             .width = width,
             .height = height,
             .format = RenderTargetFormat::RGBA8,
             .color = true,
             .depth = false,
             .depthSampled = false,
-            .linear = false,
+            .linear = linearOutput,
         });
 
-    auto world2D = graph.addPass("World2D");
-    world2D.write(canvas2D, rhi::ResourceState::RenderTarget);
-    world2D.execute([&, i, canvas2D](RenderPassContext &ctx) {
+    auto backgroundPass = graph.addPass("ViewBackground");
+    backgroundPass.write(composed, rhi::ResourceState::RenderTarget);
+    backgroundPass.execute([&, i, composed](RenderPassContext &ctx) {
       const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
+      const RenderTargetRef &target = ctx.getTarget(composed);
       rhi::CommandList &cmd = ctx.getCommandList();
-      const RenderTargetRef &target = ctx.getTarget(canvas2D);
-
       rhi::ClearDesc clear;
       clear.color = true;
-      clear.r = 0.0f;
-      clear.g = 0.0f;
-      clear.b = 0.0f;
-      clear.a = 0.0f;
+      clear.r = viewPacket.background.x;
+      clear.g = viewPacket.background.y;
+      clear.b = viewPacket.background.z;
+      clear.a = 1.0f;
       cmd.beginRenderTarget(target.handle, clear);
-
-      const PixelRect targetRect{0.0f, 0.0f, static_cast<float>(target.width),
-                                 static_cast<float>(target.height)};
-      const CanvasRenderContext renderContext = makeCanvasRenderContext(
-          viewPacket.view2D, targetRect, viewPacket.viewport.pixelSnap);
-      this->renderer2D.recordDisplayList(cmd, resources, viewPacket.worldCanvas,
-                                         renderContext, target.width,
-                                         target.height, frameSlot);
       cmd.endRenderTarget();
     });
 
-    RenderGraph::TextureHandle scene3D;
-    RenderGraph::TextureHandle shadowMap;
-    RenderGraph::TextureHandle blurA;
-    RenderGraph::TextureHandle blurB;
+    for (std::size_t layerIndex = 0; layerIndex < view.layers.size();
+         ++layerIndex) {
+      const ViewLayerPacket &layer = view.layers[layerIndex];
+      RenderGraph::TextureHandle layerTarget;
 
-    if (view.render3D) {
-      this->renderer3D.prepareFrame(view, world, resources, frameSlot,
-                                    frame3D[i]);
+      if (layer.scene3D) {
+        if (!frame3DPrepared[i]) {
+          this->renderer3D.prepareFrame(view, world, resources, frameSlot,
+                                        frame3D[i]);
+          frame3DPrepared[i] = true;
+        }
 
-      scene3D = graph.createTexture(RenderGraph::TextureDesc{
-          .width = width,
-          .height = height,
-          .format = RenderTargetFormat::RGBA16F,
-          .color = true,
-          .depth = true,
-          .depthSampled = false,
-          .linear = true,
-      });
+        const RenderGraph::TextureHandle scene3D = graph.createTexture(
+            RenderGraph::TextureDesc{
+                .width = width,
+                .height = height,
+                .format = RenderTargetFormat::RGBA16F,
+                .color = true,
+                .depth = true,
+                .depthSampled = false,
+                .linear = true,
+            });
 
-      if (frame3D[i].shadowEnabled) {
-        shadowMap = graph.createTexture(RenderGraph::TextureDesc{
-            .width = 2048,
-            .height = 2048,
-            .format = RenderTargetFormat::Depth24,
-            .color = false,
-            .depth = true,
-            .depthSampled = true,
-            .linear = false,
+        RenderGraph::TextureHandle shadowMap;
+        if (frame3D[i].shadowEnabled) {
+          shadowMap = graph.createTexture(RenderGraph::TextureDesc{
+              .width = 2048,
+              .height = 2048,
+              .format = RenderTargetFormat::Depth24,
+              .color = false,
+              .depth = true,
+              .depthSampled = true,
+              .linear = false,
+          });
+
+          auto shadow = graph.addPass("Shadow3D");
+          shadow.write(shadowMap, rhi::ResourceState::DepthWrite);
+          shadow.execute([&, i, shadowMap](RenderPassContext &ctx) {
+            this->renderer3D.recordShadowPass(ctx.getCommandList(), frame3D[i],
+                                              ctx.getTarget(shadowMap));
+          });
+        }
+
+        auto forward3D = graph.addPass("Forward3D");
+        forward3D.write(scene3D, rhi::ResourceState::RenderTarget);
+        if (shadowMap)
+          forward3D.read(shadowMap, rhi::ResourceState::ShaderRead);
+        forward3D.execute([&, i, scene3D, shadowMap](RenderPassContext &ctx) {
+          const RenderTargetRef *shadow =
+              shadowMap ? &ctx.getTarget(shadowMap) : nullptr;
+          this->renderer3D.recordForwardPass(ctx.getCommandList(), frame3D[i],
+                                             ctx.getTarget(scene3D), shadow,
+                                             resources);
         });
 
-        auto shadow = graph.addPass("Shadow3D");
-        shadow.write(shadowMap, rhi::ResourceState::DepthWrite);
-        shadow.execute([&, i, shadowMap](RenderPassContext &ctx) {
-          this->renderer3D.recordShadowPass(ctx.getCommandList(), frame3D[i],
-                                            ctx.getTarget(shadowMap));
-        });
-      }
+        RenderGraph::TextureHandle blurB;
+        if (layer.postProcess.glowEnabled &&
+            layer.postProcess.glowStrength > 0.0f) {
+          const int blurWidth = std::max(1, width / 2);
+          const int blurHeight = std::max(1, height / 2);
+          const RenderGraph::TextureHandle blurA = graph.createTexture(
+              RenderGraph::TextureDesc{
+                  .width = blurWidth,
+                  .height = blurHeight,
+                  .format = RenderTargetFormat::RGBA16F,
+                  .color = true,
+                  .depth = false,
+                  .depthSampled = false,
+                  .linear = true,
+              });
+          blurB = graph.createTexture(RenderGraph::TextureDesc{
+              .width = blurWidth,
+              .height = blurHeight,
+              .format = RenderTargetFormat::RGBA16F,
+              .color = true,
+              .depth = false,
+              .depthSampled = false,
+              .linear = true,
+          });
 
-      auto forward3D = graph.addPass("Forward3D");
-      forward3D.write(scene3D, rhi::ResourceState::RenderTarget);
-      if (shadowMap)
-        forward3D.read(shadowMap, rhi::ResourceState::ShaderRead);
-      forward3D.execute([&, i, scene3D, shadowMap](RenderPassContext &ctx) {
-        const RenderTargetRef *shadow =
-            shadowMap ? &ctx.getTarget(shadowMap) : nullptr;
-        this->renderer3D.recordForwardPass(ctx.getCommandList(), frame3D[i],
-                                           ctx.getTarget(scene3D), shadow,
-                                           resources);
-      });
+          auto blurH = graph.addPass("BlurH");
+          blurH.read(scene3D, rhi::ResourceState::ShaderRead);
+          blurH.write(blurA, rhi::ResourceState::RenderTarget);
+          blurH.execute([&, scene3D, blurA](RenderPassContext &ctx) {
+            this->blurPass.record(ctx.getCommandList(), ctx.getTarget(scene3D),
+                                  ctx.getTarget(blurA), true);
+          });
 
-      const PostProcessConfig &post = view.postProcess;
-      if (post.glowEnabled && post.glowStrength > 0.0f) {
-        const int blurWidth = std::max(1, width / 2);
-        const int blurHeight = std::max(1, height / 2);
-        blurA = graph.createTexture(RenderGraph::TextureDesc{
-            .width = blurWidth,
-            .height = blurHeight,
-            .format = RenderTargetFormat::RGBA16F,
-            .color = true,
-            .depth = false,
-            .depthSampled = false,
-            .linear = true,
-        });
-        blurB = graph.createTexture(RenderGraph::TextureDesc{
-            .width = blurWidth,
-            .height = blurHeight,
-            .format = RenderTargetFormat::RGBA16F,
-            .color = true,
-            .depth = false,
-            .depthSampled = false,
-            .linear = true,
-        });
+          auto blurV = graph.addPass("BlurV");
+          blurV.read(blurA, rhi::ResourceState::ShaderRead);
+          blurV.write(blurB, rhi::ResourceState::RenderTarget);
+          blurV.execute([&, blurA, blurB](RenderPassContext &ctx) {
+            this->blurPass.record(ctx.getCommandList(), ctx.getTarget(blurA),
+                                  ctx.getTarget(blurB), false);
+          });
+        }
 
-        auto blurH = graph.addPass("BlurH");
-        blurH.read(scene3D, rhi::ResourceState::ShaderRead);
-        blurH.write(blurA, rhi::ResourceState::RenderTarget);
-        blurH.execute([&, scene3D, blurA](RenderPassContext &ctx) {
-          this->blurPass.record(ctx.getCommandList(), ctx.getTarget(scene3D),
-                                ctx.getTarget(blurA), true);
-        });
-
-        auto blurV = graph.addPass("BlurV");
-        blurV.read(blurA, rhi::ResourceState::ShaderRead);
-        blurV.write(blurB, rhi::ResourceState::RenderTarget);
-        blurV.execute([&, blurA, blurB](RenderPassContext &ctx) {
-          this->blurPass.record(ctx.getCommandList(), ctx.getTarget(blurA),
-                                ctx.getTarget(blurB), false);
-        });
-      }
-    }
-
-    const RenderGraph::TextureHandle worldColor =
-        graph.createTexture(RenderGraph::TextureDesc{
+        layerTarget = graph.createTexture(RenderGraph::TextureDesc{
             .width = width,
             .height = height,
             .format = RenderTargetFormat::RGBA8,
             .color = true,
             .depth = false,
             .depthSampled = false,
-            .linear = view.viewport.filter == ViewportConfig::Filter::LINEAR,
+            .linear = linearOutput,
         });
 
-    auto composite = graph.addPass("Composite");
-    composite.write(worldColor, rhi::ResourceState::RenderTarget);
-    composite.read(canvas2D, rhi::ResourceState::ShaderRead);
-    if (scene3D)
-      composite.read(scene3D, rhi::ResourceState::ShaderRead);
-    if (blurB)
-      composite.read(blurB, rhi::ResourceState::ShaderRead);
-    composite.execute([&, i, canvas2D, scene3D, blurB,
-                       worldColor](RenderPassContext &ctx) {
-      const RenderTargetRef *scene =
-          scene3D ? &ctx.getTarget(scene3D) : nullptr;
-      const RenderTargetRef *glow = blurB ? &ctx.getTarget(blurB) : nullptr;
-      const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
-      this->compositePass.record(ctx.getCommandList(),
-                                 ctx.getTarget(worldColor), scene,
-                                 ctx.getTarget(canvas2D), glow,
-                                 viewPacket.background, viewPacket.postProcess);
-    });
+        auto composite3D = graph.addPass("Scene3DComposite");
+        composite3D.write(layerTarget, rhi::ResourceState::RenderTarget);
+        composite3D.read(scene3D, rhi::ResourceState::ShaderRead);
+        if (blurB)
+          composite3D.read(blurB, rhi::ResourceState::ShaderRead);
+        composite3D.execute([&, i, layerIndex, scene3D, blurB,
+                             layerTarget](RenderPassContext &ctx) {
+          const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
+          const ViewLayerPacket &layerPacket =
+              viewPacket.layers[layerIndex];
+          const RenderTargetRef *glow =
+              blurB ? &ctx.getTarget(blurB) : nullptr;
+          this->compositePass.record(
+              ctx.getCommandList(), ctx.getTarget(layerTarget),
+              &ctx.getTarget(scene3D), nullptr, glow, viewPacket.background,
+              layerPacket.postProcess);
+        });
+      } else {
+        if (layer.canvas.empty())
+          continue;
 
-    viewResults[i].color = worldColor;
+        layerTarget = graph.createTexture(RenderGraph::TextureDesc{
+            .width = width,
+            .height = height,
+            .format = RenderTargetFormat::RGBA8,
+            .color = true,
+            .depth = false,
+            .depthSampled = false,
+            .linear = linearOutput,
+        });
+
+        auto layer2DPass = graph.addPass("Layer2D");
+        layer2DPass.write(layerTarget, rhi::ResourceState::RenderTarget);
+        layer2DPass.execute([&, i, layerIndex,
+                             layerTarget](RenderPassContext &ctx) {
+          const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
+          const ViewLayerPacket &layerPacket =
+              viewPacket.layers[layerIndex];
+          const RenderTargetRef &target = ctx.getTarget(layerTarget);
+          rhi::CommandList &cmd = ctx.getCommandList();
+
+          rhi::ClearDesc clear;
+          clear.color = true;
+          clear.r = 0.0f;
+          clear.g = 0.0f;
+          clear.b = 0.0f;
+          clear.a = 0.0f;
+          cmd.beginRenderTarget(target.handle, clear);
+
+          const PixelRect targetRect{0.0f, 0.0f,
+                                     static_cast<float>(target.width),
+                                     static_cast<float>(target.height)};
+          const CanvasRenderContext renderContext = makeCanvasRenderContext(
+              viewPacket.view2D, targetRect, viewPacket.viewport.pixelSnap,
+              static_cast<float>(target.width) /
+                  std::max(viewPacket.view2D.size.getX(), 1.0f));
+          this->renderer2D.recordDisplayList(
+              cmd, resources, layerPacket.canvas, renderContext, target.width,
+              target.height, frameSlot);
+          cmd.endRenderTarget();
+        });
+      }
+
+      if (!layer.postProcess.distortionBursts.empty()) {
+        const RenderGraph::TextureHandle displacement = graph.createTexture(
+            RenderGraph::TextureDesc{
+                .width = width,
+                .height = height,
+                .format = RenderTargetFormat::RGBA8,
+                .color = true,
+                .depth = false,
+                .depthSampled = false,
+                .linear = false,
+            });
+
+        auto displacementPass = graph.addPass("DisplacementMap");
+        displacementPass.write(displacement,
+                               rhi::ResourceState::RenderTarget);
+        displacementPass.execute([&, i, layerIndex,
+                                  displacement](RenderPassContext &ctx) {
+          const ViewPacket &viewPacket = ctx.getFramePacket().views[i];
+          const ViewLayerPacket &layerPacket =
+              viewPacket.layers[layerIndex];
+          this->screenDistortionPass.recordDisplacement(
+              ctx.getCommandList(), ctx.getTarget(displacement),
+              viewPacket.view2D, viewPacket.viewport.pixelSnap,
+              layerPacket.postProcess.distortionBursts);
+        });
+
+        const RenderGraph::TextureHandle distorted = graph.createTexture(
+            RenderGraph::TextureDesc{
+                .width = width,
+                .height = height,
+                .format = RenderTargetFormat::RGBA8,
+                .color = true,
+                .depth = false,
+                .depthSampled = false,
+                .linear = linearOutput,
+            });
+
+        auto distort = graph.addPass("ScreenDistortion");
+        distort.read(layerTarget, rhi::ResourceState::ShaderRead);
+        distort.read(displacement, rhi::ResourceState::ShaderRead);
+        distort.write(distorted, rhi::ResourceState::RenderTarget);
+        distort.execute([&, layerTarget, displacement,
+                         distorted](RenderPassContext &ctx) {
+          this->screenDistortionPass.recordDistort(
+              ctx.getCommandList(), ctx.getTarget(layerTarget),
+              ctx.getTarget(displacement), ctx.getTarget(distorted));
+        });
+        layerTarget = distorted;
+      }
+
+      const RenderGraph::TextureHandle next = graph.createTexture(
+          RenderGraph::TextureDesc{
+              .width = width,
+              .height = height,
+              .format = RenderTargetFormat::RGBA8,
+              .color = true,
+              .depth = false,
+              .depthSampled = false,
+              .linear = linearOutput,
+          });
+
+      auto layerComposite = graph.addPass("LayerComposite");
+      layerComposite.read(composed, rhi::ResourceState::ShaderRead);
+      layerComposite.read(layerTarget, rhi::ResourceState::ShaderRead);
+      layerComposite.write(next, rhi::ResourceState::RenderTarget);
+      layerComposite.execute([&, composed, layerTarget,
+                              next](RenderPassContext &ctx) {
+        this->layerCompositePass.record(
+            ctx.getCommandList(), ctx.getTarget(composed),
+            ctx.getTarget(layerTarget), ctx.getTarget(next));
+      });
+      composed = next;
+    }
+
+    viewResults[i].color = composed;
   }
 
   auto outputPass = graph.addPass("Output");

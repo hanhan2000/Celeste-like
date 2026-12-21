@@ -2,11 +2,13 @@
 
 #include "engine/render/blur_pass.h"
 #include "engine/render/composite_pass.h"
+#include "engine/render/layer_composite_pass.h"
 #include "engine/render/render_constants.h"
 #include "engine/render/render_frame.h"
 #include "engine/render/render_graph.h"
 #include "engine/render/renderer2d.h"
 #include "engine/render/renderer3d.h"
+#include "engine/render/screen_distortion_pass.h"
 
 #include <cstdint>
 #include <string>
@@ -28,6 +30,8 @@ private:
   Renderer3D renderer3D;
   CompositePass compositePass;
   BlurPass blurPass;
+  ScreenDistortionPass screenDistortionPass;
+  LayerCompositePass layerCompositePass;
   RenderGraph graph;
 
 public:

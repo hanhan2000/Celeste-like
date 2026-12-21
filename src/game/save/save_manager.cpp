@@ -116,6 +116,21 @@ void SaveManager::beginAreaSession() {
   this->data.currentSession = std::move(session);
 }
 
+bool SaveManager::startAreaSession(const std::string &mapKey) {
+  if (this->activeSlot < 0 || mapKey.empty())
+    return false;
+
+  this->data.lastArea = mapKey;
+  this->data.unlockedMaps.insert(mapKey);
+  this->data.maps.try_emplace(mapKey);
+
+  SaveSession session;
+  session.mapKey = mapKey;
+  session.inArea = true;
+  this->data.currentSession = std::move(session);
+  return true;
+}
+
 void SaveManager::completeCurrentArea() {
   if (this->activeSlot < 0)
     return;

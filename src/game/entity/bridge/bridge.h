@@ -48,8 +48,6 @@ private:
 
   void scheduleLeftTile(float delay);
 
-  void stopCollapseLoop();
-
 public:
   Bridge(const math::Vec2 &position, float width, float gapStartX,
          float gapEndX, float levelBottom, const TextureAtlas &atlas);
@@ -59,6 +57,8 @@ public:
   void activate(physics::PhysicsWorld2D &world);
 
   void deactivate();
+
+  void stopCollapseLoop();
 
   void update(float dt) override;
 

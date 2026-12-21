@@ -24,6 +24,7 @@ private:
   BlendMode blendMode = BlendMode::Alpha;
   bool clipEnabled = false;
   ClipRect clipRect;
+  bool snapToRenderTarget = false;
 
 public:
   virtual ~CanvasItem();
@@ -59,6 +60,12 @@ public:
   bool hasClipRect() const { return this->clipEnabled; }
 
   const ClipRect &getClipRect() const { return this->clipRect; }
+
+  bool isSnapToRenderTarget() const { return this->snapToRenderTarget; }
+
+  void setSnapToRenderTarget(bool snapToRenderTarget) {
+    this->snapToRenderTarget = snapToRenderTarget;
+  }
 
   virtual void draw(Canvas2D &canvas) = 0;
 

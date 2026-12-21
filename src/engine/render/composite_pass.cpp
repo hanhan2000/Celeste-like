@@ -83,7 +83,7 @@ void CompositePass::destroy() {
 void CompositePass::record(rhi::CommandList &commandList,
                            const RenderTargetRef &finalTarget,
                            const RenderTargetRef *scene3D,
-                           const RenderTargetRef &canvas2D,
+                           const RenderTargetRef *canvas2D,
                            const RenderTargetRef *glow,
                            const math::Vec3 &background,
                            const PostProcessConfig &postProcess) const {
@@ -95,14 +95,19 @@ void CompositePass::record(rhi::CommandList &commandList,
 
   const bool hasScene3D = scene3D != nullptr && scene3D->colorTexture;
   const bool hasGlow = hasScene3D && glow != nullptr && glow->colorTexture;
+  const bool hasCanvas2D = canvas2D != nullptr && canvas2D->colorTexture;
 
-  const RenderTargetRef &sceneSource = hasScene3D ? *scene3D : canvas2D;
-  const RenderTargetRef &glowSource = hasGlow ? *glow : canvas2D;
+  if (!hasScene3D && !hasCanvas2D)
+    return;
+
+  const RenderTargetRef &sceneSource = hasScene3D ? *scene3D : *canvas2D;
+  const RenderTargetRef &canvasSource = hasCanvas2D ? *canvas2D : sceneSource;
+  const RenderTargetRef &glowSource = hasGlow ? *glow : canvasSource;
 
   commandList.bindTexture(0, sceneSource.colorTexture);
   commandList.bindSampler(0, sceneSource.sampler);
-  commandList.bindTexture(1, canvas2D.colorTexture);
-  commandList.bindSampler(1, canvas2D.sampler);
+  commandList.bindTexture(1, canvasSource.colorTexture);
+  commandList.bindSampler(1, canvasSource.sampler);
   commandList.bindTexture(2, glowSource.colorTexture);
   commandList.bindSampler(2, glowSource.sampler);
 
@@ -113,6 +118,7 @@ void CompositePass::record(rhi::CommandList &commandList,
   push.background[3] = 1.0f;
   push.flags[0] = hasScene3D ? 1 : 0;
   push.flags[1] = hasGlow ? 1 : 0;
+  push.flags[2] = hasCanvas2D ? 1 : 0;
   push.glow[0] = postProcess.glowThreshold;
   push.glow[1] = postProcess.glowStrength;
   commandList.setPushConstants(&push, sizeof(push));

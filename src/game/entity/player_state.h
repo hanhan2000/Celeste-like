@@ -56,4 +56,14 @@ public:
   void exit(Player &player) override;
 };
 
+class PlayerFrozenState : public entity::EntityState<Player> {
+public:
+  void enter(Player &player) override;
+
+  std::unique_ptr<entity::EntityState<Player>> update(Player &player,
+                                                      float dt) override;
+
+  void exit(Player &player) override;
+};
+
 } // namespace celeste::game

@@ -163,6 +163,7 @@ private:
   static constexpr float DUCK_BODY_HEIGHT = 6.0f;
   static constexpr float UNDUCK_CHECK_INSET = .01f;
   static constexpr float SCALE_RECOVERY = 1.75f;
+  static constexpr float CLIMB_BOUNDS_CHECK_DIST = 2.0f;
 
   physics::PhysicsWorld2D *physics = nullptr;
 
@@ -188,8 +189,13 @@ private:
 
   math::Vec2 scale{1.0f, 1.0f};
 
+  math::Vec2 levelBoundsMin;
+  math::Vec2 levelBoundsMax;
+  bool hasLevelBounds = false;
+
   bool fastJump = false;
   bool dead = false;
+  bool frozen = false;
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
@@ -238,6 +244,9 @@ public:
   void bind(input::InputContext &inputContext);
 
   bool isDead() const { return this->dead; }
+  bool isFrozen() const { return this->frozen; }
+
+  void setFrozen(bool value);
 
   void die();
   void respawn(const math::Vec2 &foot);
@@ -258,6 +267,10 @@ public:
   bool isBlocked(const math::Vec2 &direction) const;
   bool isBlocked(const math::Vec2 &direction, float distance) const;
   bool isSolidAt(const math::Vec2 &point) const;
+
+  void setLevelBounds(const math::Vec2 &min, const math::Vec2 &max);
+
+  bool isWithinClimbBounds(int direction) const;
 
   bool isDucking() const { return this->ducking; }
   void setDucking(bool value);

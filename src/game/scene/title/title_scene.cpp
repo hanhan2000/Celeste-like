@@ -11,6 +11,7 @@
 #include "game/effect/screen_fade.h"
 #include "game/effect/snowfall.h"
 #include "game/effect/title_overlay.h"
+#include "game/overworld/overworld_scene.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/scene.h"
@@ -55,7 +56,7 @@ constexpr float TITLE_TO_GAME_FADE_IN = 0.3f;
 
 std::string getAreaDisplayName(const std::string &mapKey) {
   if (mapKey == DEFAULT_MAP_ID)
-    return "序章";
+    return "序幕";
   return mapKey;
 }
 
@@ -81,12 +82,22 @@ bool TitleScene::onLoad(SceneContext &context) {
   };
   view.view2D = render::View2D{{0.0f, 0.0f}, {1920.0f, 1080.0f}};
   view.settings.render3D = true;
-  view.settings.postProcess = PostProcessConfig{
+
+  render::ViewLayer scene3D;
+  scene3D.source = render::ViewLayerSource::Scene3D;
+  scene3D.postProcess = PostProcessConfig{
       .glowEnabled = true,
       .glowThreshold = 0.25f,
       .glowStrength = 0.45f,
   };
-  this->addView(view);
+  view.layers.push_back(std::move(scene3D));
+
+  render::ViewLayer worldCanvas;
+  worldCanvas.source = render::ViewLayerSource::Canvas;
+  worldCanvas.renderLayer = 0;
+  view.layers.push_back(std::move(worldCanvas));
+
+  this->addView(std::move(view));
 
   this->assets = assets;
   if (!FileSelectLayer::preload(context.getAssets()))
@@ -337,7 +348,7 @@ bool TitleScene::startGame(int slot, const FileSelectSlot &selection) {
   this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
   this->screenFade->fadeTo(1.0f, TITLE_TO_GAME_FADE_OUT, [this] {
     SceneManager &scenes = this->getContext().getSceneManager();
-    if (!scenes.requestChange([] { return std::make_unique<GameScene>(); })) {
+    if (!scenes.requestChange([] { return std::make_unique<OverworldScene>(); })) {
       this->screenFade->fadeTo(0.0f, TITLE_TO_GAME_FADE_IN,
                                [this] { this->finishTransition(); });
       return;

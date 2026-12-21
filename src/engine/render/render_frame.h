@@ -3,6 +3,7 @@
 #include "engine/math/mat4.h"
 #include "engine/math/vec.h"
 #include "engine/render/canvas_display_list.h"
+#include "engine/render/camera_effect.h"
 #include "engine/render/lighting.h"
 #include "engine/render/post_process.h"
 #include "engine/render/render_resource_id.h"
@@ -18,6 +19,17 @@ class RenderWorld;
 
 struct RenderSettings {
   bool render3D = true;
+};
+
+enum class ViewLayerSource {
+  Scene3D,
+  Canvas,
+};
+
+// 一个 View 的合成计划中的顺序项。
+struct ViewLayer {
+  ViewLayerSource source = ViewLayerSource::Canvas;
+  int renderLayer = -1;
   PostProcessConfig postProcess;
 };
 
@@ -29,7 +41,15 @@ struct WorldView {
   View3D view3D;
   ViewZoom zoom;
   RenderSettings settings;
+  CameraEffectStack cameraEffects;
+  std::vector<ViewLayer> layers;
   math::Vec3 background{0.004f, 0.005f, 0.008f};
+
+  WorldView() = default;
+  WorldView(const WorldView &) = delete;
+  WorldView &operator=(const WorldView &) = delete;
+  WorldView(WorldView &&) noexcept = default;
+  WorldView &operator=(WorldView &&) noexcept = default;
 };
 
 struct MeshDrawPacket {
@@ -44,6 +64,12 @@ struct WorldPacket {
   RenderLighting lighting;
 };
 
+struct ViewLayerPacket {
+  bool scene3D = false;
+  CanvasDisplayList canvas;
+  PostProcessConfig postProcess;
+};
+
 struct ViewPacket {
   int worldIndex = -1;
 
@@ -52,11 +78,9 @@ struct ViewPacket {
   View3D view3D;
   ViewZoom zoom;
 
-  bool render3D = true;
-  PostProcessConfig postProcess;
   math::Vec3 background{0.004f, 0.005f, 0.008f};
 
-  CanvasDisplayList worldCanvas;
+  std::vector<ViewLayerPacket> layers;
 };
 
 struct CanvasLayerPacket {

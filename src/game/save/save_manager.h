@@ -40,6 +40,8 @@ public:
 
   void beginAreaSession();
 
+  bool startAreaSession(const std::string &mapKey);
+
   void completeCurrentArea();
 
   bool isAreaCompleted() const;

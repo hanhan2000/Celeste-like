@@ -49,7 +49,7 @@ public:
 
   void commit();
 
-  void step(double dt);
+  void step(double dt, double rawDt);
 
   void buildFrame(const core::FrameInfo &frame,
                   render::RenderFramePacket &packet);

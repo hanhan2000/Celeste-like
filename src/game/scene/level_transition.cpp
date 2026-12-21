@@ -29,7 +29,7 @@ void LevelTransition::update() {
   this->camera.setBounds(
       static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
       static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
-  this->camera.transition(this->map.getPlayer().getRenderFoot(),
+  this->camera.transition(this->map.getPlayer().getFoot(),
                           level.getCameraOffset(),
                           LevelTransition::CAMERA_TRANSITION_DURATION);
 }

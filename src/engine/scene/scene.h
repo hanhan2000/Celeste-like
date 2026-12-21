@@ -7,6 +7,7 @@
 #include "engine/physics/physics_space.h"
 #include "engine/render/canvas_layer.h"
 #include "engine/render/render_frame.h"
+#include "engine/render/render_layer.h"
 #include "engine/render/render_world.h"
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer_stack.h"
@@ -34,6 +35,8 @@ private:
   service::ServiceHost services;
 
   render::RenderWorld renderWorld;
+  std::vector<std::unique_ptr<render::RenderLayer>> renderLayers;
+  int defaultRenderLayer = 0;
   render::CanvasLayer uiLayer;
   std::vector<render::WorldView> views;
 
@@ -102,7 +105,7 @@ public:
 
   virtual void onUnload() {}
 
-  void step(double dt);
+  void step(double dt, double rawDt);
 
   virtual void onUpdate(double dt) = 0;
 
@@ -122,12 +125,15 @@ public:
     return this->renderWorld;
   }
 
-  render::CanvasSpace &getCanvasSpace() {
-    return this->renderWorld.getCanvasSpace();
-  }
-  const render::CanvasSpace &getCanvasSpace() const {
-    return this->renderWorld.getCanvasSpace();
-  }
+  int addRenderLayer();
+
+  render::RenderLayer &getRenderLayer(int index);
+  const render::RenderLayer &getRenderLayer(int index) const;
+
+  void setDefaultRenderLayer(int index);
+
+  render::CanvasSpace &getCanvasSpace();
+  const render::CanvasSpace &getCanvasSpace() const;
 
   render::CanvasLayer &getUiLayer() { return this->uiLayer; }
   const render::CanvasLayer &getUiLayer() const { return this->uiLayer; }

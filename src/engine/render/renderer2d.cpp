@@ -14,8 +14,9 @@ namespace celeste::render {
 
 CanvasRenderContext makeCanvasRenderContext(const View2D &view,
                                             const PixelRect &destination,
-                                            bool pixelSnap) {
-  const View2D snapped = snapView2D(view, pixelSnap);
+                                            bool pixelSnap,
+                                            float snapScale) {
+  const View2D snapped = snapView2D(view, pixelSnap, snapScale);
   const float viewWidth = std::max(snapped.size.getX(), 1.0f);
   const float viewHeight = std::max(snapped.size.getY(), 1.0f);
   const float scaleX = destination.width / viewWidth;
@@ -320,9 +321,15 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
           static_cast<std::uint32_t>(this->vertices.size());
       for (std::uint32_t i = 0; i < command->vertexCount; ++i) {
         const CanvasVertex &source = list.vertices[command->vertexOffset + i];
+        float x = source.position.getX() * transform.scaleX + transform.offsetX;
+        float y = source.position.getY() * transform.scaleY + transform.offsetY;
+        if (command->snapToRenderTarget) {
+          x = std::floor(x);
+          y = std::floor(y);
+        }
         this->vertices.push_back(GpuVertex2D{
-            source.position.getX() * transform.scaleX + transform.offsetX,
-            source.position.getY() * transform.scaleY + transform.offsetY,
+            x,
+            y,
             source.u,
             source.v,
             source.color.r,

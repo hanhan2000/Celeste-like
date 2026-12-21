@@ -3,7 +3,7 @@
 #include "engine/audio/audio_types.h"
 #include "engine/input/input_router.h"
 #include "engine/scene/scene.h"
-#include "game/scene/title/title_backdrop.h"
+#include "game/render/mountain_backdrop.h"
 
 #include <functional>
 #include <memory>
@@ -31,7 +31,7 @@ struct FileSelectSlot;
 
 class TitleScene : public scene::Scene {
 private:
-  TitleBackdrop backdrop;
+  MountainBackdrop backdrop;
   asset::AssetManager *assets = nullptr;
   std::unique_ptr<effect::ScreenEffects> effects;
   std::unique_ptr<effect::ScreenEffects> foregroundEffects;

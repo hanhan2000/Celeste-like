@@ -29,6 +29,7 @@ private:
 
   std::vector<Layer> backgrounds;
   std::vector<Layer> foregrounds;
+  bool foreground = false;
 
   static float wrap(float value, float period);
 
@@ -36,7 +37,7 @@ private:
                   const std::vector<Layer> &layers, int depth) const;
 
 public:
-  BackdropPainter();
+  explicit BackdropPainter(bool foreground = false);
 
   bool load(const std::vector<StyleLayerData> &backgrounds,
             const std::vector<StyleLayerData> &foregrounds,

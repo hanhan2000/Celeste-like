@@ -32,7 +32,8 @@ struct CanvasRenderContext {
 
 CanvasRenderContext makeCanvasRenderContext(const View2D &view,
                                             const PixelRect &destination,
-                                            bool pixelSnap);
+                                            bool pixelSnap,
+                                            float snapScale = 1.0f);
 
 class Renderer2D {
 private:

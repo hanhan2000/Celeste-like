@@ -18,6 +18,8 @@ private:
 
   double elapsed = 0.0;
 
+  float rate = 1.0f;
+
 public:
   void tick(double rawNow);
 
@@ -30,6 +32,10 @@ public:
   float getAlpha() const;
 
   float getElapsed() const;
+
+  void setRate(float value);
+
+  float getRate() const;
 };
 
 } // namespace celeste::core

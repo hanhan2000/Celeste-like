@@ -30,8 +30,11 @@ void main() {
 
   vec3 sceneColor = pow(sceneLinear, vec3(1.0 / 2.2));
 
-  vec4 canvas = texture(uCanvas2D, vUV);
-  vec3 color = canvas.rgb + sceneColor * (1.0 - canvas.a);
+  vec3 color = sceneColor;
+  if (uFlags.z != 0) {
+    vec4 canvas = texture(uCanvas2D, vUV);
+    color = canvas.rgb + sceneColor * (1.0 - canvas.a);
+  }
 
   FragColor = vec4(color, 1.0);
 }
