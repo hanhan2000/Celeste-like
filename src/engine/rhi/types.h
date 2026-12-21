@@ -27,6 +27,8 @@ struct RenderTargetTag {};
 
 struct SwapChainTag {};
 
+struct FenceTag {};
+
 using BufferHandle = Handle<BufferTag>;
 using TextureHandle = Handle<TextureTag>;
 using SamplerHandle = Handle<SamplerTag>;
@@ -34,6 +36,17 @@ using ShaderHandle = Handle<ShaderTag>;
 using PipelineHandle = Handle<PipelineTag>;
 using RenderTargetHandle = Handle<RenderTargetTag>;
 using SwapChainHandle = Handle<SwapChainTag>;
+using FenceHandle = Handle<FenceTag>;
+
+enum class ResourceState : std::uint32_t {
+  Undefined,
+  RenderTarget,
+  DepthWrite,
+  ShaderRead,
+  CopySrc,
+  CopyDst,
+  Present,
+};
 
 enum class Backend {
   OpenGL,

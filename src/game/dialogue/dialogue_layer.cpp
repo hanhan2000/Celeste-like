@@ -1,8 +1,8 @@
 #include "game/dialogue/dialogue_layer.h"
 
 #include "engine/asset/asset_scope.h"
-#include "engine/asset/bitmap_font.h"
-#include "engine/asset/texture.h"
+#include "engine/render/bitmap_font.h"
+#include "engine/render/texture.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/render/canvas2d.h"
@@ -27,6 +27,7 @@ namespace {
 constexpr float TEXTBOX_WIDTH = 1688.0f;
 constexpr float TEXTBOX_HEIGHT = 272.0f;
 constexpr float TEXTBOX_INNER_HEIGHT = 240.0f;
+constexpr float TEXTBOX_TOP_MARGIN = 58.0f;
 constexpr float TEXTBOX_BOTTOM_MARGIN = 58.0f;
 constexpr int BOX_DEPTH = 0;
 constexpr int TEXT_DEPTH = -1;
@@ -189,8 +190,11 @@ std::vector<std::string> wrapText(const std::string &text,
 
 } // namespace
 
-DialogueLayer::DialogueLayer(std::vector<DialogueLine> entries)
-    : entries(std::move(entries)) {}
+DialogueLayer::DialogueLayer(DialogueScript script,
+                             DialogueTriggerHandler onTrigger)
+    : script(std::move(script)), onTrigger(std::move(onTrigger)) {
+  this->anchor = this->script.anchor;
+}
 
 bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
   this->font = context.getAssets().load<BitmapFont>("fonts/chinese.json");
@@ -210,7 +214,7 @@ bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
   if (this->boxes.find("default") == this->boxes.end())
     return false;
 
-  this->buildPages();
+  this->buildItems();
 
   Action confirm;
   confirm.set(ActionType::PRESS, [this] { this->confirm(); });
@@ -222,8 +226,15 @@ bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
   return true;
 }
 
-void DialogueLayer::buildPages() {
-  this->pages.clear();
+void DialogueLayer::addPage(Page page) {
+  for (const std::string &line : page.lines)
+    page.characterCount += countCodepoints(line);
+
+  this->items.emplace_back(std::move(page));
+}
+
+void DialogueLayer::buildItems() {
+  this->items.clear();
   if (this->font == nullptr)
     return;
 
@@ -240,69 +251,112 @@ void DialogueLayer::buildPages() {
       (TEXTBOX_HEIGHT - lineHeight * static_cast<float>(linesPerPage)) * .5f;
   const float maxLineWidth = TEXTBOX_WIDTH - padding * 2.0f;
 
-  for (const DialogueLine &entry : this->entries) {
-    Page page;
-    page.speaker = entry.speaker;
-    std::vector<std::string> wrapped =
-        wrapText(entry.text, *this->font, maxLineWidth);
+  for (const DialogueEntry &entry : this->script.entries) {
+    if (const auto *trigger = std::get_if<DialogueTrigger>(&entry)) {
+      this->items.emplace_back(Trigger{trigger->index, trigger->silent});
+      continue;
+    }
 
-    for (std::string &line : wrapped) {
+    const DialogueLine &line = std::get<DialogueLine>(entry);
+    Page page;
+    page.speaker = line.speaker;
+    std::vector<std::string> wrapped =
+        wrapText(line.text, *this->font, maxLineWidth);
+
+    for (std::string &wrappedLine : wrapped) {
       if (static_cast<int>(page.lines.size()) >= linesPerPage) {
-        this->pages.push_back(std::move(page));
+        this->addPage(std::move(page));
         page = Page{};
-        page.speaker = entry.speaker;
+        page.speaker = line.speaker;
       }
-      page.lines.push_back(std::move(line));
+      page.lines.push_back(std::move(wrappedLine));
     }
 
     if (!page.lines.empty())
-      this->pages.push_back(std::move(page));
+      this->addPage(std::move(page));
   }
 
-  for (Page &page : this->pages) {
-    for (const std::string &line : page.lines)
-      page.characterCount += countCodepoints(line);
-  }
-
-  if (this->pages.empty())
+  if (this->items.empty()) {
     this->done = true;
+    return;
+  }
+
+  this->advance();
+}
+
+void DialogueLayer::advance() {
+  while (!this->done) {
+    if (this->index >= this->items.size()) {
+      this->done = true;
+      this->boxVisible = false;
+      return;
+    }
+
+    if (Page *page = std::get_if<Page>(&this->items[this->index])) {
+      this->visiblePage = page;
+      this->visibleChars = 0.0f;
+      this->boxVisible = true;
+      return;
+    }
+
+    const Trigger &trigger = std::get<Trigger>(this->items[this->index]);
+    if (!trigger.silent)
+      this->boxVisible = false;
+
+    if (this->onTrigger) {
+      this->triggerTask = this->onTrigger(trigger.index);
+      this->triggerRunning = true;
+      return;
+    }
+
+    ++this->index;
+  }
 }
 
 void DialogueLayer::confirm() {
-  if (this->done || this->index >= this->pages.size())
+  if (this->done || this->triggerRunning || this->visiblePage == nullptr)
     return;
 
-  const Page &page = this->pages[this->index];
-  const float length = static_cast<float>(page.characterCount);
+  const float length =
+      static_cast<float>(this->visiblePage->characterCount);
   if (this->visibleChars < length) {
     this->visibleChars = length;
     return;
   }
 
   ++this->index;
-  this->visibleChars = 0.0f;
-  if (this->index < this->pages.size())
-    return;
-
-  this->done = true;
+  this->advance();
 }
 
 void DialogueLayer::update(double dt) {
-  if (this->done || this->index >= this->pages.size())
+  if (this->done)
+    return;
+
+  if (this->triggerRunning) {
+    if (!this->triggerTask.update(static_cast<float>(dt)))
+      return;
+
+    this->triggerRunning = false;
+    ++this->index;
+    this->advance();
+    return;
+  }
+
+  if (this->visiblePage == nullptr)
     return;
 
   const float length =
-      static_cast<float>(this->pages[this->index].characterCount);
+      static_cast<float>(this->visiblePage->characterCount);
   this->visibleChars = std::min(
-      length, this->visibleChars +
-                  static_cast<float>(dt) * DialogueLayer::TYPE_SPEED);
+      length, this->visibleChars + static_cast<float>(dt) * TYPE_SPEED);
 }
 
 void DialogueLayer::draw(Canvas2D &canvas) const {
-  if (this->font == nullptr || this->done || this->index >= this->pages.size())
+  if (this->font == nullptr || this->done || !this->boxVisible ||
+      this->visiblePage == nullptr)
     return;
 
-  const Page &page = this->pages[this->index];
+  const Page &page = *this->visiblePage;
   if (page.lines.empty())
     return;
 
@@ -315,7 +369,11 @@ void DialogueLayer::draw(Canvas2D &canvas) const {
   const BoxStyle &style = styleIt->second;
   const View2D &view = canvas.getView();
   const float boxX = (view.size.getX() - TEXTBOX_WIDTH) * .5f;
-  const float boxY = view.size.getY() - TEXTBOX_BOTTOM_MARGIN - TEXTBOX_HEIGHT;
+  float boxY = TEXTBOX_TOP_MARGIN;
+  if (this->anchor == DialogueAnchor::Middle)
+    boxY = (view.size.getY() - TEXTBOX_HEIGHT) * .5f;
+  else if (this->anchor == DialogueAnchor::Bottom)
+    boxY = view.size.getY() - TEXTBOX_BOTTOM_MARGIN - TEXTBOX_HEIGHT;
   const float boxCenterX = boxX + TEXTBOX_WIDTH * .5f;
   const float boxCenterY = boxY + TEXTBOX_HEIGHT * .5f;
 

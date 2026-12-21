@@ -1,7 +1,6 @@
 #pragma once
 
-#include "engine/physics/body2d.h"
-#include "game/entity/player.h"
+#include "engine/physics/physics_defs.h"
 
 #include <memory>
 #include <string>
@@ -15,16 +14,16 @@ namespace celeste::game {
 
 class Level;
 class MapAsset;
+class Player;
 
 class Map {
 private:
-  scene::Scene &scene;
-
-  Player &player;
+  Player *player = nullptr;
 
   std::vector<std::unique_ptr<Level>> levels;
 
   Level *activeLevel = nullptr;
+  Level *previousLevel = nullptr;
 
   bool levelSwitching = false;
   float levelSwitchElapsed = 0.0f;
@@ -43,9 +42,12 @@ public:
 
   void present(float alpha);
 
-  void updateVisibility(const math::Vec2 &viewPosition, const math::Vec2 &viewSize);
+  void updateVisibility(const math::Vec2 &viewPosition,
+                        const math::Vec2 &viewSize);
 
   bool isSwitchingLevel() const;
+
+  void reloadCurrentLevel();
 
   Player &getPlayer();
 

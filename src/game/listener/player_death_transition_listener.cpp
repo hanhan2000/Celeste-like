@@ -6,6 +6,7 @@
 #include "game/entity/player.h"
 #include "game/event/player_dead.h"
 #include "game/map/level.h"
+#include "game/map/map.h"
 
 namespace celeste::game {
 
@@ -19,8 +20,9 @@ constexpr float DEATH_WAIT_RATIO = 0.65f;
 
 PlayerDeathTransitionListener::PlayerDeathTransitionListener(
     asset::AssetScope &assets, effect::ScreenEffects &screenEffects,
-    input::InputRouter &inputRouter)
-    : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter) {}
+    input::InputRouter &inputRouter, Map &map)
+    : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter),
+      map(map) {}
 
 void PlayerDeathTransitionListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
@@ -30,11 +32,11 @@ void PlayerDeathTransitionListener::subscribe(EventManager &events) {
           return;
 
         this->inputBarrier.emplace(this->inputRouter.barrier());
-        this->task = this->run(event.getPlayer(), event.getLevel());
+        this->task = this->run(event.getPlayer());
       }));
 }
 
-script::Task PlayerDeathTransitionListener::run(Player &player, Level &level) {
+script::Task PlayerDeathTransitionListener::run(Player &player) {
   co_await script::wait(PlayerDeathEffect::DURATION * DEATH_WAIT_RATIO);
 
   auto *out = this->screenEffects.add<CurtainEffect>(
@@ -45,6 +47,8 @@ script::Task PlayerDeathTransitionListener::run(Player &player, Level &level) {
     this->screenEffects.remove(*out);
   }
 
+  Level &level = this->map.getCurrentLevel();
+  this->map.reloadCurrentLevel();
   player.respawn(level.getRespawnPoint());
 
   auto *in = this->screenEffects.add<CurtainEffect>(

@@ -39,6 +39,10 @@ public:
 
   void *getNativeHandle() const;
 
+  bool makeContextCurrent();
+
+  void releaseContext();
+
   bool isKeyPressed(input::KeyCode key) const;
 
   void getFrameBufferSize(int &width, int &height) const;

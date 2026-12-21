@@ -8,7 +8,7 @@ namespace celeste::game {
 using namespace celeste::event;
 
 PlayerDeathEffectListener::PlayerDeathEffectListener(asset::AssetScope &assets,
-                                                     render::RenderSpace &space,
+                                                     render::CanvasSpace &space,
                                                      int order)
     : effect(assets, space, order) {}
 

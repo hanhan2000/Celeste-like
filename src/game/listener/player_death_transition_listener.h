@@ -18,24 +18,25 @@ class ScreenEffects;
 namespace celeste::game {
 
 class Player;
-class Level;
+class Map;
 
 class PlayerDeathTransitionListener {
 private:
   asset::AssetScope &assets;
   effect::ScreenEffects &screenEffects;
   input::InputRouter &inputRouter;
+  Map &map;
 
   script::Task task;
   std::optional<input::InputRouter::Barrier> inputBarrier;
   std::vector<event::EventManager::Subscription> subscriptions;
 
-  script::Task run(Player &player, Level &level);
+  script::Task run(Player &player);
 
 public:
   PlayerDeathTransitionListener(asset::AssetScope &assets,
                                 effect::ScreenEffects &screenEffects,
-                                input::InputRouter &inputRouter);
+                                input::InputRouter &inputRouter, Map &map);
 
   void subscribe(event::EventManager &events);
 

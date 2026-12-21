@@ -15,7 +15,7 @@ public:
 
   void update(float dt);
 
-  render::RenderView getView(float aspect) const;
+  render::View3D getView(float aspect) const;
 };
 
 } // namespace celeste::game

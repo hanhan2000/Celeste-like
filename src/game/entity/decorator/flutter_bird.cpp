@@ -2,10 +2,10 @@
 
 #include "engine/asset/asset_scope.h"
 #include "engine/core/easing.h"
-#include "engine/entity/entity_tracker.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
+#include "game/asset/level_asset.h"
 #include "game/entity/player.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
@@ -78,8 +78,8 @@ float signOf(float value) {
 
 } // namespace
 
-FlutterBird::FlutterBird(const Vec2 &position, Level &level)
-    : level(&level), start(position), previousPosition(position),
+FlutterBird::FlutterBird(Level &level, const Vec2 &position)
+    : level(level), start(position), previousPosition(position),
       renderPosition(position) {
   this->getTransform().setPosition(position);
 
@@ -90,6 +90,15 @@ FlutterBird::FlutterBird(const Vec2 &position, Level &level)
   this->color = COLORS[this->random() % COLORS.size()];
 
   this->hopDelay = HOP_MIN_DELAY + this->randomFloat(HOP_DELAY_RANGE);
+}
+
+void FlutterBird::spawn(Level &level, const EntityData &data) {
+  const Vec2 position{
+      static_cast<float>(level.getAsset().getX()) + data.x,
+      static_cast<float>(level.getAsset().getY()) + data.y};
+
+  FlutterBird &bird = level.spawn<FlutterBird>(level, position);
+  bird.setOrder(level.getRenderOrder() + 1);
 }
 
 void FlutterBird::onAttach() {
@@ -131,9 +140,7 @@ void FlutterBird::update(float dt) {
 
   if (this->state == State::Idle) {
     Scene *scene = this->getScene();
-    const Player *player =
-        scene != nullptr ? scene->getTracker().getEntity<Player>() : nullptr;
-    this->updateIdle(dt, player);
+    this->updateIdle(dt, scene != nullptr ? scene->findFirst<Player>() : nullptr);
     return;
   }
 
@@ -245,11 +252,6 @@ void FlutterBird::updateTakeoff(float dt) {
 }
 
 void FlutterBird::updateFling(float dt) {
-  if (this->level == nullptr) {
-    this->state = State::Gone;
-    return;
-  }
-
   const float direction = static_cast<float>(this->flyDirection);
   const Vec2 acceleration{direction * FLY_ACCELERATION_X, FLY_ACCELERATION_Y};
   this->velocity += acceleration * dt;
@@ -259,7 +261,7 @@ void FlutterBird::updateFling(float dt) {
   this->getTransform().setPosition(next);
 
   if (next.getY() + FLY_EXIT_MARGIN <=
-      static_cast<float>(this->level->getAsset().getY())) {
+      static_cast<float>(this->level.getAsset().getY())) {
     this->state = State::Gone;
     return;
   }
@@ -273,13 +275,9 @@ void FlutterBird::updateFling(float dt) {
 }
 
 void FlutterBird::alertNearbyBirds() {
-  Scene *scene = this->getScene();
-  if (scene == nullptr)
-    return;
-
-  for (FlutterBird *other : scene->getTracker().getEntities<FlutterBird>()) {
-    if (other == this || other->level != this->level ||
-        other->state != State::Idle)
+  for (FlutterBird *other :
+       this->level.getEntities<FlutterBird>()) {
+    if (other == this || other->state != State::Idle)
       continue;
 
     if (std::abs(other->getX() - this->getX()) >= NEIGHBOR_RANGE)

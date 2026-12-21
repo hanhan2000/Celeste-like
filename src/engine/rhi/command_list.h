@@ -14,6 +14,9 @@ public:
   virtual void beginRenderTarget(RenderTargetHandle target,
                                  const ClearDesc &clear) = 0;
   virtual void endRenderTarget() = 0;
+  virtual void transitionRenderTarget(RenderTargetHandle target,
+                                      ResourceState before,
+                                      ResourceState after) = 0;
   virtual void setViewport(int x, int y, int width, int height) = 0;
   // 矩形使用渲染目标像素坐标，原点在左上角
   virtual void enableScissor(int x, int y, int width, int height) = 0;

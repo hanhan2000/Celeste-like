@@ -2,21 +2,20 @@
 
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
-#include "engine/render/canvas_item.h"
-#include "engine/scene/scene.h"
 #include "game/asset/texture_atlas.h"
-#include "game/entity/decorator/flutter_bird.h"
-#include "game/entity/decorator/lamp.h"
-#include "game/entity/decorator/wire.h"
+#include "game/entity/checkpoint.h"
+#include "game/entity/decorator/decorator.h"
 #include "game/entity/npc00_granny.h"
-#include "game/entity/obstacle/snow_wall.h"
+#include "game/entity/obstacle/obstacle.h"
 #include "game/entity/player.h"
 #include "game/entity/vehicle/car.h"
+#include "game/map/level_loader.h"
 #include "game/physics_layers.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <utility>
 
 namespace celeste::game {
 
@@ -31,84 +30,6 @@ constexpr float CAMERA_OFFSET_X_INTERVAL = 48.0f;
 constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
-constexpr float FALL_DEATH_MARGIN = 4.0f;
-
-void createObstacles(const LevelAsset &asset, Scene &scene,
-                     std::vector<Obstacle *> &obstacles) {
-  for (const EntityData &entity : asset.getEntities()) {
-    if (entity.name != "introCrusher")
-      continue;
-
-    if (entity.nodes.empty())
-      continue;
-
-    if (entity.width <= 0.0f || entity.height <= 0.0f)
-      continue;
-
-    const Vec2 start{static_cast<float>(asset.getX()) + entity.x,
-                     static_cast<float>(asset.getY()) + entity.y};
-    const Vec2 end{static_cast<float>(asset.getX()) + entity.nodes[0].x,
-                   static_cast<float>(asset.getY()) + entity.nodes[0].y};
-
-    auto &obstacle =
-        scene.createEntity<SnowWall>(start, end, entity.width, entity.height);
-
-    obstacles.push_back(&obstacle);
-  }
-}
-
-void createDecorators(const LevelAsset &asset, Scene &scene,
-                      const TextureAtlas &textureAtlas,
-                      std::vector<Decorator *> &decorators, Level &level) {
-  for (const EntityData &entity : asset.getEntities()) {
-    if (entity.name == "flutterbird") {
-      const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
-                          static_cast<float>(asset.getY()) + entity.y};
-
-      auto &bird = scene.createEntity<FlutterBird>(position, level);
-      decorators.push_back(&bird);
-      continue;
-    }
-
-    if (entity.name == "lamp") {
-      const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
-                          static_cast<float>(asset.getY()) + entity.y};
-
-      auto &lamp = scene.createEntity<Lamp>(position, entity.getBool("broken"),
-                                            textureAtlas);
-      decorators.push_back(&lamp);
-      continue;
-    }
-
-    if (entity.name != "wire")
-      continue;
-
-    if (entity.nodes.empty())
-      continue;
-
-    const Vec2 from{static_cast<float>(asset.getX()) + entity.x,
-                    static_cast<float>(asset.getY()) + entity.y};
-    const Vec2 to{static_cast<float>(asset.getX()) + entity.nodes[0].x,
-                  static_cast<float>(asset.getY()) + entity.nodes[0].y};
-
-    auto &wire = scene.createEntity<Wire>(from, to, entity.getBool("above"));
-    decorators.push_back(&wire);
-  }
-}
-
-void createCars(const LevelAsset &asset, Scene &scene, std::vector<Car *> &cars,
-                Level &level) {
-  for (const EntityData &entity : asset.getEntities()) {
-    if (entity.name != "introCar")
-      continue;
-
-    const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
-                        static_cast<float>(asset.getY()) + entity.y};
-
-    auto &car = scene.createEntity<Car>(position, level);
-    cars.push_back(&car);
-  }
-}
 
 struct WorldCell {
   bool covered = false;
@@ -188,8 +109,6 @@ buildStaticShapes(const LevelAsset &asset,
     bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
   }
 
-  // 关卡覆盖区域之外视为实心；左、上、右生成外圈碰撞，
-  // 底部留空，作为掉出房间的死亡区。
   left -= 1;
   top -= 1;
   right += 1;
@@ -210,106 +129,120 @@ buildStaticShapes(const LevelAsset &asset,
 
 } // namespace
 
-void Level::applyClipRect(render::CanvasItem &item) {
-  item.setClipRect(static_cast<float>(this->asset.getX()),
-                   static_cast<float>(this->asset.getY()),
-                   static_cast<float>(this->asset.getWidth()),
-                   static_cast<float>(this->asset.getHeight()));
-}
-
-Level::Level(const LevelAsset &asset, Scene &scene, Player &player)
+Level::Level(const LevelAsset &asset, Scene &scene)
     : asset(asset), scene(scene) {
   this->updateRespawnPoint(
       {static_cast<float>(this->asset.getX()),
        static_cast<float>(this->asset.getY() + this->asset.getHeight())});
 
   TextureAtlas *atlas =
-      scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
+      this->scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
   if (atlas == nullptr)
     return;
 
-  createObstacles(this->asset, scene, this->obstacles);
-  createDecorators(this->asset, scene, *atlas, this->decorators, *this);
-  createCars(this->asset, scene, this->cars, *this);
-
-  for (const EntityData &entity : this->asset.getEntities()) {
-    if (entity.name != "npc")
-      continue;
-    if (entity.getString("npc") != "granny_00_house")
-      continue;
-
-    const Vec2 position{static_cast<float>(asset.getX()) + entity.x,
-                        static_cast<float>(asset.getY()) + entity.y};
-    auto &npc = scene.createEntity<NPC00Granny>(*this, player, position);
-    this->npcs.push_back(&npc);
-  }
-
-  if (!this->levelPainter.load(scene.getAssets(), this->asset, *atlas))
+  if (!this->levelPainter.load(this->scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
-  this->levelPainter.attach(scene.getRenderSpace());
+  this->levelPainter.attach(this->scene.getCanvasSpace());
+  this->levelPainter.setClipRect(
+      static_cast<float>(this->asset.getX()),
+      static_cast<float>(this->asset.getY()),
+      static_cast<float>(this->asset.getWidth()),
+      static_cast<float>(this->asset.getHeight()));
+}
 
-  this->applyClipRect(this->levelPainter);
+void Level::clipEntity(entity::Entity2D &entity) {
+  entity.setClipRect(static_cast<float>(this->asset.getX()),
+                     static_cast<float>(this->asset.getY()),
+                     static_cast<float>(this->asset.getWidth()),
+                     static_cast<float>(this->asset.getHeight()));
+}
 
-  for (Decorator *decorator : this->decorators)
-    this->applyClipRect(*decorator);
+void Level::activateEntities() {
+  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
 
-  for (Car *car : this->cars)
-    this->applyClipRect(*car);
+  for (Car *car : this->getEntities<Car>())
+    car->activate(world);
 
-  for (Obstacle *obstacle : this->obstacles)
-    this->applyClipRect(*obstacle);
+  for (Obstacle *obstacle : this->getEntities<Obstacle>())
+    obstacle->getBody()->attach(world);
 
-  for (NPC00Granny *npc : this->npcs)
-    this->applyClipRect(*npc);
+  for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
+    checkpoint->onRoomActivated(this->asset.getName());
+}
+
+void Level::deactivateEntities() {
+  for (Obstacle *obstacle : this->getEntities<Obstacle>())
+    obstacle->getBody()->detach();
+
+  for (Car *car : this->getEntities<Car>())
+    car->deactivate();
 }
 
 void Level::activate() {
   if (this->active)
     return;
 
-  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
-
   this->terrainBody.clearColliders();
   this->terrainBody.setMode(BodyMode::Static);
   this->terrainBody.getFilter() = CollisionFilter{LayerWorld, 0xFFFFFFFFu};
   this->terrainBody.setTransform(Transform2D{});
+
   for (const StaticRect &rect :
        buildStaticShapes(this->asset, this->terrainNeighbors))
     this->terrainBody.addBoxColliderFromTopLeft(rect.size, rect.topLeft);
-  this->terrainBody.attach(world);
 
-  for (auto &obstacle : this->obstacles)
-    obstacle->getBody()->attach(world);
-
-  for (Car *car : this->cars)
-    car->activate(world);
-
+  this->terrainBody.attach(this->scene.getPhysicsSpace().getWorld2D());
   this->active = true;
+
+  if (this->entitiesLoaded)
+    this->activateEntities();
 }
 
 void Level::deactivate() {
   if (!this->active)
     return;
 
+  if (this->entitiesLoaded)
+    this->deactivateEntities();
+
   this->terrainBody.detach();
-
-  for (auto &obstacle : this->obstacles)
-    obstacle->getBody()->detach();
-
-  for (Car *car : this->cars)
-    car->deactivate();
-
   this->active = false;
+}
+
+void Level::loadEntities() {
+  if (this->entitiesLoaded)
+    return;
+
+  this->entitiesLoaded = true;
+  LevelLoader::spawn(*this);
+}
+
+void Level::unloadEntities() {
+  if (!this->entitiesLoaded)
+    return;
+
+  if (this->active)
+    this->deactivateEntities();
+
+  std::vector<entity::Entity2D *> loaded = std::move(this->entities);
+  this->entities.clear();
+  this->entitiesLoaded = false;
+
+  for (entity::Entity2D *entity : loaded)
+    this->scene.destroyEntity(*entity);
+}
+
+void Level::reload() {
+  this->unloadEntities();
+  this->loadEntities();
+
+  if (this->active)
+    this->activateEntities();
 }
 
 void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
   this->terrainNeighbors.push_back(&neighbor);
-}
-
-void Level::addDecorator(Decorator &decorator) {
-  this->decorators.push_back(&decorator);
-  this->applyClipRect(decorator);
 }
 
 bool Level::isSolid(int col, int row) const {
@@ -358,67 +291,41 @@ void Level::update(float dt, Player &player) {
   if (!this->active)
     return;
 
-  for (Car *car : this->cars)
+  for (Car *car : this->getEntities<Car>())
     car->update(dt);
 
-  if (!player.isDead() && player.getBody()->getBounds().min.getY() >
-                              this->getBottom() + FALL_DEATH_MARGIN) {
-    player.die();
-    return;
-  }
-
-  for (auto &obstacle : this->obstacles) {
+  for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
     obstacle->checkTrigger(player);
     obstacle->update(dt);
   }
 
-  for (auto &decorator : this->decorators)
+  for (Decorator *decorator : this->getEntities<Decorator>())
     decorator->update(dt);
 
-  for (NPC00Granny *npc : this->npcs)
+  for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
     npc->update(dt);
 
   this->levelPainter.update(dt);
 }
 
 void Level::present(float alpha) {
-  for (auto &obstacle : this->obstacles)
+  for (Obstacle *obstacle : this->getEntities<Obstacle>())
     obstacle->present(alpha);
 
-  for (auto &decorator : this->decorators)
+  for (Decorator *decorator : this->getEntities<Decorator>())
     decorator->present(alpha);
 }
 
 void Level::setVisible(bool visible) {
   this->levelPainter.setVisible(visible);
 
-  for (Decorator *decorator : this->decorators)
-    decorator->setVisible(visible);
-
-  for (Car *car : this->cars)
-    car->setVisible(visible);
-
-  for (Obstacle *obstacle : this->obstacles)
-    obstacle->setVisible(visible);
-
-  for (NPC00Granny *npc : this->npcs)
-    npc->setVisible(visible);
+  for (entity::Entity2D *entity : this->entities)
+    entity->setVisible(visible);
 }
 
 void Level::setRenderOrder(int order) {
+  this->renderOrder = order;
   this->levelPainter.setOrder(order);
-
-  for (std::size_t i = 0; i < this->decorators.size(); i++)
-    this->decorators[i]->setOrder(order + 1 + static_cast<int>(i));
-
-  for (std::size_t i = 0; i < this->obstacles.size(); i++)
-    this->obstacles[i]->setOrder(order + 1000 + static_cast<int>(i));
-
-  for (std::size_t i = 0; i < this->cars.size(); i++)
-    this->cars[i]->setOrder(order + 2000 + static_cast<int>(i));
-
-  for (std::size_t i = 0; i < this->npcs.size(); i++)
-    this->npcs[i]->setOrder(order + 3000 + static_cast<int>(i));
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

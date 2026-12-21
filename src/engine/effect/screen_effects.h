@@ -12,18 +12,18 @@ class AssetScope;
 }
 
 namespace celeste::render {
-class RenderSpace;
+class CanvasSpace;
 }
 
 namespace celeste::effect {
 
 class ScreenEffects {
 private:
-  render::RenderSpace &space;
+  render::CanvasSpace &space;
   std::vector<std::unique_ptr<ScreenEffect>> effects;
 
 public:
-  explicit ScreenEffects(render::RenderSpace &space) : space(space) {}
+  explicit ScreenEffects(render::CanvasSpace &space) : space(space) {}
 
   ScreenEffects(const ScreenEffects &) = delete;
   ScreenEffects &operator=(const ScreenEffects &) = delete;

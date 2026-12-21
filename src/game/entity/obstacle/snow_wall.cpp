@@ -4,12 +4,14 @@
 #include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
+#include "game/asset/level_asset.h"
 #include "game/entity/player.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
 #include "game/event/snow_wall_shake.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
+#include "game/map/level.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -38,6 +40,22 @@ SnowWall::SnowWall(const Vec2 &start, const Vec2 &end, float width,
   this->triggerRight = this->end.getX() + width;
   this->triggerTop = this->start.getY() + height;
   this->triggerBottom = this->end.getY() + height;
+}
+
+void SnowWall::spawn(Level &level, const EntityData &data) {
+  if (data.nodes.empty())
+    return;
+  if (data.width <= 0.0f || data.height <= 0.0f)
+    return;
+
+  const Vec2 offset{static_cast<float>(level.getAsset().getX()),
+                    static_cast<float>(level.getAsset().getY())};
+  const Vec2 start = offset + Vec2{data.x, data.y};
+  const Vec2 end = offset + Vec2{data.nodes[0].x, data.nodes[0].y};
+
+  SnowWall &wall =
+      level.spawn<SnowWall>(start, end, data.width, data.height);
+  wall.setOrder(level.getRenderOrder() + 1000);
 }
 
 void SnowWall::onAttach() {

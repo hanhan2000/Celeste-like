@@ -1,9 +1,7 @@
 #include "engine/render/renderer3d.h"
 
-#include "engine/core/transform.h"
-#include "engine/render/material.h"
-#include "engine/render/mesh.h"
 #include "engine/render/mesh_data.h"
+#include "engine/render/render_resource_manager.h"
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
 
@@ -14,7 +12,6 @@
 
 namespace celeste::render {
 
-using namespace celeste::core;
 using namespace celeste::math;
 
 namespace {
@@ -65,67 +62,42 @@ bool Renderer3D::create(rhi::RenderDevice &device,
 
   const rhi::BufferDesc frameDesc{sizeof(FrameUniforms),
                                   rhi::BufferUsage::Uniform, true};
-  this->frameUniformBuffer = device.createBuffer(frameDesc, nullptr);
+  for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+    this->frameUniformBuffers[i] = device.createBuffer(frameDesc, nullptr);
+  }
 
-  if (!this->shadowPipeline || !this->frameUniformBuffer ||
-      !this->shadowMap.create(device, 2048)) {
+  if (!this->shadowPipeline) {
     this->destroy();
     return false;
+  }
+  for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+    if (!this->frameUniformBuffers[i]) {
+      this->destroy();
+      return false;
+    }
   }
 
   return true;
 }
 
 void Renderer3D::destroy() {
-  this->shadowMap.destroy();
   if (this->device != nullptr) {
     if (this->shadowPipeline)
       this->device->destroyPipeline(this->shadowPipeline);
-    if (this->frameUniformBuffer)
-      this->device->destroyBuffer(this->frameUniformBuffer);
+    for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+      if (this->frameUniformBuffers[i])
+        this->device->destroyBuffer(this->frameUniformBuffers[i]);
+      this->frameUniformBuffers[i] = {};
+    }
   }
-  this->shadowShader.destroy();
 
+  this->shadowShader.destroy();
   this->device = nullptr;
   this->shadowPipeline = {};
-  this->frameUniformBuffer = {};
-  this->commandList = nullptr;
-  this->active = false;
-  this->items.clear();
 }
 
-void Renderer3D::begin(rhi::CommandList &commandList,
-                       rhi::RenderTargetHandle target,
-                       const rhi::ClearDesc &clear, const RenderView &view,
-                       const RenderLighting &lighting) {
-  this->commandList = &commandList;
-  this->target = target;
-  this->clear = clear;
-  this->view = view;
-  this->lighting = lighting;
-  this->items.clear();
-  this->active = true;
-  this->shadowEnabled = false;
-}
-
-void Renderer3D::draw(const Mesh &mesh, const Material &material,
-                      const Transform3D &transform, bool castShadow) {
-  if (!this->active)
-    return;
-
-  DrawItem item;
-  item.mesh = &mesh;
-  item.material = &material;
-  item.model = transform.getModelMatrix();
-  item.normal = Mat3::normalMatrix(item.model);
-  item.worldCenter = item.model.transformPoint(mesh.getBoundsCenter());
-  item.viewDepth = -this->view.view.transformPoint(item.worldCenter).z;
-  item.castShadow = castShadow;
-  this->items.push_back(item);
-}
-
-bool Renderer3D::computeLightSpace(Mat4 &out) const {
-  if (this->lighting.shadowLightIndex < 0)
+bool Renderer3D::computeLightSpace(FrameData &frame) const {
+  if (frame.lighting.shadowLightIndex < 0)
     return false;
 
   Vec3 boundsMin{std::numeric_limits<float>::max(),
@@ -136,13 +108,13 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
                  std::numeric_limits<float>::lowest()};
   bool hasBounds = false;
 
-  for (const DrawItem &item : this->items) {
+  for (const DrawItem &item : frame.items) {
     if (item.mesh == nullptr || item.material == nullptr || !item.castShadow ||
-        item.material->getRenderState().blend)
+        item.material->state.blend)
       continue;
 
-    const Vec3 &min = item.mesh->getBoundsMin();
-    const Vec3 &max = item.mesh->getBoundsMax();
+    const Vec3 &min = item.mesh->boundsMin;
+    const Vec3 &max = item.mesh->boundsMax;
 
     for (int x = 0; x < 2; x++) {
       for (int y = 0; y < 2; y++) {
@@ -169,7 +141,7 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
   const float radius = std::max((boundsMax - boundsMin).length() * 0.5f, 0.5f);
 
   Vec3 lightDirection =
-      this->lighting.directionalLights[this->lighting.shadowLightIndex]
+      frame.lighting.directionalLights[frame.lighting.shadowLightIndex]
           .direction;
   if (lightDirection.length() <= 0.0001f)
     lightDirection = {0.0f, -1.0f, 0.0f};
@@ -186,156 +158,189 @@ bool Renderer3D::computeLightSpace(Mat4 &out) const {
   const Mat4 lightProjection = Mat4::orthographic(
       -radius, radius, -radius, radius, 0.1f, radius * 4.0f + 10.0f);
 
-  out = lightProjection * lightView;
+  frame.lightSpaceMatrix = lightProjection * lightView;
   return true;
 }
 
-void Renderer3D::renderShadowPass() {
-  rhi::CommandList &commandList = *this->commandList;
+bool Renderer3D::prepareFrame(const ViewPacket &view, const WorldPacket &world,
+                              const RenderResourceManager &resources,
+                              std::uint32_t frameSlot, FrameData &out) const {
+  out = FrameData{};
+  out.view = view.view3D;
+  out.lighting = world.lighting;
+  out.background = view.background;
+  out.frameSlot = frameSlot;
+  out.items.reserve(world.meshes.size());
+
+  for (const MeshDrawPacket &packet : world.meshes) {
+    const GpuMesh *mesh = resources.getMesh(packet.mesh);
+    const GpuMaterial *material = resources.getMaterial(packet.material);
+    if (mesh == nullptr || material == nullptr)
+      continue;
+
+    DrawItem item;
+    item.mesh = mesh;
+    item.material = material;
+    item.model = packet.model;
+    item.normal = Mat3::normalMatrix(item.model);
+    item.worldCenter = item.model.transformPoint(
+        (mesh->boundsMin + mesh->boundsMax) * 0.5f);
+    item.viewDepth = -view.view3D.view.transformPoint(item.worldCenter).z;
+    item.castShadow = packet.castShadow;
+    out.items.push_back(item);
+  }
+
+  out.shadowEnabled = this->computeLightSpace(out);
+  return true;
+}
+
+void Renderer3D::uploadFrameUniforms(rhi::CommandList &commandList,
+                                     const FrameData &frame) const {
+  FrameUniforms uniforms{};
+  uniforms.viewProjection = frame.view.projection * frame.view.view;
+  uniforms.lightSpaceMatrix = frame.lightSpaceMatrix;
+  uniforms.cameraPosition[0] = frame.view.position.x;
+  uniforms.cameraPosition[1] = frame.view.position.y;
+  uniforms.cameraPosition[2] = frame.view.position.z;
+  uniforms.cameraPosition[3] = 1.0f;
+  uniforms.ambientColor[0] = frame.lighting.ambient.x;
+  uniforms.ambientColor[1] = frame.lighting.ambient.y;
+  uniforms.ambientColor[2] = frame.lighting.ambient.z;
+  uniforms.ambientColor[3] = 1.0f;
+  for (int i = 0; i < MAX_DIRECTIONAL_LIGHTS; i++) {
+    const DirectionalLightData &light = frame.lighting.directionalLights[i];
+    uniforms.lightDirections[i][0] = light.direction.x;
+    uniforms.lightDirections[i][1] = light.direction.y;
+    uniforms.lightDirections[i][2] = light.direction.z;
+    uniforms.lightColors[i][0] = light.color.x;
+    uniforms.lightColors[i][1] = light.color.y;
+    uniforms.lightColors[i][2] = light.color.z;
+  }
+  uniforms.params[0] = static_cast<float>(frame.lighting.directionalLightCount);
+  uniforms.params[1] = frame.shadowEnabled ? 1.0f : 0.0f;
+  uniforms.params[2] = static_cast<float>(frame.lighting.shadowLightIndex);
+
+  const std::size_t slot = frame.frameSlot % MAX_FRAMES_IN_FLIGHT;
+  commandList.updateBuffer(this->frameUniformBuffers[slot], 0, &uniforms,
+                           sizeof(uniforms));
+}
+
+void Renderer3D::drawMesh(rhi::CommandList &commandList,
+                          const DrawItem &item) const {
+  const ObjectPushConstants push{
+      .model = item.model,
+      .normalMatrix = toNormalMatrix4(item.normal),
+  };
+  commandList.setPushConstants(&push, sizeof(push));
+  commandList.bindVertexBuffer(item.mesh->vertexBuffer);
+  commandList.bindIndexBuffer(item.mesh->indexBuffer);
+  commandList.drawIndexed(item.mesh->indexCount);
+}
+
+void Renderer3D::recordShadowPass(rhi::CommandList &commandList,
+                                  const FrameData &frame,
+                                  const RenderTargetRef &shadowTarget) const {
+  if (!this->shadowPipeline || !shadowTarget.handle)
+    return;
+
   rhi::ClearDesc clear;
   clear.depth = true;
-  commandList.beginRenderTarget(this->shadowMap.getTarget(), clear);
+  commandList.beginRenderTarget(shadowTarget.handle, clear);
   commandList.bindPipeline(this->shadowPipeline);
-  commandList.bindUniformBuffer(1, this->frameUniformBuffer);
+  this->uploadFrameUniforms(commandList, frame);
+  const std::size_t slot = frame.frameSlot % MAX_FRAMES_IN_FLIGHT;
+  commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
 
-  ObjectPushConstants push{};
-  for (const DrawItem &item : this->items) {
+  for (const DrawItem &item : frame.items) {
     if (item.mesh == nullptr || item.material == nullptr)
       continue;
-    if (!item.castShadow || item.material->getRenderState().blend)
+    if (!item.castShadow || item.material->state.blend)
       continue;
-
-    push.model = item.model;
-    push.normalMatrix = toNormalMatrix4(item.normal);
-    commandList.setPushConstants(&push, sizeof(push));
-    item.mesh->draw(commandList);
+    this->drawMesh(commandList, item);
   }
 
   commandList.endRenderTarget();
 }
 
-void Renderer3D::renderOpaquePass() {
-  std::vector<const DrawItem *> opaque;
-  for (const DrawItem &item : this->items) {
-    if (item.material == nullptr || item.mesh == nullptr)
-      continue;
-    if (item.material->getRenderState().blend)
-      continue;
+void Renderer3D::recordForwardPass(
+    rhi::CommandList &commandList, const FrameData &frame,
+    const RenderTargetRef &target, const RenderTargetRef *shadowTarget,
+    const RenderResourceManager &resources) const {
+  if (!target.handle || !target.colorTexture)
+    return;
 
-    opaque.push_back(&item);
+  rhi::ClearDesc clear;
+  clear.color = true;
+  clear.r = frame.background.x;
+  clear.g = frame.background.y;
+  clear.b = frame.background.z;
+  clear.a = 1.0f;
+  clear.depth = true;
+
+  commandList.beginRenderTarget(target.handle, clear);
+  this->uploadFrameUniforms(commandList, frame);
+
+  const std::size_t slot = frame.frameSlot % MAX_FRAMES_IN_FLIGHT;
+  commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
+  if (frame.shadowEnabled && shadowTarget != nullptr &&
+      shadowTarget->depthTexture) {
+    commandList.bindTexture(1, shadowTarget->depthTexture);
+    commandList.bindSampler(1, shadowTarget->sampler);
+  }
+
+  std::vector<const DrawItem *> opaque;
+  std::vector<const DrawItem *> transparent;
+  for (const DrawItem &item : frame.items) {
+    if (item.mesh == nullptr || item.material == nullptr)
+      continue;
+    if (item.material->state.blend)
+      transparent.push_back(&item);
+    else
+      opaque.push_back(&item);
   }
 
   std::stable_sort(
       opaque.begin(), opaque.end(), [](const DrawItem *a, const DrawItem *b) {
         if (a->material != b->material)
-          return std::less<const Material *>{}(a->material, b->material);
+          return std::less<const GpuMaterial *>{}(a->material, b->material);
         return a->viewDepth < b->viewDepth;
       });
+  std::stable_sort(
+      transparent.begin(), transparent.end(),
+      [](const DrawItem *a, const DrawItem *b) {
+        return a->viewDepth > b->viewDepth;
+      });
 
-  rhi::CommandList &commandList = *this->commandList;
-  const Material *current = nullptr;
+  const GpuMaterial *currentMaterial = nullptr;
+  auto bindMaterial = [&](const GpuMaterial &material) {
+    if (currentMaterial == &material)
+      return;
+
+    currentMaterial = &material;
+    commandList.bindPipeline(material.pipeline);
+    commandList.bindUniformBuffer(2, material.uniformBuffer);
+    commandList.bindSampler(0, material.sampler);
+    if (material.baseColorTexture) {
+      const GpuTexture *texture =
+          resources.getTexture(material.baseColorTexture);
+      commandList.bindTexture(
+          0, texture != nullptr ? texture->texture : rhi::TextureHandle{});
+    } else {
+      commandList.bindTexture(0, rhi::TextureHandle{});
+    }
+    commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
+  };
+
   for (const DrawItem *item : opaque) {
-    if (item->material != current) {
-      current = item->material;
-      current->bind(commandList);
-      commandList.bindUniformBuffer(1, this->frameUniformBuffer);
-    }
-
-    ObjectPushConstants push{};
-    push.model = item->model;
-    push.normalMatrix = toNormalMatrix4(item->normal);
-    commandList.setPushConstants(&push, sizeof(push));
-    item->mesh->draw(commandList);
-  }
-}
-
-void Renderer3D::renderTransparentPass() {
-  std::vector<const DrawItem *> transparent;
-  for (const DrawItem &item : this->items) {
-    if (item.material == nullptr || item.mesh == nullptr)
-      continue;
-    if (!item.material->getRenderState().blend)
-      continue;
-
-    transparent.push_back(&item);
+    bindMaterial(*item->material);
+    this->drawMesh(commandList, *item);
   }
 
-  std::stable_sort(transparent.begin(), transparent.end(),
-                   [](const DrawItem *a, const DrawItem *b) {
-                     return a->viewDepth > b->viewDepth;
-                   });
-
-  rhi::CommandList &commandList = *this->commandList;
-  const Material *current = nullptr;
   for (const DrawItem *item : transparent) {
-    if (item->material != current) {
-      current = item->material;
-      current->bind(commandList);
-      commandList.bindUniformBuffer(1, this->frameUniformBuffer);
-    }
-
-    ObjectPushConstants push{};
-    push.model = item->model;
-    push.normalMatrix = toNormalMatrix4(item->normal);
-    commandList.setPushConstants(&push, sizeof(push));
-    item->mesh->draw(commandList);
-  }
-}
-
-void Renderer3D::end() {
-  if (!this->active)
-    return;
-  this->active = false;
-
-  if (this->commandList == nullptr)
-    return;
-
-  rhi::CommandList &commandList = *this->commandList;
-  if (this->items.empty()) {
-    commandList.beginRenderTarget(this->target, this->clear);
-    commandList.endRenderTarget();
-    return;
+    bindMaterial(*item->material);
+    this->drawMesh(commandList, *item);
   }
 
-  this->shadowEnabled = this->lighting.shadowLightIndex >= 0 &&
-                        this->computeLightSpace(this->lightSpaceMatrix);
-
-  FrameUniforms frame{};
-  frame.viewProjection = this->view.projection * this->view.view;
-  frame.lightSpaceMatrix = this->lightSpaceMatrix;
-  frame.cameraPosition[0] = this->view.position.x;
-  frame.cameraPosition[1] = this->view.position.y;
-  frame.cameraPosition[2] = this->view.position.z;
-  frame.cameraPosition[3] = 1.0f;
-  frame.ambientColor[0] = this->lighting.ambient.x;
-  frame.ambientColor[1] = this->lighting.ambient.y;
-  frame.ambientColor[2] = this->lighting.ambient.z;
-  frame.ambientColor[3] = 1.0f;
-  for (int i = 0; i < MAX_DIRECTIONAL_LIGHTS; i++) {
-    const DirectionalLightData &light = this->lighting.directionalLights[i];
-    frame.lightDirections[i][0] = light.direction.x;
-    frame.lightDirections[i][1] = light.direction.y;
-    frame.lightDirections[i][2] = light.direction.z;
-    frame.lightColors[i][0] = light.color.x;
-    frame.lightColors[i][1] = light.color.y;
-    frame.lightColors[i][2] = light.color.z;
-  }
-  frame.params[0] = static_cast<float>(this->lighting.directionalLightCount);
-  frame.params[1] = this->shadowEnabled ? 1.0f : 0.0f;
-  frame.params[2] = static_cast<float>(this->lighting.shadowLightIndex);
-  commandList.updateBuffer(this->frameUniformBuffer, 0, &frame, sizeof(frame));
-
-  if (this->shadowEnabled)
-    this->renderShadowPass();
-
-  commandList.beginRenderTarget(this->target, this->clear);
-  commandList.bindUniformBuffer(1, this->frameUniformBuffer);
-  if (this->shadowEnabled) {
-    commandList.bindTexture(1, this->shadowMap.getDepthTexture());
-    commandList.bindSampler(1, this->shadowMap.getSampler());
-  }
-  this->renderOpaquePass();
-  this->renderTransparentPass();
   commandList.endRenderTarget();
 }
 

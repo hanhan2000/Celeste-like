@@ -1,7 +1,6 @@
 #include "game.h"
 
 #include "engine/asset/asset.h"
-#include "engine/render/render_presentation.h"
 #include "game/asset/importer/binary_map_importer.h"
 #include "game/asset/importer/json_animation_importer.h"
 #include "game/asset/importer/json_dialogue_importer.h"
@@ -79,21 +78,8 @@ Game::Game() : Engine(makeConfig()) {
 }
 
 void Game::onStartup() {
-  RenderPresentation presentation;
-  presentation.world = ViewportConfig{
-      .width = 1920,
-      .height = 1080,
-      .pixelSnap = true,
-      .fit = ViewportConfig::Fit::CONTINUOUS,
-      .filter = ViewportConfig::Filter::LINEAR,
-  };
-  presentation.pipeline = RenderPipelineType::Forward3D;
-  presentation.postProcess.glowEnabled = true;
-  presentation.postProcess.glowThreshold = 0.25f;
-  presentation.postProcess.glowStrength = 0.45f;
-
-  this->getSceneManager().start(presentation,
-                                [] { return std::make_unique<TitleScene>(); });
+  this->getSceneManager().start(
+      [] { return std::make_unique<TitleScene>(); });
 }
 
 } // namespace celeste::game

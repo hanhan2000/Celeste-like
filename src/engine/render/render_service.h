@@ -1,20 +1,12 @@
 #pragma once
 
-#include "engine/render/render_presentation.h"
-#include "engine/render/renderer2d.h"
-#include "engine/render/renderer3d.h"
-#include "engine/render/viewport.h"
-#include "engine/rhi/types.h"
+#include "engine/render/render_frame.h"
+#include "engine/render/render_resource_api.h"
 #include "engine/service/service.h"
 
+#include <atomic>
 #include <memory>
-#include <optional>
 #include <string>
-
-namespace celeste::rhi {
-class RenderDevice;
-class CommandList;
-} // namespace celeste::rhi
 
 namespace celeste::window {
 class Window;
@@ -22,47 +14,45 @@ class Window;
 
 namespace celeste::render {
 
-class RenderSpace;
-class RenderPipeline;
-struct RenderViews;
+class RenderThread;
 
-class RenderService : public service::Service {
+class RenderService : public service::Service, public RenderResourceApi {
 private:
-  std::unique_ptr<rhi::RenderDevice> device;
-  std::unique_ptr<rhi::CommandList> commandList;
-  rhi::SwapChainHandle swapChain;
-
-  Renderer2D renderer2D;
-  Renderer3D renderer3D;
-
-  std::unique_ptr<Viewport> viewport;
-  std::unique_ptr<RenderPipeline> activePipeline;
-
-  std::optional<ScreenCanvasConfig> screenConfig;
-  RenderTarget screenTarget;
-
-  bool recording = false;
-
   std::string assetRoot;
-  window::Window *window = nullptr;
+  std::unique_ptr<RenderThread> renderThread;
 
-  std::unique_ptr<RenderPipeline>
-  createPipeline(const RenderPresentation &presentation);
+  std::atomic<std::uint32_t> nextTextureId{1};
+  std::atomic<std::uint32_t> nextMeshId{1};
+  std::atomic<std::uint32_t> nextMaterialId{1};
+
+  int lastFrameBufferWidth = 0;
+  int lastFrameBufferHeight = 0;
 
 public:
   explicit RenderService(std::string assetRoot);
   ~RenderService() override;
 
+  RenderService(const RenderService &) = delete;
+  RenderService &operator=(const RenderService &) = delete;
+
   bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
-  bool setPresentation(const RenderPresentation &presentation);
+  TextureResourceId createTexture(
+      TextureUpload upload, const rhi::SamplerDesc &sampler) override;
+  void updateTextureSampler(TextureResourceId resource,
+                            const rhi::SamplerDesc &sampler) override;
+  void releaseTexture(TextureResourceId resource) override;
 
-  void render(RenderSpace &space, RenderSpace &screenSpace,
-              RenderSpace *frameOverlaySpace, const RenderViews &views);
-  void endFrame();
+  MeshResourceId createMesh(MeshData data) override;
+  void releaseMesh(MeshResourceId resource) override;
 
-  rhi::RenderDevice &getDevice();
+  MaterialResourceId createMaterial(MaterialResourceDesc desc) override;
+  void releaseMaterial(MaterialResourceId resource) override;
+
+  // 返回时该帧已经完成呈现。
+  void submitFrameAndWait(RenderFramePacket packet);
+  void resizeSwapChain(int width, int height);
 };
 
 } // namespace celeste::render

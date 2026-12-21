@@ -15,15 +15,10 @@ namespace {
 struct CompositePushConstants {
   float background[4];
   int32_t flags[4];
+  float glow[4];
 };
 
 } // namespace
-
-CompositePass::CompositePass(RenderTarget *scene3D, RenderTarget &canvas2D,
-                             Vec3 background)
-    : scene3D(scene3D), canvas2D(canvas2D), background(background) {}
-
-CompositePass::~CompositePass() { this->destroy(); }
 
 bool CompositePass::create(rhi::RenderDevice &device,
                            const std::string &assetRoot) {
@@ -31,8 +26,12 @@ bool CompositePass::create(rhi::RenderDevice &device,
   this->device = &device;
 
   ShaderLayout layout;
-  layout.textures = {{"uScene3D", 0}, {"uCanvas2D", 1}};
-  layout.pushConstantSize = 32;
+  layout.textures = {
+      {"uScene3D", 0},
+      {"uCanvas2D", 1},
+      {"uGlow", 2},
+  };
+  layout.pushConstantSize = sizeof(CompositePushConstants);
   if (!this->shader.load(device, assetRoot + "/shaders/composite.vert",
                          assetRoot + "/shaders/composite.frag", layout)) {
     this->destroy();
@@ -81,30 +80,41 @@ void CompositePass::destroy() {
   this->vertexBuffer = {};
 }
 
-void CompositePass::execute(RenderContext &context) {
-  if (context.finalTarget == nullptr || !this->pipeline)
+void CompositePass::record(rhi::CommandList &commandList,
+                           const RenderTargetRef &finalTarget,
+                           const RenderTargetRef *scene3D,
+                           const RenderTargetRef &canvas2D,
+                           const RenderTargetRef *glow,
+                           const math::Vec3 &background,
+                           const PostProcessConfig &postProcess) const {
+  if (!this->pipeline || !finalTarget.handle)
     return;
 
-  rhi::CommandList &commandList = context.commandList;
-  const bool hasScene3D = this->scene3D != nullptr;
-  commandList.beginRenderTarget(context.finalTarget->getHandle(),
-                                rhi::ClearDesc{});
+  commandList.beginRenderTarget(finalTarget.handle, rhi::ClearDesc{});
   commandList.bindPipeline(this->pipeline);
 
-  commandList.bindTexture(0, hasScene3D
-                                 ? this->scene3D->getColorTextureHandle()
-                                 : this->canvas2D.getColorTextureHandle());
-  commandList.bindSampler(0, hasScene3D ? this->scene3D->getSampler()
-                                        : this->canvas2D.getSampler());
-  commandList.bindTexture(1, this->canvas2D.getColorTextureHandle());
-  commandList.bindSampler(1, this->canvas2D.getSampler());
+  const bool hasScene3D = scene3D != nullptr && scene3D->colorTexture;
+  const bool hasGlow = hasScene3D && glow != nullptr && glow->colorTexture;
+
+  const RenderTargetRef &sceneSource = hasScene3D ? *scene3D : canvas2D;
+  const RenderTargetRef &glowSource = hasGlow ? *glow : canvas2D;
+
+  commandList.bindTexture(0, sceneSource.colorTexture);
+  commandList.bindSampler(0, sceneSource.sampler);
+  commandList.bindTexture(1, canvas2D.colorTexture);
+  commandList.bindSampler(1, canvas2D.sampler);
+  commandList.bindTexture(2, glowSource.colorTexture);
+  commandList.bindSampler(2, glowSource.sampler);
 
   CompositePushConstants push{};
-  push.background[0] = this->background.x;
-  push.background[1] = this->background.y;
-  push.background[2] = this->background.z;
+  push.background[0] = background.x;
+  push.background[1] = background.y;
+  push.background[2] = background.z;
   push.background[3] = 1.0f;
   push.flags[0] = hasScene3D ? 1 : 0;
+  push.flags[1] = hasGlow ? 1 : 0;
+  push.glow[0] = postProcess.glowThreshold;
+  push.glow[1] = postProcess.glowStrength;
   commandList.setPushConstants(&push, sizeof(push));
 
   commandList.bindVertexBuffer(this->vertexBuffer);

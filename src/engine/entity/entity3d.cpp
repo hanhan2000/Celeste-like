@@ -6,7 +6,7 @@ namespace celeste::entity {
 
 void Entity3D::bind(scene::Scene &scene) {
   this->scene = &scene;
-  this->attach(scene.getRenderSpace());
+  this->attach(scene.getRenderWorld());
   this->onAttach();
 }
 

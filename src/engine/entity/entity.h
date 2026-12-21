@@ -24,6 +24,8 @@ public:
 
   virtual void onAttach() {}
 
+  virtual void onDetach() {}
+
   scene::Scene *getScene() const { return this->scene; }
 };
 

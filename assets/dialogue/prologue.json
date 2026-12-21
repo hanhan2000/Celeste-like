@@ -1,7 +1,34 @@
 {
-  "CH0_GRANNY": [
-    { "speaker": "granny", "text": "……你真的打算爬这座山？" },
-    { "speaker": "madeline", "text": "……" },
-    { "speaker": "granny", "text": "……还是说，你只是没别的地方可去？" }
-  ]
+  "CH0_GRANNY": {
+    "anchor": "top",
+    "entries": [
+      { "speaker": "madeline", "text": "夫人，请问一下。" },
+      { "trigger": 0 },
+
+      { "speaker": "madeline", "text": "前面的牌子损坏了...\n这是山路吗？" },
+      { "speaker": "granny", "text": "快到了。\n穿过这座桥就是。" },
+      { "trigger": 1 },
+
+      { "speaker": "madeline", "text": "顺便一提，你应该打电话让人来看看你的私人车道。山脊塌方了，我差点就死掉了。" },
+      { "trigger": 2 },
+
+      { "speaker": "granny", "text": "如果我的“私人车道”让你差点死掉，\n那么这山对你而言可能太过困难。" },
+      { "trigger": 3 },
+
+      { "speaker": "madeline", "text": "..." },
+      { "speaker": "madeline", "text": "如果像你一样的老人家都能\n在那里生存下来，我想我没问题。" },
+      { "trigger": 4 },
+
+      { "speaker": "granny", "text": "随便你了。" },
+      { "trigger": 5, "silent": true },
+
+      { "speaker": "granny", "text": "但是你要知道，\n塞莱斯特山是个诡异的地方。" },
+      { "speaker": "granny", "text": "你可能会看到一些东西，" },
+      { "speaker": "granny", "text": "一些让你感到不可思议的东西。" },
+      { "trigger": 6 },
+
+      { "speaker": "madeline", "text": "小姐，你应该寻求帮助。" },
+      { "trigger": 3 }
+    ]
+  }
 }

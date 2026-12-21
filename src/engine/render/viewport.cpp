@@ -1,52 +1,38 @@
 #include "engine/render/viewport.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
 
 namespace celeste::render {
 
-bool SimpleTargetViewport::init(rhi::RenderDevice &device,
-                                const ViewportConfig &config) {
-  this->config = config;
+PixelRect getPresentRect(const ViewportConfig &config,
+                         const PixelRect &layout) {
+  const float areaX = layout.x + config.outputArea.x * layout.width;
+  const float areaY = layout.y + config.outputArea.y * layout.height;
+  const float areaW = config.outputArea.width * layout.width;
+  const float areaH = config.outputArea.height * layout.height;
 
-  const RenderTargetConfig targetConfig{
-      config.width,
-      config.height,
-      RenderTargetFormat::RGBA8,
-      false,
-      config.filter == ViewportConfig::Filter::LINEAR,
-  };
+  if (config.width <= 0 || config.height <= 0)
+    return {areaX, areaY, 0.0f, 0.0f};
 
-  if (!this->target.create(device, targetConfig)) {
-    std::fprintf(stderr, "Viewport 渲染目标创建失败: %dx%d\n", config.width,
-                 config.height);
-    return false;
-  }
+  if (config.fit == ViewportConfig::Fit::STRETCH)
+    return {areaX, areaY, areaW, areaH};
 
-  return true;
-}
+  const float scaleX = areaW / static_cast<float>(config.width);
+  const float scaleY = areaH / static_cast<float>(config.height);
+  float scale = std::min(scaleX, scaleY);
 
-void SimpleTargetViewport::getScreenRect(int frameBufferWidth,
-                                         int frameBufferHeight, float &x,
-                                         float &y, float &width,
-                                         float &height) const {
-  const float scaleX =
-      static_cast<float>(frameBufferWidth) / this->target.getWidth();
-  const float scaleY =
-      static_cast<float>(frameBufferHeight) / this->target.getHeight();
-
-  float scale = scaleX < scaleY ? scaleX : scaleY;
-
-  if (this->config.fit == ViewportConfig::Fit::INTEGER_SCALE) {
+  if (config.fit == ViewportConfig::Fit::INTEGER_SCALE) {
     scale = std::floor(scale);
     if (scale < 1.0f)
       scale = 1.0f;
   }
 
-  width = this->target.getWidth() * scale;
-  height = this->target.getHeight() * scale;
-  x = (static_cast<float>(frameBufferWidth) - width) * 0.5f;
-  y = (static_cast<float>(frameBufferHeight) - height) * 0.5f;
+  const float width = static_cast<float>(config.width) * scale;
+  const float height = static_cast<float>(config.height) * scale;
+  return {areaX + (areaW - width) * 0.5f,
+          areaY + (areaH - height) * 0.5f,
+          width, height};
 }
 
 } // namespace celeste::render

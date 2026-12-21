@@ -51,8 +51,8 @@ void MountainCamera::update(float dt) {
   this->camera.setTarget(LOOK_AT);
 }
 
-RenderView MountainCamera::getView(float aspect) const {
-  RenderView view;
+View3D MountainCamera::getView(float aspect) const {
+  View3D view;
   view.view = this->camera.getViewMatrix();
   view.projection = this->camera.getProjectionMatrix(aspect);
   view.position = this->camera.getPosition();

@@ -6,27 +6,8 @@
 
 namespace celeste::render {
 
-BlurPass::BlurPass(RenderTarget &source, RenderTarget &horizontal,
-                   RenderTarget &vertical)
-    : source(source), horizontal(horizontal), vertical(vertical) {}
-
-BlurPass::~BlurPass() { this->destroy(); }
-
-void BlurPass::destroy() {
-  if (this->device != nullptr) {
-    if (this->pipeline)
-      this->device->destroyPipeline(this->pipeline);
-    if (this->vertexBuffer)
-      this->device->destroyBuffer(this->vertexBuffer);
-  }
-
-  this->shader.destroy();
-  this->device = nullptr;
-  this->pipeline = {};
-  this->vertexBuffer = {};
-}
-
-bool BlurPass::create(rhi::RenderDevice &device, const std::string &assetRoot) {
+bool BlurPass::create(rhi::RenderDevice &device,
+                      const std::string &assetRoot) {
   this->destroy();
   this->device = &device;
 
@@ -53,7 +34,8 @@ bool BlurPass::create(rhi::RenderDevice &device, const std::string &assetRoot) {
   pipelineDesc.hasDepth = false;
   this->pipeline = device.createPipeline(pipelineDesc);
 
-  const float vertices[] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+  const float vertices[] = {-1.0f, -1.0f, 1.0f, -1.0f,
+                            -1.0f, 1.0f,  1.0f, 1.0f};
   const rhi::BufferDesc vertexDesc{sizeof(vertices), rhi::BufferUsage::Vertex,
                                    false};
   this->vertexBuffer = device.createBuffer(vertexDesc, vertices);
@@ -66,31 +48,38 @@ bool BlurPass::create(rhi::RenderDevice &device, const std::string &assetRoot) {
   return true;
 }
 
-void BlurPass::execute(RenderContext &context) {
-  if (!this->pipeline)
+void BlurPass::destroy() {
+  if (this->device != nullptr) {
+    if (this->pipeline)
+      this->device->destroyPipeline(this->pipeline);
+    if (this->vertexBuffer)
+      this->device->destroyBuffer(this->vertexBuffer);
+  }
+
+  this->shader.destroy();
+  this->device = nullptr;
+  this->pipeline = {};
+  this->vertexBuffer = {};
+}
+
+void BlurPass::record(rhi::CommandList &commandList,
+                      const RenderTargetRef &source,
+                      const RenderTargetRef &target, bool horizontal) const {
+  if (!this->pipeline || !target.handle || !target.colorTexture ||
+      !source.colorTexture)
     return;
 
-  rhi::CommandList &commandList = context.commandList;
+  const float step[4] = {
+      horizontal ? 1.0f / static_cast<float>(target.width) : 0.0f,
+      horizontal ? 0.0f : 1.0f / static_cast<float>(target.height), 0.0f,
+      0.0f};
 
-  const float horizontalStep[4] = {
-      1.0f / static_cast<float>(this->horizontal.getWidth()), 0.0f, 0.0f, 0.0f};
-  commandList.beginRenderTarget(this->horizontal.getHandle(), rhi::ClearDesc{});
+  commandList.beginRenderTarget(target.handle, rhi::ClearDesc{});
   commandList.bindPipeline(this->pipeline);
   commandList.bindVertexBuffer(this->vertexBuffer);
-  commandList.bindTexture(0, this->source.getColorTextureHandle());
-  commandList.bindSampler(0, this->source.getSampler());
-  commandList.setPushConstants(horizontalStep, sizeof(horizontalStep));
-  commandList.draw(4);
-  commandList.endRenderTarget();
-
-  const float verticalStep[4] = {
-      0.0f, 1.0f / static_cast<float>(this->vertical.getHeight()), 0.0f, 0.0f};
-  commandList.beginRenderTarget(this->vertical.getHandle(), rhi::ClearDesc{});
-  commandList.bindPipeline(this->pipeline);
-  commandList.bindVertexBuffer(this->vertexBuffer);
-  commandList.bindTexture(0, this->horizontal.getColorTextureHandle());
-  commandList.bindSampler(0, this->horizontal.getSampler());
-  commandList.setPushConstants(verticalStep, sizeof(verticalStep));
+  commandList.bindTexture(0, source.colorTexture);
+  commandList.bindSampler(0, source.sampler);
+  commandList.setPushConstants(step, sizeof(step));
   commandList.draw(4);
   commandList.endRenderTarget();
 }

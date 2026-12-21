@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "engine/math/vec.h"
 #include "engine/render/color.h"
 
@@ -12,7 +12,7 @@ struct ParticleType {
   enum class FadeMode { None, Late };
   enum class ColorMode { Static, Blink };
 
-  std::vector<asset::Subtexture> frames;
+  std::vector<render::Subtexture> frames;
 
   render::Color color = render::Color::WHITE;
   render::Color color2 = render::Color::WHITE;

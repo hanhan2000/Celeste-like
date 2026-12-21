@@ -228,6 +228,18 @@ void Window::destroy() {
 
 void *Window::getNativeHandle() const { return this->impl->handle; }
 
+bool Window::makeContextCurrent() {
+  if (this->impl->handle == nullptr)
+    return false;
+
+  glfwMakeContextCurrent(this->impl->handle);
+  return true;
+}
+
+void Window::releaseContext() {
+  glfwMakeContextCurrent(nullptr);
+}
+
 bool Window::isKeyPressed(KeyCode key) const {
   if (this->impl->handle == nullptr)
     return false;

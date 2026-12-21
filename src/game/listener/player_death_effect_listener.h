@@ -10,7 +10,7 @@ class AssetScope;
 }
 
 namespace celeste::render {
-class RenderSpace;
+class CanvasSpace;
 }
 
 namespace celeste::game {
@@ -22,7 +22,7 @@ private:
 
 public:
   PlayerDeathEffectListener(asset::AssetScope &assets,
-                            render::RenderSpace &space, int order);
+                            render::CanvasSpace &space, int order);
 
   void subscribe(event::EventManager &events);
   void update(float dt);

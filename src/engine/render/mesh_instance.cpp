@@ -1,12 +1,12 @@
 #include "engine/render/mesh_instance.h"
 
-#include "engine/render/render_space.h"
+#include "engine/render/render_world.h"
 
 namespace celeste::render {
 
 MeshInstance::~MeshInstance() { this->detach(); }
 
-void MeshInstance::attach(RenderSpace &space) {
+void MeshInstance::attach(RenderWorld &space) {
   if (this->space == &space)
     return;
 

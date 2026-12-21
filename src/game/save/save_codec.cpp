@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -45,7 +46,7 @@ bool readStringSet(const Json &object, const char *key,
   return true;
 }
 
-bool readMaps(const Json &object, std::map<std::string, MapProgress> &maps) {
+bool readMaps(const Json &object, std::map<std::string, MapStats> &maps) {
   if (!object.contains("maps"))
     return true;
   if (!object.at("maps").is_object())
@@ -56,18 +57,109 @@ bool readMaps(const Json &object, std::map<std::string, MapProgress> &maps) {
     if (key.empty() || !value.is_object())
       return false;
 
-    MapProgress progress;
-    progress.completed = value.value("completed", false);
-    progress.deaths = value.value("deaths", 0);
-    progress.playTimeSeconds = value.value("playTimeSeconds", 0.0);
+    MapStats stats;
+    stats.completed = value.value("completed", false);
+    stats.deaths = value.value("deaths", 0);
+    stats.playTimeSeconds = value.value("playTimeSeconds", 0.0);
 
-    if (progress.deaths < 0 || !std::isfinite(progress.playTimeSeconds) ||
-        progress.playTimeSeconds < 0.0)
+    if (stats.deaths < 0 || !std::isfinite(stats.playTimeSeconds) ||
+        stats.playTimeSeconds < 0.0)
+      return false;
+    if (!readStringSet(value, "checkpoints", stats.checkpoints))
       return false;
 
-    maps.emplace(key, progress);
+    maps.emplace(key, stats);
   }
   return true;
+}
+
+bool readSession(const Json &root, std::optional<SaveSession> &session) {
+  if (!root.contains("currentSession"))
+    return true;
+
+  const Json &value = root.at("currentSession");
+  if (value.is_null()) {
+    session.reset();
+    return true;
+  }
+  if (!value.is_object())
+    return false;
+
+  SaveSession parsed;
+  if (!readString(value, "mapKey", parsed.mapKey) ||
+      !readString(value, "level", parsed.level))
+    return false;
+
+  if (value.contains("inArea")) {
+    if (!value.at("inArea").is_boolean())
+      return false;
+    parsed.inArea = value.at("inArea").get<bool>();
+  }
+
+  if (!readStringSet(value, "flags", parsed.flags))
+    return false;
+
+  if (parsed.mapKey.empty())
+    return false;
+
+  session = std::move(parsed);
+  return true;
+}
+
+bool readV1(const Json &root, SaveData &save) {
+  std::string currentMap = DEFAULT_MAP_ID;
+  std::string currentLevel;
+
+  if (!readString(root, "playerName", save.playerName) ||
+      !readString(root, "currentMap", currentMap) ||
+      !readString(root, "currentLevel", currentLevel) ||
+      !readStringSet(root, "unlockedMaps", save.unlockedMaps) ||
+      !readMaps(root, save.maps))
+    return false;
+
+  if (currentMap.empty())
+    return false;
+
+  save.lastArea = currentMap;
+
+  SaveSession session;
+  session.mapKey = currentMap;
+  session.level = currentLevel;
+  session.inArea = true;
+  save.currentSession = std::move(session);
+  return true;
+}
+
+bool readV2(const Json &root, SaveData &save) {
+  std::optional<SaveSession> session;
+  if (!readString(root, "playerName", save.playerName) ||
+      !readString(root, "lastArea", save.lastArea) ||
+      !readStringSet(root, "unlockedMaps", save.unlockedMaps) ||
+      !readMaps(root, save.maps) ||
+      !readSession(root, session))
+    return false;
+
+  save.currentSession = std::move(session);
+  return true;
+}
+
+void normalizeSave(SaveData &save) {
+  if (save.lastArea.empty())
+    save.lastArea = DEFAULT_MAP_ID;
+
+  save.unlockedMaps.insert(DEFAULT_MAP_ID);
+  save.unlockedMaps.insert(save.lastArea);
+  save.maps.try_emplace(DEFAULT_MAP_ID);
+  save.maps.try_emplace(save.lastArea);
+
+  if (!save.currentSession)
+    return;
+
+  if (save.currentSession->mapKey.empty())
+    save.currentSession->mapKey = save.lastArea;
+
+  save.unlockedMaps.insert(save.currentSession->mapKey);
+  save.maps.try_emplace(save.currentSession->mapKey);
 }
 
 } // namespace
@@ -76,20 +168,31 @@ std::string encodeSave(const SaveData &save) {
   Json root;
   root["schemaVersion"] = SAVE_SCHEMA_VERSION;
   root["playerName"] = save.playerName;
-  root["currentMap"] = save.currentMap;
-  root["currentLevel"] = save.currentLevel;
+  root["lastArea"] = save.lastArea;
 
   root["unlockedMaps"] = Json::array();
   for (const std::string &map : save.unlockedMaps)
     root["unlockedMaps"].push_back(map);
 
   root["maps"] = Json::object();
-  for (const auto &[key, progress] : save.maps) {
+  for (const auto &[key, stats] : save.maps) {
     root["maps"][key] = Json{
-        {"completed", progress.completed},
-        {"deaths", progress.deaths},
-        {"playTimeSeconds", progress.playTimeSeconds},
+        {"completed", stats.completed},
+        {"deaths", stats.deaths},
+        {"playTimeSeconds", stats.playTimeSeconds},
+        {"checkpoints", stats.checkpoints},
     };
+  }
+
+  if (save.currentSession) {
+    root["currentSession"] = Json{
+        {"mapKey", save.currentSession->mapKey},
+        {"level", save.currentSession->level},
+        {"inArea", save.currentSession->inArea},
+        {"flags", save.currentSession->flags},
+    };
+  } else {
+    root["currentSession"] = nullptr;
   }
 
   return root.dump(2) + "\n";
@@ -105,26 +208,24 @@ SaveDecodeStatus decodeSave(std::string_view text, SaveData &save) {
     if (version == root.end() || !version->is_number_integer())
       return SaveDecodeStatus::Malformed;
 
-    if (version->get<int>() > SAVE_SCHEMA_VERSION)
+    const int schema = version->get<int>();
+    if (schema > SAVE_SCHEMA_VERSION)
       return SaveDecodeStatus::UnsupportedVersion;
-    if (version->get<int>() != SAVE_SCHEMA_VERSION)
-      return SaveDecodeStatus::Malformed; // 以后在这里迁移旧版本
 
     SaveData parsed;
-    if (!readString(root, "playerName", parsed.playerName) ||
-        !readString(root, "currentMap", parsed.currentMap) ||
-        !readString(root, "currentLevel", parsed.currentLevel) ||
-        !readStringSet(root, "unlockedMaps", parsed.unlockedMaps) ||
-        !readMaps(root, parsed.maps))
+    bool ok = false;
+
+    if (schema == 1)
+      ok = readV1(root, parsed);
+    else if (schema == 2)
+      ok = readV2(root, parsed);
+    else
       return SaveDecodeStatus::Malformed;
 
-    if (parsed.currentMap.empty())
+    if (!ok)
       return SaveDecodeStatus::Malformed;
 
-    // 数据不变量：当前地图必须已解锁，并且有进度记录
-    parsed.unlockedMaps.insert(parsed.currentMap);
-    parsed.maps.try_emplace(parsed.currentMap);
-
+    normalizeSave(parsed);
     save = std::move(parsed);
     return SaveDecodeStatus::Ok;
   } catch (const nlohmann::json::exception &) {

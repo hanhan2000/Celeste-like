@@ -19,7 +19,7 @@ private:
 public:
   ~PlayerFrame() override = default;
 
-  PlayerFrame(int index, float in, float out, asset::Subtexture subtexture,
+  PlayerFrame(int index, float in, float out, render::Subtexture subtexture,
               float hairOffsetX, float hairOffsetY, int hairFrame)
       : animation::Frame(in, out, subtexture), index(index),
         hairOffsetX(hairOffsetX), hairOffsetY(hairOffsetY),

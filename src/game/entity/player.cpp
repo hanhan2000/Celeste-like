@@ -228,8 +228,8 @@ void Player::die() {
   EventManager *events =
       scene != nullptr ? scene->getService<EventManager>() : nullptr;
 
-  if (events != nullptr && this->level != nullptr)
-    events->emit(PlayerDeadEvent(*this, *this->level, this->getCenter()));
+  if (events != nullptr)
+    events->emit(PlayerDeadEvent(*this, this->getCenter()));
 }
 
 void Player::respawn(const Vec2 &foot) {
@@ -1093,7 +1093,14 @@ Vec2 Player::getRenderFoot() const {
           this->renderPosition.getY() + size.getY()};
 }
 
-script::Task Player::walkTo(float targetX) {
+void Player::setFootX(float x) {
+  const Vec2 size = this->body->getBoundsSize();
+  this->body->setPosition(
+      {x - size.getX() * .5f, this->body->getPosition().getY()});
+  this->controller.getVelocity().setX(0.0f);
+}
+
+script::Task Player::walkTo(float targetX, bool exact) {
   const float startX = this->getFoot().getX();
   const float distance = targetX - startX;
   if (std::fabs(distance) < .5f)
@@ -1122,6 +1129,9 @@ script::Task Player::walkTo(float targetX) {
   if (this->controller.getVelocity().getX() * static_cast<float>(direction) >
       0.0f)
     this->controller.getVelocity().setX(0.0f);
+
+  if (exact)
+    this->setFootX(targetX);
 }
 
 } // namespace celeste::game

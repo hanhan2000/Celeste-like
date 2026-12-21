@@ -4,7 +4,7 @@
 
 namespace celeste::render {
 
-class RenderSpace;
+class CanvasSpace;
 class Canvas2D;
 
 struct ClipRect {
@@ -16,7 +16,7 @@ struct ClipRect {
 
 class CanvasItem {
 private:
-  RenderSpace *space = nullptr;
+  CanvasSpace *space = nullptr;
   bool visible = true;
   bool topLevel = false;
   int layer = 0;
@@ -31,7 +31,7 @@ public:
   CanvasItem(const CanvasItem &) = delete;
   CanvasItem &operator=(const CanvasItem &) = delete;
 
-  void attach(RenderSpace &space);
+  void attach(CanvasSpace &space);
   void detach();
 
   bool isVisible() const { return this->visible; }

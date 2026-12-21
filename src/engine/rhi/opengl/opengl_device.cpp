@@ -83,6 +83,11 @@ bool OpenGLDevice::initialize(bool vsync) {
 }
 
 OpenGLDevice::~OpenGLDevice() {
+  for (GLsync &sync : this->fences) {
+    if (sync != nullptr)
+      glDeleteSync(sync);
+  }
+  this->fences.clear();
   for (const OpenGLPipeline &pipeline : this->pipelines) {
     if (pipeline.vao != 0)
       glDeleteVertexArrays(1, &pipeline.vao);
@@ -499,16 +504,66 @@ std::unique_ptr<CommandList> OpenGLDevice::createCommandList() {
   return std::make_unique<OpenGLCommandList>(*this);
 }
 
-void OpenGLDevice::submit(CommandList &) {}
+void OpenGLDevice::submit(CommandList &) { glFlush(); }
+
+void OpenGLDevice::submit(CommandList &, FenceHandle) { glFlush(); }
+
+FenceHandle OpenGLDevice::createFence() {
+  GLsync sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (sync == nullptr)
+    return {};
+
+  this->fences.push_back(sync);
+  return FenceHandle{static_cast<uint32_t>(this->fences.size() - 1)};
+}
+
+void OpenGLDevice::destroyFence(FenceHandle fence) {
+  if (fence.id == 0 || fence.id >= this->fences.size())
+    return;
+
+  GLsync sync = this->fences[fence.id];
+  if (sync != nullptr)
+    glDeleteSync(sync);
+
+  this->fences[fence.id] = nullptr;
+}
+
+bool OpenGLDevice::waitFence(FenceHandle fence, uint64_t timeoutNanoseconds) {
+  if (fence.id == 0 || fence.id >= this->fences.size())
+    return true;
+
+  GLsync sync = this->fences[fence.id];
+  if (sync == nullptr)
+    return true;
+
+  const GLenum status = glClientWaitSync(
+      sync, GL_SYNC_FLUSH_COMMANDS_BIT,
+      static_cast<GLuint64>(timeoutNanoseconds));
+  return status == GL_ALREADY_SIGNALED || status == GL_CONDITION_SATISFIED;
+}
+
+bool OpenGLDevice::isFenceSignaled(FenceHandle fence) {
+  if (fence.id == 0 || fence.id >= this->fences.size())
+    return true;
+
+  GLsync sync = this->fences[fence.id];
+  if (sync == nullptr)
+    return true;
+
+  GLint status = GL_UNSIGNALED;
+  glGetSynciv(sync, GL_SYNC_STATUS, sizeof(status), nullptr, &status);
+  return status == GL_SIGNALED;
+}
 
 SwapChainHandle OpenGLDevice::createSwapChain(const SwapChainDesc &desc) {
   GLFWwindow *window = static_cast<GLFWwindow *>(desc.nativeWindow);
   if (window == nullptr)
     return {};
 
-  int width = 0;
-  int height = 0;
-  glfwGetFramebufferSize(window, &width, &height);
+  int width = desc.width;
+  int height = desc.height;
+  if (width <= 0 || height <= 0)
+    glfwGetFramebufferSize(window, &width, &height);
 
   OpenGLRenderTarget backBuffer;
   backBuffer.valid = true;
@@ -555,14 +610,25 @@ bool OpenGLDevice::beginFrame(SwapChainHandle handle) {
       swapChain.backBufferTarget.id >= this->renderTargets.size())
     return false;
 
-  int width = 0;
-  int height = 0;
-  glfwGetFramebufferSize(swapChain.window, &width, &height);
   OpenGLRenderTarget &target =
       this->renderTargets[swapChain.backBufferTarget.id];
-  target.width = width;
-  target.height = height;
-  return width > 0 && height > 0;
+  return target.width > 0 && target.height > 0;
+}
+
+void OpenGLDevice::resizeSwapChain(SwapChainHandle handle, int width,
+                                   int height) {
+  if (handle.id == 0 || handle.id >= this->swapChains.size() ||
+      width <= 0 || height <= 0)
+    return;
+
+  const RenderTargetHandle targetHandle =
+      this->swapChains[handle.id].backBufferTarget;
+  if (targetHandle.id == 0 ||
+      targetHandle.id >= this->renderTargets.size())
+    return;
+
+  this->renderTargets[targetHandle.id].width = width;
+  this->renderTargets[targetHandle.id].height = height;
 }
 
 void OpenGLDevice::present(SwapChainHandle handle) {

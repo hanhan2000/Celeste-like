@@ -40,12 +40,21 @@ public:
 
   virtual std::unique_ptr<CommandList> createCommandList() = 0;
   virtual void submit(CommandList &commandList) = 0;
+  virtual void submit(CommandList &commandList, FenceHandle fence) = 0;
+
+  virtual FenceHandle createFence() = 0;
+  virtual void destroyFence(FenceHandle fence) = 0;
+  virtual bool waitFence(FenceHandle fence,
+                         uint64_t timeoutNanoseconds) = 0;
+  virtual bool isFenceSignaled(FenceHandle fence) = 0;
 
   virtual SwapChainHandle createSwapChain(const SwapChainDesc &desc) = 0;
   virtual void destroySwapChain(SwapChainHandle handle) = 0;
   virtual RenderTargetHandle
   getSwapChainRenderTarget(SwapChainHandle handle) const = 0;
   virtual bool beginFrame(SwapChainHandle handle) = 0;
+  virtual void resizeSwapChain(SwapChainHandle handle, int width,
+                               int height) = 0;
   virtual void present(SwapChainHandle handle) = 0;
 };
 

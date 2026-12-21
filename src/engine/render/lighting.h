@@ -6,7 +6,7 @@
 
 namespace celeste::render {
 
-class RenderSpace;
+class RenderWorld;
 
 inline constexpr int MAX_DIRECTIONAL_LIGHTS = 4;
 
@@ -25,7 +25,7 @@ struct RenderLighting {
 
 class DirectionalLight {
 private:
-  RenderSpace *space = nullptr;
+  RenderWorld *space = nullptr;
 
   math::Vec3 direction{0.0f, -1.0f, 0.0f};
   math::Vec3 color{1.0f, 1.0f, 1.0f};
@@ -39,7 +39,7 @@ public:
   DirectionalLight(const DirectionalLight &) = delete;
   DirectionalLight &operator=(const DirectionalLight &) = delete;
 
-  void attach(RenderSpace &space);
+  void attach(RenderWorld &space);
   void detach();
 
   void setDirection(const math::Vec3 &direction) {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "game/entity/decorator/decorator.h"
 
 #include <vector>
@@ -11,7 +11,7 @@ class TextureAtlas;
 
 class Pavement : public Decorator {
 private:
-  std::vector<asset::Subtexture> tiles;
+  std::vector<render::Subtexture> tiles;
 
 public:
   Pavement(const math::Vec2 &position, float width, const TextureAtlas &atlas);

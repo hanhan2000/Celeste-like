@@ -1,7 +1,11 @@
 #include "game/entity/decorator/lamp.h"
 
+#include "engine/asset/asset_scope.h"
 #include "engine/render/canvas2d.h"
+#include "engine/scene/scene.h"
+#include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/map/level.h"
 #include "game/render/depth.h"
 
 namespace celeste::game {
@@ -28,6 +32,20 @@ Lamp::Lamp(const Vec2 &position, bool broken, const TextureAtlas &atlas) {
                  source->getX() + (broken ? width : 0.0f), source->getY());
   this->frame.setOffsetX(broken ? 0.0f : source->getOffsetX());
   this->frame.setOffsetY(source->getOffsetY());
+}
+
+void Lamp::spawn(Level &level, const EntityData &data) {
+  const Vec2 position{
+      static_cast<float>(level.getAsset().getX()) + data.x,
+      static_cast<float>(level.getAsset().getY()) + data.y};
+
+  TextureAtlas *atlas = level.getScene().getAssets().load<TextureAtlas>(
+      "atlases/Gameplay0/index.json");
+  if (atlas == nullptr)
+    return;
+
+  Lamp &lamp = level.spawn<Lamp>(position, data.getBool("broken"), *atlas);
+  lamp.setOrder(level.getRenderOrder() + 1);
 }
 
 void Lamp::draw(Canvas2D &canvas) {

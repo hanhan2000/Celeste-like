@@ -4,8 +4,8 @@
 #include "engine/service/service.h"
 #include "game/asset/dialogue_asset.h"
 
+#include <functional>
 #include <string>
-#include <vector>
 
 namespace celeste::scene {
 class Scene;
@@ -14,6 +14,7 @@ class Scene;
 namespace celeste::game {
 
 class DialogueLayer;
+using DialogueTriggerHandler = std::function<script::Task(int)>;
 
 class Dialogue : public service::Service {
 private:
@@ -21,7 +22,7 @@ private:
   std::string catalogPath;
   DialogueLayer *active = nullptr;
 
-  DialogueLayer *open(std::vector<DialogueLine> entries);
+  DialogueLayer *open(DialogueScript script, DialogueTriggerHandler onTrigger);
 
 public:
   Dialogue(scene::Scene &scene, std::string catalogPath);
@@ -30,7 +31,8 @@ public:
   Dialogue(const Dialogue &) = delete;
   Dialogue &operator=(const Dialogue &) = delete;
 
-  script::Task say(const std::string &key);
+  script::Task say(const std::string &key,
+                   DialogueTriggerHandler onTrigger = {});
   void close();
 };
 

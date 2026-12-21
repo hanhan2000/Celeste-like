@@ -3,33 +3,34 @@
 #include "engine/math/mat3.h"
 #include "engine/math/mat4.h"
 #include "engine/render/lighting.h"
+#include "engine/render/render_constants.h"
+#include "engine/render/render_frame.h"
+#include "engine/render/render_target.h"
 #include "engine/render/render_view.h"
 #include "engine/render/shader.h"
-#include "engine/render/shadow_map.h"
 #include "engine/rhi/types.h"
 
+#include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace celeste::rhi {
 class RenderDevice;
 class CommandList;
-} // namespace celeste::rhi
-
-namespace celeste::core {
-class Transform3D;
 }
 
 namespace celeste::render {
 
-class Mesh;
-class Material;
+class RenderResourceManager;
+struct GpuMesh;
+struct GpuMaterial;
 
 class Renderer3D {
-private:
+public:
   struct DrawItem {
-    const Mesh *mesh = nullptr;
-    const Material *material = nullptr;
+    const GpuMesh *mesh = nullptr;
+    const GpuMaterial *material = nullptr;
     math::Mat4 model;
     math::Mat3 normal;
     math::Vec3 worldCenter;
@@ -37,6 +38,17 @@ private:
     bool castShadow = true;
   };
 
+  struct FrameData {
+    std::vector<DrawItem> items;
+    View3D view;
+    RenderLighting lighting;
+    math::Vec3 background{0.004f, 0.005f, 0.008f};
+    bool shadowEnabled = false;
+    math::Mat4 lightSpaceMatrix;
+    std::uint32_t frameSlot = 0;
+  };
+
+private:
   struct FrameUniforms {
     math::Mat4 viewProjection;
     math::Mat4 lightSpaceMatrix;
@@ -52,40 +64,33 @@ private:
     math::Mat4 normalMatrix;
   };
 
-  std::vector<DrawItem> items;
-  RenderView view;
-  RenderLighting lighting;
-
-  Shader shadowShader;
-  ShadowMap shadowMap;
-
   rhi::RenderDevice *device = nullptr;
+  Shader shadowShader;
   rhi::PipelineHandle shadowPipeline;
-  rhi::BufferHandle frameUniformBuffer;
-  rhi::CommandList *commandList = nullptr;
-  rhi::RenderTargetHandle target;
-  rhi::ClearDesc clear;
+  std::array<rhi::BufferHandle, MAX_FRAMES_IN_FLIGHT> frameUniformBuffers{};
 
-  bool active = false;
-  bool shadowEnabled = false;
-  math::Mat4 lightSpaceMatrix;
-
-  void renderShadowPass();
-  void renderOpaquePass();
-  void renderTransparentPass();
-
-  bool computeLightSpace(math::Mat4 &out) const;
+  bool computeLightSpace(FrameData &frame) const;
+  void uploadFrameUniforms(rhi::CommandList &commandList,
+                           const FrameData &frame) const;
+  void drawMesh(rhi::CommandList &commandList, const DrawItem &item) const;
 
 public:
   bool create(rhi::RenderDevice &device, const std::string &assetRoot);
   void destroy();
 
-  void begin(rhi::CommandList &commandList, rhi::RenderTargetHandle target,
-             const rhi::ClearDesc &clear, const RenderView &view,
-             const RenderLighting &lighting);
-  void draw(const Mesh &mesh, const Material &material,
-            const core::Transform3D &transform, bool castShadow = true);
-  void end();
+  bool prepareFrame(const ViewPacket &view, const WorldPacket &world,
+                    const RenderResourceManager &resources,
+                    std::uint32_t frameSlot, FrameData &out) const;
+
+  void recordShadowPass(rhi::CommandList &commandList,
+                        const FrameData &frame,
+                        const RenderTargetRef &shadowTarget) const;
+
+  void recordForwardPass(rhi::CommandList &commandList,
+                         const FrameData &frame,
+                         const RenderTargetRef &target,
+                         const RenderTargetRef *shadowTarget,
+                         const RenderResourceManager &resources) const;
 };
 
 } // namespace celeste::render

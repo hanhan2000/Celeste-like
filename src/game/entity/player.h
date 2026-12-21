@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/animation/animation_machine.h"
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "engine/entity/physics_entity.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
@@ -28,7 +28,6 @@ class PhysicsWorld2D;
 
 namespace celeste::game {
 
-class Level;
 class PlayerFrame;
 
 class PlayerHair {
@@ -42,8 +41,8 @@ private:
 
   static constexpr float FLASH_TIME = .05f;
 
-  asset::Texture *hairTexture = nullptr;
-  asset::Texture *bangsTexture = nullptr;
+  render::Texture *hairTexture = nullptr;
+  render::Texture *bangsTexture = nullptr;
 
   math::Vec2 nodes[NODE_COUNT];
   math::Vec2 previousNode[NODE_COUNT];
@@ -160,8 +159,6 @@ private:
 
   physics::PhysicsWorld2D *physics = nullptr;
 
-  Level *level = nullptr;
-
   physics::CharacterController2D controller;
 
   PlayerAttribute playerAttribute;
@@ -230,8 +227,6 @@ public:
   void bind(input::InputContext &inputContext);
 
   bool isDead() const { return this->dead; }
-
-  void setLevel(Level &level) { this->level = &level; }
 
   void die();
   void respawn(const math::Vec2 &foot);
@@ -324,7 +319,9 @@ public:
   math::Vec2 getRenderFoot() const;
 
   // 过场脚本用的自动行走（类似 Celeste 的 DummyWalkTo）
-  script::Task walkTo(float targetX);
+  script::Task walkTo(float targetX, bool exact = false);
+
+  void setFootX(float x);
 };
 
 } // namespace celeste::game

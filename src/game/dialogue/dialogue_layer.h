@@ -1,18 +1,21 @@
 #pragma once
 
+#include "game/dialogue/dialogue.h"
 #include "game/asset/dialogue_asset.h"
 
+#include "engine/script/task.h"
 #include "engine/scene/scene_layer.h"
 
 #include <cstddef>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
-namespace celeste::asset {
+namespace celeste::render {
 class BitmapFont;
 class Texture;
-}
+} // namespace celeste::render
 
 namespace celeste::game {
 
@@ -27,28 +30,43 @@ private:
   };
 
   struct BoxStyle {
-    asset::Texture *texture = nullptr;
+    render::Texture *texture = nullptr;
     float frameWidth = 0.0f;
     float frameHeight = 0.0f;
     float offsetX = 0.0f;
     float offsetY = 0.0f;
   };
 
-  std::vector<DialogueLine> entries;
-  std::vector<Page> pages;
+  struct Trigger {
+    int index = 0;
+    bool silent = false;
+  };
+
+  using Item = std::variant<Page, Trigger>;
+
+  DialogueScript script;
+  DialogueTriggerHandler onTrigger;
+  std::vector<Item> items;
+  DialogueAnchor anchor = DialogueAnchor::Top;
   std::unordered_map<std::string, BoxStyle> boxes;
 
   std::size_t index = 0;
+  const Page *visiblePage = nullptr;
+  script::Task triggerTask;
+  bool triggerRunning = false;
+  bool boxVisible = false;
   bool done = false;
 
-  asset::BitmapFont *font = nullptr;
+  render::BitmapFont *font = nullptr;
   float visibleChars = 0.0f;
 
-  void buildPages();
+  void buildItems();
+  void addPage(Page page);
+  void advance();
   void confirm();
 
 public:
-  explicit DialogueLayer(std::vector<DialogueLine> entries);
+  DialogueLayer(DialogueScript script, DialogueTriggerHandler onTrigger);
 
   bool isDone() const { return this->done; }
 

@@ -5,7 +5,7 @@
 namespace celeste::game {
 
 bool Animation::create(
-    std::shared_ptr<asset::Texture> texture, bool loop,
+    std::shared_ptr<render::Texture> texture, bool loop,
     std::vector<std::unique_ptr<animation::Frame>> frames) {
   if (texture == nullptr)
     return false;

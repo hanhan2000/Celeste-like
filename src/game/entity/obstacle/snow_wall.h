@@ -8,6 +8,9 @@
 
 namespace celeste::game {
 
+struct EntityData;
+class Level;
+
 class SnowWall : public Obstacle {
 private:
   enum class State { Idle, Shaking, Falling, Fallen };
@@ -39,7 +42,10 @@ private:
   void startFalling();
 
 public:
-  SnowWall(const math::Vec2 &start, const math::Vec2 &end, float width, float height);
+  SnowWall(const math::Vec2 &start, const math::Vec2 &end, float width,
+           float height);
+
+  static void spawn(Level &level, const EntityData &data);
 
   void onAttach() override;
 
@@ -49,7 +55,7 @@ public:
 
   void update(float dt) override;
 
-  void present(float alpha) override;
+  void present(float alpha);
 
   void draw(render::Canvas2D &canvas) override;
 };

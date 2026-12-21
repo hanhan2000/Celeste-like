@@ -7,15 +7,11 @@
 #include "game/effect/granny_hahaha.h"
 #include "game/event/granny_laugh.h"
 
-namespace celeste::script {
-class ScriptAsset;
-}
-
 namespace celeste::game {
 
 class Dialogue;
+struct EntityData;
 class Level;
-class Player;
 class NPC00GrannyIdleState;
 class NPC00GrannyLaughState;
 class NPC00GrannyAirQuotesState;
@@ -31,7 +27,6 @@ class NPC00Granny : public entity::Entity2D {
 
 private:
   Level &level;
-  Player &player;
 
   entity::EntityStateMachine<NPC00Granny> stateMachine;
   animation::AnimationPlayer animationPlayer;
@@ -49,7 +44,6 @@ private:
   bool laughFirstPhrase = false;
   bool laughSfxReady = true;
 
-  script::ScriptAsset *script = nullptr;
   Dialogue *dialogue = nullptr;
   bool talking = false;
   bool talked = false;
@@ -63,13 +57,15 @@ private:
   void updateLaughSound();
 
 public:
-  NPC00Granny(Level &level, Player &player, math::Vec2 position);
+  NPC00Granny(Level &level, math::Vec2 position);
+
+  static void spawn(Level &level, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;
   void draw(render::Canvas2D &canvas) override;
 
-  void play(GrannyPose pose);
+  void play(GrannyPose pose, bool restart = false);
   void setLaughFirstPhrase(bool value);
   void facePlayer();
   void faceRight();

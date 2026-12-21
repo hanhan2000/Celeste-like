@@ -15,6 +15,7 @@
 namespace celeste::game {
 
 using namespace celeste::asset;
+using namespace celeste::render;
 
 std::vector<std::string> JsonAnimationImporter::getExtensions() const {
   return {"json"};

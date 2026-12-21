@@ -119,6 +119,12 @@ void OpenGLCommandList::beginRenderTarget(RenderTargetHandle target,
   this->renderTarget = target;
 }
 
+void OpenGLCommandList::transitionRenderTarget(RenderTargetHandle,
+                                               ResourceState,
+                                               ResourceState) {
+  // OpenGL 由驱动隐式同步；RDG 的状态转换在其它后端映射为 barrier。
+}
+
 void OpenGLCommandList::endRenderTarget() {
   glDisable(GL_SCISSOR_TEST);
   this->renderTarget = {};

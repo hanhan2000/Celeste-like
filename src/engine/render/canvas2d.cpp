@@ -1,16 +1,15 @@
 #include "engine/render/canvas2d.h"
 
-#include "engine/asset/bitmap_font.h"
+#include "engine/render/bitmap_font.h"
 #include "engine/render/canvas_item.h"
-#include "engine/render/renderer2d.h"
+#include "engine/render/texture.h"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 
 namespace celeste::render {
-
-using namespace celeste::asset;
 
 namespace {
 
@@ -49,38 +48,57 @@ std::uint32_t decodeUtf8(const std::string &text, std::size_t &index) {
 
 } // namespace
 
-Canvas2D::Canvas2D(Renderer2D &renderer, float renderScale, bool pixelSnap,
-                   const View2D &view)
-    : renderer(renderer), pixelSnap(pixelSnap), view(view) {
-  this->current.scaleX = renderScale;
-  this->current.scaleY = renderScale;
-  this->current.offsetX = -std::floor(view.position.getX()) * renderScale;
-  this->current.offsetY = -std::floor(view.position.getY()) * renderScale;
+CanvasDrawCommand Canvas2D::makeCommand(TextureResourceId texture,
+                                        std::uint32_t vertexOffset,
+                                        std::uint32_t vertexCount,
+                                        std::uint32_t indexOffset,
+                                        std::uint32_t indexCount,
+                                        int depth) const {
+  return CanvasDrawCommand{
+      .texture = texture,
+      .vertexOffset = vertexOffset,
+      .vertexCount = vertexCount,
+      .indexOffset = indexOffset,
+      .indexCount = indexCount,
+      .blend = this->currentBlend,
+      .layer = this->currentLayer,
+      .depth = depth,
+      .topLevel = this->currentTopLevel,
+      .clipEnabled = this->currentClipEnabled,
+      .clip = this->currentClip,
+  };
+}
+
+void Canvas2D::pushQuad(TextureResourceId texture, const CanvasVertex &v0,
+                        const CanvasVertex &v1, const CanvasVertex &v2,
+                        const CanvasVertex &v3, int depth) {
+  const std::uint32_t baseVertex =
+      static_cast<std::uint32_t>(this->list.vertices.size());
+  this->list.vertices.push_back(v0);
+  this->list.vertices.push_back(v1);
+  this->list.vertices.push_back(v2);
+  this->list.vertices.push_back(v3);
+
+  const std::uint32_t baseIndex =
+      static_cast<std::uint32_t>(this->list.indices.size());
+  this->list.indices.insert(this->list.indices.end(),
+                            {baseVertex + 0, baseVertex + 1, baseVertex + 2,
+                             baseVertex + 0, baseVertex + 2, baseVertex + 3});
+
+  this->list.commands.push_back(
+      this->makeCommand(texture, baseVertex, 4, baseIndex, 6, depth));
 }
 
 void Canvas2D::beginItem(const CanvasItem &item) {
   this->itemStates.push_back(this->current);
   this->itemStackSizes.push_back(this->stack.size());
 
-  if (item.isTopLevel()) {
-    this->current.offsetX = 0.0f;
-    this->current.offsetY = 0.0f;
-  }
-
-  if (!item.hasClipRect()) {
-    this->renderer.disableScissor();
-    return;
-  }
-
-  const ClipRect &clip = item.getClipRect();
-  const float left = std::floor(this->toScreenX(clip.x));
-  const float top = std::floor(this->toScreenY(clip.y));
-  const float right = std::ceil(this->toScreenX(clip.x + clip.width));
-  const float bottom = std::ceil(this->toScreenY(clip.y + clip.height));
-
-  this->renderer.enableScissor(static_cast<int>(left), static_cast<int>(top),
-                               static_cast<int>(right - left),
-                               static_cast<int>(bottom - top));
+  this->currentBlend = item.getBlendMode();
+  this->currentLayer = item.getLayer();
+  this->currentTopLevel = item.isTopLevel();
+  this->currentClipEnabled = item.hasClipRect();
+  this->currentClip =
+      this->currentClipEnabled ? item.getClipRect() : ClipRect{};
 }
 
 void Canvas2D::endItem() {
@@ -127,10 +145,16 @@ void Canvas2D::draw(const Texture &texture, float x, float y, float width,
 
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
-  this->renderer.draw(texture.getHandle(), texture.getSampler(),
-                      this->toScreenX(x), this->toScreenY(y),
-                      width * this->current.scaleX,
-                      height * this->current.scaleY, tint, depth);
+  const float left = this->toCanvasX(x);
+  const float top = this->toCanvasY(y);
+  const float w = width * this->current.scaleX;
+  const float h = height * this->current.scaleY;
+
+  this->pushQuad(texture.getRenderResourceId(),
+                 {{left, top}, 0.0f, 0.0f, tint},
+                 {{left + w, top}, 1.0f, 0.0f, tint},
+                 {{left + w, top + h}, 1.0f, 1.0f, tint},
+                 {{left, top + h}, 0.0f, 1.0f, tint}, depth);
 }
 
 void Canvas2D::draw(const Subtexture &subtexture, float x, float y,
@@ -160,26 +184,42 @@ void Canvas2D::drawRect(float x, float y, float width, float height,
 
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
-  this->renderer.drawRect(this->toScreenX(x), this->toScreenY(y),
-                          width * this->current.scaleX,
-                          height * this->current.scaleY, tint, depth);
+  const float left = this->toCanvasX(x);
+  const float top = this->toCanvasY(y);
+  const float w = width * this->current.scaleX;
+  const float h = height * this->current.scaleY;
+
+  this->pushQuad(TextureResourceId{},
+                 {{left, top}, 0.0f, 0.0f, tint},
+                 {{left + w, top}, 1.0f, 0.0f, tint},
+                 {{left + w, top + h}, 1.0f, 1.0f, tint},
+                 {{left, top + h}, 0.0f, 1.0f, tint}, depth);
 }
 
 void Canvas2D::drawTriangles(std::span<const Vertex2D> vertices, int depth) {
   if (vertices.empty() || vertices.size() % 3 != 0)
     return;
 
-  std::vector<Vertex2D> transformed;
-  transformed.reserve(vertices.size());
-
+  const std::uint32_t baseVertex =
+      static_cast<std::uint32_t>(this->list.vertices.size());
   for (const Vertex2D &vertex : vertices) {
-    transformed.push_back(Vertex2D{
-        {this->toScreenX(vertex.position.getX()),
-         this->toScreenY(vertex.position.getY())},
-        vertex.color.withAlpha(vertex.color.a * this->current.alpha)});
+    const Color tint =
+        vertex.color.withAlpha(vertex.color.a * this->current.alpha);
+    this->list.vertices.push_back(
+        {{this->toCanvasX(vertex.position.getX()),
+          this->toCanvasY(vertex.position.getY())},
+         0.0f, 0.0f, tint});
   }
 
-  this->renderer.drawTriangles(transformed, depth);
+  const std::uint32_t baseIndex =
+      static_cast<std::uint32_t>(this->list.indices.size());
+  for (std::size_t i = 0; i < vertices.size(); ++i)
+    this->list.indices.push_back(baseVertex + static_cast<std::uint32_t>(i));
+
+  this->list.commands.push_back(this->makeCommand(
+      TextureResourceId{}, baseVertex,
+      static_cast<std::uint32_t>(vertices.size()), baseIndex,
+      static_cast<std::uint32_t>(vertices.size()), depth));
 }
 
 void Canvas2D::drawString(const BitmapFont &font, const std::string &text,
@@ -220,10 +260,30 @@ void Canvas2D::drawRotated(const Subtexture &subtexture, float centerX,
   const float imageCenterY = centerY + subtexture.getOffsetY() +
                              subtexture.getHeight() * 0.5f -
                              subtexture.getSourceHeight() * 0.5f;
-  this->renderer.drawRegionRotated(
-      texture->getHandle(), texture->getSampler(),
-      this->toScreenX(imageCenterX), this->toScreenY(imageCenterY), width,
-      height, angle, uStart, vStart, uEnd, vEnd, tint, depth);
+  const float screenCenterX = this->toCanvasX(imageCenterX);
+  const float screenCenterY = this->toCanvasY(imageCenterY);
+
+  const float halfWidth = width * 0.5f;
+  const float halfHeight = height * 0.5f;
+  const float cosine = std::cos(angle);
+  const float sine = std::sin(angle);
+  const float xs[4] = {-halfWidth, halfWidth, halfWidth, -halfWidth};
+  const float ys[4] = {-halfHeight, -halfHeight, halfHeight, halfHeight};
+  const float us[4] = {uStart, uEnd, uEnd, uStart};
+  const float vs[4] = {vStart, vStart, vEnd, vEnd};
+
+  CanvasVertex vertices[4];
+  for (int i = 0; i < 4; ++i) {
+    vertices[i].position = {
+        screenCenterX + xs[i] * cosine - ys[i] * sine,
+        screenCenterY + xs[i] * sine + ys[i] * cosine};
+    vertices[i].u = us[i];
+    vertices[i].v = vs[i];
+    vertices[i].color = tint;
+  }
+
+  this->pushQuad(texture->getRenderResourceId(), vertices[0], vertices[1],
+                 vertices[2], vertices[3], depth);
 }
 
 float Canvas2D::measureString(const BitmapFont &font,
@@ -253,19 +313,41 @@ void Canvas2D::drawRegion(const Texture &texture, float x, float y, float width,
 
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
-  this->renderer.drawRegion(
-      texture.getHandle(), texture.getSampler(), this->toScreenX(x),
-      this->toScreenY(y), width * this->current.scaleX,
-      height * this->current.scaleY, u0, v0, u1, v1, tint, depth);
+  const float left = this->toCanvasX(x);
+  const float top = this->toCanvasY(y);
+  const float w = width * this->current.scaleX;
+  const float h = height * this->current.scaleY;
+
+  this->pushQuad(texture.getRenderResourceId(),
+                 {{left, top}, u0, v0, tint},
+                 {{left + w, top}, u1, v0, tint},
+                 {{left + w, top + h}, u1, v1, tint},
+                 {{left, top + h}, u0, v1, tint}, depth);
 }
 
 void Canvas2D::drawLine(float x1, float y1, float x2, float y2, float width,
                         const Color &color, int depth) {
+  const float p1x = this->toCanvasX(x1);
+  const float p1y = this->toCanvasY(y1);
+  const float p2x = this->toCanvasX(x2);
+  const float p2y = this->toCanvasY(y2);
+
+  const float dx = p2x - p1x;
+  const float dy = p2y - p1y;
+  const float length = std::sqrt(dx * dx + dy * dy);
+  const float scaledWidth = width * std::abs(this->current.scaleX);
+  if (length <= 0.0f || scaledWidth <= 0.0f)
+    return;
+
+  const float normalX = -dy / length * scaledWidth * 0.5f;
+  const float normalY = dx / length * scaledWidth * 0.5f;
   const Color tint = color.withAlpha(color.a * this->current.alpha);
 
-  this->renderer.drawLine(this->toScreenX(x1), this->toScreenY(y1),
-                          this->toScreenX(x2), this->toScreenY(y2),
-                          width * std::abs(this->current.scaleX), tint, depth);
+  this->pushQuad(TextureResourceId{},
+                 {{p1x + normalX, p1y + normalY}, 0.0f, 0.0f, tint},
+                 {{p2x + normalX, p2y + normalY}, 0.0f, 0.0f, tint},
+                 {{p2x - normalX, p2y - normalY}, 0.0f, 0.0f, tint},
+                 {{p1x - normalX, p1y - normalY}, 0.0f, 0.0f, tint}, depth);
 }
 
 } // namespace celeste::render
