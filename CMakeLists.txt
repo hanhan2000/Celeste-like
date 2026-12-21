@@ -91,6 +91,11 @@ add_library(engine STATIC
   src/engine/render/forward_pass.h
   src/engine/render/composite_pass.cpp
   src/engine/render/composite_pass.h
+  src/engine/render/post_process.h
+  src/engine/render/blur_pass.cpp
+  src/engine/render/blur_pass.h
+  src/engine/render/glow_pass.cpp
+  src/engine/render/glow_pass.h
   src/engine/render/overlay_pass.cpp
   src/engine/render/overlay_pass.h
   src/engine/render/lighting.cpp

@@ -42,7 +42,8 @@ private:
   std::string assetRoot;
   window::Window *window = nullptr;
 
-  std::unique_ptr<RenderPipeline> createPipeline(RenderPipelineType type);
+  std::unique_ptr<RenderPipeline>
+  createPipeline(const RenderPresentation &presentation);
 
 public:
   explicit RenderService(std::string assetRoot);

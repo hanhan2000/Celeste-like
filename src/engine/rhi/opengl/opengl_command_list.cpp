@@ -32,8 +32,7 @@ GLint componentCount(VertexFormat format) {
 
 } // namespace
 
-OpenGLCommandList::OpenGLCommandList(OpenGLDevice &device)
-    : device(device) {}
+OpenGLCommandList::OpenGLCommandList(OpenGLDevice &device) : device(device) {}
 
 void OpenGLCommandList::applyPipelineState(const OpenGLPipeline &pipeline) {
   if (pipeline.depthTest) {
@@ -57,9 +56,10 @@ void OpenGLCommandList::applyPipelineState(const OpenGLPipeline &pipeline) {
   } else {
     glEnable(GL_BLEND);
     if (pipeline.blend == BlendMode::Alpha)
-      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                          GL_ONE_MINUS_SRC_ALPHA);
     else
-      glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+      glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
   }
 }
 
@@ -70,10 +70,11 @@ void OpenGLCommandList::applyVertexLayout(const OpenGLPipeline &pipeline) {
 
   glBindBuffer(GL_ARRAY_BUFFER, buffer->id);
   for (const VertexAttribute &attribute : pipeline.vertexLayout.attributes) {
-    glVertexAttribPointer(
-        attribute.location, componentCount(attribute.format), GL_FLOAT,
-        GL_FALSE, static_cast<GLsizei>(pipeline.vertexLayout.stride),
-        reinterpret_cast<const void *>(static_cast<uintptr_t>(attribute.offset)));
+    glVertexAttribPointer(attribute.location, componentCount(attribute.format),
+                          GL_FLOAT, GL_FALSE,
+                          static_cast<GLsizei>(pipeline.vertexLayout.stride),
+                          reinterpret_cast<const void *>(
+                              static_cast<uintptr_t>(attribute.offset)));
   }
 }
 
@@ -144,9 +145,7 @@ void OpenGLCommandList::enableScissor(int x, int y, int width, int height) {
             std::max(0, bottom - top));
 }
 
-void OpenGLCommandList::disableScissor() {
-  glDisable(GL_SCISSOR_TEST);
-}
+void OpenGLCommandList::disableScissor() { glDisable(GL_SCISSOR_TEST); }
 
 void OpenGLCommandList::bindPipeline(PipelineHandle handle) {
   OpenGLPipeline *pipeline = this->device.findPipeline(handle);
@@ -250,8 +249,7 @@ void OpenGLCommandList::draw(uint32_t vertexCount, uint32_t firstVertex) {
                static_cast<GLsizei>(vertexCount));
 }
 
-void OpenGLCommandList::drawIndexed(uint32_t indexCount,
-                                    uint32_t firstIndex) {
+void OpenGLCommandList::drawIndexed(uint32_t indexCount, uint32_t firstIndex) {
   OpenGLPipeline *pipeline = this->device.findPipeline(this->pipeline);
   OpenGLBuffer *vertex = this->device.findBuffer(this->vertexBuffer);
   OpenGLBuffer *index = this->device.findBuffer(this->indexBuffer);

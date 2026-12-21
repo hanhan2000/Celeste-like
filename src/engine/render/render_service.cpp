@@ -79,13 +79,14 @@ void RenderService::shutdown() {
 }
 
 std::unique_ptr<RenderPipeline>
-RenderService::createPipeline(RenderPipelineType type) {
-  if (type == RenderPipelineType::Canvas2D)
+RenderService::createPipeline(const RenderPresentation &presentation) {
+  if (presentation.pipeline == RenderPipelineType::Canvas2D)
     return std::make_unique<Canvas2DPipeline>(this->renderer2D,
                                               this->assetRoot);
 
   return std::make_unique<ForwardPipeline>(this->renderer2D, this->renderer3D,
-                                           this->assetRoot);
+                                           this->assetRoot,
+                                           presentation.postProcess);
 }
 
 bool RenderService::setPresentation(const RenderPresentation &presentation) {
@@ -96,7 +97,7 @@ bool RenderService::setPresentation(const RenderPresentation &presentation) {
   if (!this->viewport->init(*this->device, presentation.viewport))
     return false;
 
-  this->activePipeline = this->createPipeline(presentation.pipeline);
+  this->activePipeline = this->createPipeline(presentation);
   if (this->activePipeline == nullptr)
     return false;
 
