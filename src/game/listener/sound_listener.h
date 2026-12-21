@@ -3,6 +3,7 @@
 #include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
 
+#include <cstddef>
 #include <random>
 #include <unordered_map>
 #include <vector>
@@ -24,18 +25,26 @@ class BridgeCollapseEvent;
 class BridgeCollapseEndEvent;
 class BridgeSupportBreakEvent;
 class GrannyLaughEvent;
+class PlayerClimbEvent;
 class PlayerDeadEvent;
 class PlayerDashEvent;
 class PlayerDuckEvent;
 class PlayerFootstepEvent;
 class PlayerJumpEvent;
+class PlayerWallSlideSoundEvent;
 class SnowWall;
 class SnowWallFallEvent;
 class SnowWallLandEvent;
 class SnowWallShakeEvent;
+enum class SurfaceType;
 
 class SoundListener {
 private:
+  struct SurfaceSoundBank {
+    std::vector<audio::AudioClip *> dirt;
+    std::vector<audio::AudioClip *> snow;
+  };
+
   audio::AudioManager &audio;
   const Map &map;
   std::mt19937 &random;
@@ -53,8 +62,15 @@ private:
   audio::AudioClip *dashPinkLeft = nullptr;
   audio::AudioClip *dashPinkRight = nullptr;
 
-  std::vector<audio::AudioClip *> footstepDirt;
-  std::vector<audio::AudioClip *> footstepSnow;
+  SurfaceSoundBank footstepSounds;
+  SurfaceSoundBank grabSounds;
+  SurfaceSoundBank handholdSounds;
+
+  std::vector<audio::AudioClip *> letGoSounds;
+  std::vector<audio::AudioClip *> climbLedgeSounds;
+
+  audio::AudioClip *wallSlide = nullptr;
+  audio::AudioHandle wallSlideHandle = audio::INVALID_AUDIO_HANDLE;
 
   std::vector<audio::AudioClip *> duckSounds;
 
@@ -78,6 +94,18 @@ private:
 
   audio::AudioClip *load(asset::AssetManager &assets, const char *path);
 
+  template <std::size_t N>
+  void loadClips(asset::AssetManager &assets,
+                 const char *const (&paths)[N],
+                 std::vector<audio::AudioClip *> &clips);
+
+  const std::vector<audio::AudioClip *> *
+  getSurfaceClips(const SurfaceSoundBank &bank, SurfaceType surface) const;
+
+  void playRandom(const std::vector<audio::AudioClip *> &clips, float volume);
+
+  void onPlayerClimb(const PlayerClimbEvent &event);
+
   void onPlayerDead(const PlayerDeadEvent &event);
 
   void onPlayerDash(const PlayerDashEvent &event);
@@ -87,6 +115,10 @@ private:
   void onPlayerFootstep(const PlayerFootstepEvent &event);
 
   void onPlayerJump(const PlayerJumpEvent &event);
+
+  void onPlayerWallSlideSound(const PlayerWallSlideSoundEvent &event);
+
+  void stopWallSlideSound();
 
   void onSnowWallShake(const SnowWallShakeEvent &event);
 

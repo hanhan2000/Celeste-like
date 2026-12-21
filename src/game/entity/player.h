@@ -181,6 +181,8 @@ private:
 
   const PlayerFrame *previousFrame = nullptr;
 
+  bool wallSlideLoopActive = false;
+
   std::unique_ptr<PlayerHair> hair;
 
   PlayerFlash flash;
@@ -223,7 +225,9 @@ private:
 
   void updateAnimationParameters();
 
-  void updateFootsteps(const PlayerFrame &frame);
+  void updateFrameSounds(const PlayerFrame &frame);
+
+  void updateWallSlideSound();
 
   bool isBlockedAtOffset(const math::Vec2 &offset) const;
 
@@ -339,6 +343,9 @@ public:
   PlayerInput &getInput();
 
   math::Vec2 getCenter() const;
+
+  // 玩家朝向一侧的墙面采样点，用于解析抓墙、爬墙音效的地表
+  math::Vec2 getWallPoint() const;
 
   math::Vec2 getFoot() const;
 

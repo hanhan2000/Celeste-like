@@ -3,6 +3,7 @@
 #include "engine/event/event_manager.h"
 #include "engine/scene/scene.h"
 #include "game/entity/player_attribute.h"
+#include "game/event/player_climb.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/player_duck.h"
@@ -73,6 +74,14 @@ int resolveWallJumpDirection(Player &player) {
     return 1;
 
   return 0;
+}
+
+void emitClimbEvent(Player &player, PlayerClimbType type) {
+  Scene *scene = player.getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+  if (events != nullptr)
+    events->emit(PlayerClimbEvent(type, player.getWallPoint()));
 }
 
 } // namespace
@@ -273,6 +282,7 @@ void PlayerClimbState::hop(Player &player) {
   velocity.setY(std::min(velocity.getY(), attribute.getClimbHopY()));
   player.setClimbHopDir(static_cast<int>(facing));
   player.forceMove(0, attribute.getClimbHopForceTime());
+  emitClimbEvent(player, PlayerClimbType::ClimbLedge);
 }
 
 void PlayerClimbState::enter(Player &player) {
@@ -288,6 +298,8 @@ void PlayerClimbState::enter(Player &player) {
   player.resetWallSlideTimer();
   player.setClimbing(true);
   player.setClimbMove(0);
+
+  emitClimbEvent(player, PlayerClimbType::Grab);
 
   this->noMoveTimer = attribute.getClimbNoMoveTime();
 }
@@ -332,8 +344,10 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
     return std::make_unique<PlayerDashState>();
   }
 
-  if (!input.getGrab())
+  if (!input.getGrab()) {
+    emitClimbEvent(player, PlayerClimbType::LetGo);
     return std::make_unique<PlayerNormalState>();
+  }
 
   if (!player.isWithinClimbBounds(static_cast<int>(facing)) ||
       !player.isBlocked({facing, 0.0f})) {

@@ -11,9 +11,11 @@
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
+#include "game/event/player_climb.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_footstep.h"
 #include "game/event/player_respawn.h"
+#include "game/event/player_wall_slide.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -232,6 +234,7 @@ void Player::die() {
     return;
 
   this->dead = true;
+  this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
   this->controller.setGravityScale(0.0f);
   this->body->setEnabled(false);
@@ -737,8 +740,10 @@ void Player::lastUpdate(float dt) {
                         frame->getHairOffsetY()};
 
     this->hair->update(dt, head, facing > 0.0f);
-    this->updateFootsteps(*frame);
+    this->updateFrameSounds(*frame);
   }
+
+  this->updateWallSlideSound();
 
   const float landingSpeed = this->controller.getLandingSpeed();
   if (landingSpeed <= 0.0f)
@@ -755,7 +760,7 @@ void Player::lastUpdate(float dt) {
   events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
 }
 
-void Player::updateFootsteps(const PlayerFrame &frame) {
+void Player::updateFrameSounds(const PlayerFrame &frame) {
   if (&frame == this->previousFrame)
     return;
 
@@ -765,8 +770,9 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
   const int index = frame.getIndex();
   const bool stepFrame = (state == "run" && (index == 0 || index == 6)) ||
                          (state == "push" && (index == 8 || index == 15));
+  const bool handholdFrame = state == "climbUp" && index == 5;
 
-  if (!stepFrame || !this->controller.isGrounded())
+  if (!stepFrame && !handholdFrame)
     return;
 
   Scene *scene = this->getScene();
@@ -775,8 +781,34 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
   if (events == nullptr)
     return;
 
+  if (handholdFrame) {
+    events->emit(
+        PlayerClimbEvent(PlayerClimbType::Handhold, this->getWallPoint()));
+    return;
+  }
+
+  if (!this->controller.isGrounded())
+    return;
+
   const float halfWidth = this->body->getBoundsSize().getX() * 0.5f;
   events->emit(PlayerFootstepEvent(this->getFoot(), halfWidth));
+}
+
+void Player::updateWallSlideSound() {
+  const bool active = this->animator.getCurrentState() == "wallSlide" &&
+                      this->controller.getVelocity().getY() > 0.0f;
+  if (active == this->wallSlideLoopActive)
+    return;
+
+  this->wallSlideLoopActive = active;
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+  if (events == nullptr)
+    return;
+
+  events->emit(PlayerWallSlideSoundEvent(active));
 }
 
 void Player::present(float alpha) {
@@ -1144,6 +1176,15 @@ Vec2 Player::getCenter() const {
   const AABB2D bounds = this->body->getBounds();
 
   return {(bounds.min.getX() + bounds.max.getX()) * .5f,
+          (bounds.min.getY() + bounds.max.getY()) * .5f};
+}
+
+Vec2 Player::getWallPoint() const {
+  const AABB2D bounds = this->body->getBounds();
+  const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+
+  return {facing > 0.0f ? bounds.max.getX() + 1.0f
+                        : bounds.min.getX() - 1.0f,
           (bounds.min.getY() + bounds.max.getY()) * .5f};
 }
 
