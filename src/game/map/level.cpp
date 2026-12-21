@@ -4,6 +4,7 @@
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/checkpoint.h"
+#include "game/entity/bridge/bridge.h"
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/npc00_granny.h"
 #include "game/entity/obstacle/obstacle.h"
@@ -169,9 +170,15 @@ void Level::activateEntities() {
 
   for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
     checkpoint->onRoomActivated(this->asset.getName());
+
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->activate(world);
 }
 
 void Level::deactivateEntities() {
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->deactivate();
+
   for (Obstacle *obstacle : this->getEntities<Obstacle>())
     obstacle->getBody()->detach();
 
@@ -304,6 +311,9 @@ void Level::update(float dt, Player &player) {
 
   for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
     npc->update(dt);
+
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->update(dt);
 
   this->levelPainter.update(dt);
 }

@@ -19,6 +19,10 @@ class AudioManager;
 namespace celeste::game {
 
 class Map;
+class Bridge;
+class BridgeCollapseEvent;
+class BridgeCollapseEndEvent;
+class BridgeSupportBreakEvent;
 class GrannyLaughEvent;
 class PlayerDeadEvent;
 class PlayerDashEvent;
@@ -65,6 +69,11 @@ private:
 
   std::unordered_map<const SnowWall *, audio::AudioHandle> snowWallShakes;
 
+  audio::AudioClip *bridgeRumble = nullptr;
+  std::vector<audio::AudioClip *> bridgeSupportBreaks;
+
+  std::unordered_map<const Bridge *, audio::AudioHandle> bridgeRumbles;
+
   std::vector<event::EventManager::Subscription> subscriptions;
 
   audio::AudioClip *load(asset::AssetManager &assets, const char *path);
@@ -87,7 +96,15 @@ private:
 
   void onGrannyLaugh(const GrannyLaughEvent &event);
 
+  void onBridgeCollapse(const BridgeCollapseEvent &event);
+
+  void onBridgeCollapseEnd(const BridgeCollapseEndEvent &event);
+
+  void onBridgeSupportBreak(const BridgeSupportBreakEvent &event);
+
   void stopSnowWallShake(const SnowWall *source);
+
+  void stopBridgeRumbles();
 
 public:
   SoundListener(audio::AudioManager &audio, asset::AssetManager &assets,

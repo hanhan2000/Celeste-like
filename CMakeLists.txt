@@ -297,6 +297,10 @@ add_executable(Celeste-like
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
+  src/game/entity/bridge/bridge.cpp
+  src/game/entity/bridge/bridge.h
+  src/game/entity/bridge/bridge_tile.cpp
+  src/game/entity/bridge/bridge_tile.h
   src/game/entity/decorator/decorator.h
   src/game/entity/decorator/flutter_bird.cpp
   src/game/entity/decorator/flutter_bird.h
@@ -327,6 +331,9 @@ add_executable(Celeste-like
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
+  src/game/event/bridge_collapse.h
+  src/game/event/bridge_collapse_end.h
+  src/game/event/bridge_support_break.h
   src/game/event/entity_land.h
   src/game/event/granny_laugh.h
 

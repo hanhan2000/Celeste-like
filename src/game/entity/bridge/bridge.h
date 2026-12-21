@@ -1,0 +1,66 @@
+#pragma once
+
+#include "engine/entity/entity2d.h"
+#include "engine/math/vec.h"
+#include "game/physics/one_way_platform_interaction.h"
+
+#include <memory>
+#include <random>
+#include <vector>
+
+namespace celeste::physics {
+class PhysicsWorld2D;
+}
+
+namespace celeste::render {
+class Canvas2D;
+}
+
+namespace celeste::game {
+
+class BridgeTile;
+class Level;
+class Player;
+class TextureAtlas;
+struct EntityData;
+
+class Bridge : public entity::Entity2D {
+private:
+  const Player *player = nullptr;
+
+  OneWayPlatformInteraction2D oneWay;
+
+  std::vector<std::unique_ptr<BridgeTile>> tiles;
+  std::vector<BridgeTile *> liveTiles;
+
+  std::mt19937 random{0};
+
+  math::Vec2 position;
+  float width = 0.0f;
+  float collapseTimer = 0.0f;
+
+  bool started = false;
+  bool ended = false;
+  bool collapseA = false;
+  bool collapseB = false;
+
+  void scheduleLeftTile(float delay);
+
+  void stopCollapseLoop();
+
+public:
+  Bridge(const math::Vec2 &position, float width, float gapStartX,
+         float gapEndX, float levelBottom, const TextureAtlas &atlas);
+
+  static void spawn(Level &level, const EntityData &data);
+
+  void activate(physics::PhysicsWorld2D &world);
+
+  void deactivate();
+
+  void update(float dt) override;
+
+  void draw(render::Canvas2D &canvas) override;
+};
+
+} // namespace celeste::game

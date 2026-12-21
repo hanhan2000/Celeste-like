@@ -5,6 +5,9 @@
 #include "engine/audio/audio_manager.h"
 #include "engine/audio/audio_types.h"
 #include "engine/event/event_manager.h"
+#include "game/event/bridge_collapse.h"
+#include "game/event/bridge_collapse_end.h"
+#include "game/event/bridge_support_break.h"
 #include "game/event/granny_laugh.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_dash.h"
@@ -34,6 +37,8 @@ constexpr float DEATH_SFX_VOLUME = 0.5f;
 constexpr float GRANNY_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SFX_VOLUME = 0.5f;
 constexpr float SNOW_WALL_SHAKE_FADE_OUT_SECONDS = 0.05f;
+constexpr float BRIDGE_SFX_VOLUME = 0.5f;
+constexpr float BRIDGE_RUMBLE_FADE_OUT_SECONDS = 0.05f;
 
 constexpr const char *JUMP_PATH = "audio/sfx/player/jump.ogg";
 constexpr const char *JUMP_WALL_LEFT_PATH =
@@ -89,6 +94,9 @@ constexpr const char *SNOW_WALL_RELEASE_PATH =
     "audio/sfx/world/snow_wall_release.ogg";
 constexpr const char *SNOW_WALL_LAND_PATH =
     "audio/sfx/world/snow_wall_land.ogg";
+constexpr const char *BRIDGE_RUMBLE_PATH =
+    "audio/sfx/world/bridge_rumble_loop.ogg";
+constexpr int BRIDGE_SUPPORT_BREAK_COUNT = 6;
 
 } // namespace
 
@@ -108,6 +116,7 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
   this->snowWallShake = this->load(assets, SNOW_WALL_SHAKE_PATH);
   this->snowWallRelease = this->load(assets, SNOW_WALL_RELEASE_PATH);
   this->snowWallLand = this->load(assets, SNOW_WALL_LAND_PATH);
+  this->bridgeRumble = this->load(assets, BRIDGE_RUMBLE_PATH);
 
   for (const char *path : FOOTSTEP_DIRT_PATHS) {
     AudioClip *clip = this->load(assets, path);
@@ -145,10 +154,22 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
     if (clip != nullptr)
       this->grannyLaughOneHa.push_back(clip);
   }
+
+  for (int i = 1; i <= BRIDGE_SUPPORT_BREAK_COUNT; i++) {
+    char path[64];
+    std::snprintf(path, sizeof(path),
+                  "audio/sfx/world/bridge_support_break_%02d.ogg", i);
+
+    AudioClip *clip = this->load(assets, path);
+    if (clip != nullptr)
+      this->bridgeSupportBreaks.push_back(clip);
+  }
 }
 
 SoundListener::~SoundListener() {
   for (const auto &entry : this->snowWallShakes)
+    this->audio.stop(entry.second);
+  for (const auto &entry : this->bridgeRumbles)
     this->audio.stop(entry.second);
 }
 
@@ -188,9 +209,23 @@ void SoundListener::subscribe(EventManager &events) {
       }));
   this->subscriptions.push_back(events.subscribe<GrannyLaughEvent>(
       [this](const GrannyLaughEvent &event) { this->onGrannyLaugh(event); }));
+  this->subscriptions.push_back(events.subscribe<BridgeCollapseEvent>(
+      [this](const BridgeCollapseEvent &event) {
+        this->onBridgeCollapse(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<BridgeCollapseEndEvent>(
+      [this](const BridgeCollapseEndEvent &event) {
+        this->onBridgeCollapseEnd(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<BridgeSupportBreakEvent>(
+      [this](const BridgeSupportBreakEvent &event) {
+        this->onBridgeSupportBreak(event);
+      }));
 }
 
 void SoundListener::onPlayerDead(const PlayerDeadEvent &) {
+  this->stopBridgeRumbles();
+
   if (this->death == nullptr)
     return;
 
@@ -335,6 +370,52 @@ void SoundListener::stopSnowWallShake(const SnowWall *source) {
 
   this->audio.fadeOut(it->second, SNOW_WALL_SHAKE_FADE_OUT_SECONDS);
   this->snowWallShakes.erase(it);
+}
+
+void SoundListener::onBridgeCollapse(const BridgeCollapseEvent &event) {
+  if (this->bridgeRumble == nullptr)
+    return;
+
+  const Bridge *source = event.getSource();
+  const auto existing = this->bridgeRumbles.find(source);
+  if (existing != this->bridgeRumbles.end()) {
+    this->audio.fadeOut(existing->second, BRIDGE_RUMBLE_FADE_OUT_SECONDS);
+    this->bridgeRumbles.erase(existing);
+  }
+
+  const AudioHandle handle =
+      this->audio.play(*this->bridgeRumble,
+                       AudioPlayOptions{.volume = BRIDGE_SFX_VOLUME,
+                                        .loop = true});
+  if (handle != INVALID_AUDIO_HANDLE)
+    this->bridgeRumbles[source] = handle;
+}
+
+void SoundListener::onBridgeCollapseEnd(
+    const BridgeCollapseEndEvent &event) {
+  const auto it = this->bridgeRumbles.find(event.getSource());
+  if (it == this->bridgeRumbles.end())
+    return;
+
+  this->audio.fadeOut(it->second, BRIDGE_RUMBLE_FADE_OUT_SECONDS);
+  this->bridgeRumbles.erase(it);
+}
+
+void SoundListener::onBridgeSupportBreak(
+    const BridgeSupportBreakEvent &) {
+  if (this->bridgeSupportBreaks.empty())
+    return;
+
+  std::uniform_int_distribution<std::size_t> distribution(
+      0, this->bridgeSupportBreaks.size() - 1);
+  AudioClip *clip = this->bridgeSupportBreaks[distribution(this->random)];
+  this->audio.play(*clip, AudioPlayOptions{.volume = BRIDGE_SFX_VOLUME});
+}
+
+void SoundListener::stopBridgeRumbles() {
+  for (const auto &entry : this->bridgeRumbles)
+    this->audio.fadeOut(entry.second, BRIDGE_RUMBLE_FADE_OUT_SECONDS);
+  this->bridgeRumbles.clear();
 }
 
 } // namespace celeste::game
