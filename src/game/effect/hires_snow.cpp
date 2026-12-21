@@ -18,16 +18,12 @@ constexpr int PARTICLE_COUNT = 50;
 constexpr float SCREEN_WIDTH = 1920.0f;
 constexpr float SCREEN_HEIGHT = 1080.0f;
 constexpr float PARTICLE_MARGIN = 128.0f;
-constexpr float OVERLAY_ALPHA = 0.45f;
-constexpr float OVERLAY_SCROLL_X = 32.0f;
-constexpr float OVERLAY_SCROLL_Y = 20.0f;
 constexpr int SNOW_LAYER = 2;
 constexpr float SNOW_MOVE_SCALE = 2500.0f;
 constexpr float SNOW_MOVE_SCALE_RANGE = 2500.0f;
 constexpr float SNOW_SWAY_SPEED = 100.0f;
 constexpr float PARTICLE_ALPHA_SPEED = 1.0f;
 
-constexpr const char *OVERLAY_PATH = "textures/title/overlay.png";
 constexpr const char *SNOW_PATH = "textures/title/snow.png";
 
 } // namespace
@@ -39,7 +35,7 @@ HiresSnow::HiresSnow() : random(0x5EED) {
 
   this->particles.resize(PARTICLE_COUNT);
   for (Particle &particle : this->particles)
-    this->resetParticle(particle);
+    this->resetParticle(particle, true);
 }
 
 float HiresSnow::nextFloat() {
@@ -51,7 +47,7 @@ float HiresSnow::nextRange(float min, float max) {
   return min + (max - min) * this->nextFloat();
 }
 
-void HiresSnow::resetParticle(Particle &particle) {
+void HiresSnow::resetParticle(Particle &particle, bool initial) {
   float size = this->nextFloat();
   size = size * size * size * size;
 
@@ -59,21 +55,21 @@ void HiresSnow::resetParticle(Particle &particle) {
   particle.speed =
       particle.scale *
       this->nextRange(SNOW_MOVE_SCALE, SNOW_MOVE_SCALE + SNOW_MOVE_SCALE_RANGE);
-  particle.x = SCREEN_WIDTH + PARTICLE_MARGIN;
-  particle.y = this->nextFloat() * SCREEN_HEIGHT;
+  particle.x =
+      initial ? this->nextRange(0.0f, SCREEN_WIDTH + PARTICLE_MARGIN)
+              : SCREEN_WIDTH + PARTICLE_MARGIN;
+  particle.y =
+      this->nextRange(-PARTICLE_MARGIN, SCREEN_HEIGHT + PARTICLE_MARGIN);
   particle.sinPhase = this->nextFloat() * 6.2831853f;
   particle.rotation = this->nextFloat() * 6.2831853f;
   particle.alpha = 1.0f - size * 0.8f;
 }
 
 bool HiresSnow::open(AssetScope &assets) {
-  this->overlay = assets.load<Texture>(OVERLAY_PATH);
   this->snow = assets.load<Texture>(SNOW_PATH);
-  if (this->overlay == nullptr || this->snow == nullptr)
+  if (this->snow == nullptr)
     return false;
 
-  this->overlay->setWrap(true);
-  this->overlay->setLinear(true);
   this->snow->setWrap(true);
   this->snow->setLinear(true);
 
@@ -110,40 +106,27 @@ void HiresSnow::update(double dt) {
         particle.x > SCREEN_WIDTH + PARTICLE_MARGIN ||
         particle.y < -PARTICLE_MARGIN ||
         particle.y > SCREEN_HEIGHT + PARTICLE_MARGIN)
-      this->resetParticle(particle);
+      this->resetParticle(particle, false);
   }
-
-  this->timer += seconds;
 }
 
 void HiresSnow::draw(Canvas2D &canvas) {
-  if (this->overlay == nullptr || this->snow == nullptr)
+  if (this->snow == nullptr)
     return;
 
-  if (this->particleAlpha > 0.0f) {
-    for (const Particle &particle : this->particles) {
-      const float alpha = particle.alpha * this->particleAlpha;
-      if (alpha <= 0.0f)
-        continue;
+  if (this->particleAlpha <= 0.0f)
+    return;
 
-      canvas.push(particle.x, particle.y, particle.scale, particle.scale);
-      canvas.drawRotated(this->snowFrame, 0.0f, 0.0f, particle.rotation,
-                         Color{alpha, alpha, alpha, alpha}, 0);
-      canvas.pop();
-    }
+  for (const Particle &particle : this->particles) {
+    const float alpha = particle.alpha * this->particleAlpha;
+    if (alpha <= 0.0f)
+      continue;
+
+    canvas.push(particle.x, particle.y, particle.scale, particle.scale);
+    canvas.drawRotated(this->snowFrame, 0.0f, 0.0f, particle.rotation,
+                       Color{alpha, alpha, alpha, alpha}, 0);
+    canvas.pop();
   }
-
-  const float offsetX = std::fmod(this->timer * OVERLAY_SCROLL_X, SCREEN_WIDTH);
-  const float offsetY =
-      std::fmod(this->timer * OVERLAY_SCROLL_Y, SCREEN_HEIGHT);
-  const float u0 = -offsetX / SCREEN_WIDTH;
-  const float v0 = -offsetY / SCREEN_HEIGHT;
-
-  const Color overlayColor{OVERLAY_ALPHA, OVERLAY_ALPHA, OVERLAY_ALPHA,
-                           OVERLAY_ALPHA};
-  canvas.drawRegion(*this->overlay, 0.0f, 0.0f, SCREEN_WIDTH,
-                    SCREEN_HEIGHT, u0, v0, u0 + 1.0f, v0 + 1.0f, overlayColor,
-                    0);
 }
 
 } // namespace celeste::game

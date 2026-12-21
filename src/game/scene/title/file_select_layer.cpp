@@ -200,6 +200,14 @@ FileSelectLayer::FileSelectLayer(SlotLoader loadSlot,
 
 FileSelectLayer::~FileSelectLayer() = default;
 
+bool FileSelectLayer::preload(asset::AssetScope &assets) {
+  return assets.load<TextureAtlas>(ATLAS_PATH) != nullptr &&
+         assets.load<TextureAtlas>(GUI_ATLAS_PATH) != nullptr &&
+         assets.load<BitmapFont>(FONT_PATH) != nullptr &&
+         assets.load<BitmapFont>(BUTTON_FONT_PATH) != nullptr &&
+         assets.load<Texture>(PORTRAIT_PATH) != nullptr;
+}
+
 void FileSelectLayer::playSound(const char *path) const {
   if (this->soundHandler != nullptr)
     this->soundHandler(path);
@@ -315,6 +323,15 @@ void FileSelectLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= ENTER_DURATION)
       this->state = State::Idle;
+  } else if (this->state == State::Leaving) {
+    this->stateTime += seconds;
+    if (this->stateTime >= ENTER_DURATION) {
+      this->state = State::Idle;
+      if (this->cancelHandler != nullptr) {
+        auto handler = std::move(this->cancelHandler);
+        handler();
+      }
+    }
   }
 
   this->wiggler.update(seconds);
@@ -567,9 +584,21 @@ void FileSelectLayer::confirmDelete() {
 }
 
 void FileSelectLayer::returnToMenu() {
+  if (this->state != State::Idle)
+    return;
+
+  this->state = State::Leaving;
+  this->stateTime = 0.0f;
   this->playSound(WHOOSH_OUT_SOUND_PATH);
-  if (this->cancelHandler != nullptr)
-    this->cancelHandler();
+
+  for (int i = 0; i < SLOT_COUNT; i++) {
+    SlotVisual &visual = this->visuals[i];
+    if (!visual.visible)
+      continue;
+
+    this->moveSlot(i, visual.x + SCREEN_WIDTH, visual.y,
+                   static_cast<float>(i) * SLOT_SHOW_STAGGER);
+  }
 }
 
 void FileSelectLayer::updateVisuals(float dt) {

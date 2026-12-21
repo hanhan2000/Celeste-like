@@ -7,6 +7,10 @@
 #include <functional>
 #include <string>
 
+namespace celeste::asset {
+class AssetScope;
+}
+
 namespace celeste::render {
 class BitmapFont;
 class Subtexture;
@@ -45,10 +49,13 @@ public:
   using CancelHandler = std::function<void()>;
   using SoundHandler = std::function<void(const char *)>;
 
+  static bool preload(asset::AssetScope &assets);
+
 private:
   enum class State {
     Entering,
     Idle,
+    Leaving,
   };
 
   struct SlotVisual {

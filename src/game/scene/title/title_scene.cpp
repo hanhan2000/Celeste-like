@@ -10,6 +10,7 @@
 #include "game/effect/hires_snow.h"
 #include "game/effect/screen_fade.h"
 #include "game/effect/snowfall.h"
+#include "game/effect/title_overlay.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/scene.h"
@@ -49,10 +50,6 @@ constexpr float LOGO_TO_MENU_FADE_OUT = 0.6f;
 constexpr float LOGO_TO_MENU_FADE_IN = 0.3f;
 constexpr float MENU_TO_LOGO_FADE_OUT = 0.2f;
 constexpr float MENU_TO_LOGO_FADE_IN = 0.6f;
-constexpr float MENU_TO_FILE_SELECT_FADE_OUT = 0.2f;
-constexpr float MENU_TO_FILE_SELECT_FADE_IN = 0.2f;
-constexpr float FILE_SELECT_TO_MENU_FADE_OUT = 0.25f;
-constexpr float FILE_SELECT_TO_MENU_FADE_IN = 0.2f;
 constexpr float TITLE_TO_GAME_FADE_OUT = 0.3f;
 constexpr float TITLE_TO_GAME_FADE_IN = 0.3f;
 
@@ -92,13 +89,23 @@ bool TitleScene::onLoad(SceneContext &context) {
   this->addView(view);
 
   this->assets = assets;
-  this->backdrop.load(context.getAssets());
-  this->effects = std::make_unique<ScreenEffects>(this->getCanvasSpace());
-  this->snow = this->effects->add<HiresSnow>(context.getAssets());
-  if (this->snow == nullptr)
+  if (!FileSelectLayer::preload(context.getAssets()))
     return false;
 
-  if (this->effects->add<Snowfall>(context.getAssets()) == nullptr)
+  this->backdrop.load(context.getAssets());
+  this->effects = std::make_unique<ScreenEffects>(this->getCanvasSpace());
+  if (this->effects->add<TitleOverlay>(context.getAssets()) == nullptr)
+    return false;
+
+  this->snowfall = this->effects->add<Snowfall>(context.getAssets());
+  if (this->snowfall == nullptr)
+    return false;
+  this->snowfall->setVisible(false);
+
+  this->foregroundEffects =
+      std::make_unique<ScreenEffects>(this->getUiLayer().getCanvasSpace());
+  this->snow = this->foregroundEffects->add<HiresSnow>(context.getAssets());
+  if (this->snow == nullptr)
     return false;
 
   this->screenFade =
@@ -146,8 +153,10 @@ void TitleScene::onUnload() {
   this->transitioning = false;
   this->screenFade.reset();
   this->backdrop.close();
-  this->effects.reset();
+  this->foregroundEffects.reset();
   this->snow = nullptr;
+  this->effects.reset();
+  this->snowfall = nullptr;
 }
 
 void TitleScene::fadeOutBackgroundAudio() {
@@ -169,6 +178,8 @@ std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
         this->backdrop.close();
         if (this->snow != nullptr)
           this->snow->setParticleTarget(1.0f);
+        if (this->snowfall != nullptr)
+          this->snowfall->setVisible(false);
       },
       [this] {
         this->showMenu(LOGO_TO_MENU_FADE_OUT, LOGO_TO_MENU_FADE_IN);
@@ -182,6 +193,8 @@ std::unique_ptr<SceneLayer> TitleScene::createMenuLayer() {
         this->backdrop.open(this->getRenderWorld());
         if (this->snow != nullptr)
           this->snow->setParticleTarget(0.0f);
+        if (this->snowfall != nullptr)
+          this->snowfall->setVisible(true);
       },
       [this] { this->showLogo(); },
       [this](const char *path) { this->playUiSound(path); });
@@ -225,10 +238,7 @@ std::unique_ptr<SceneLayer> TitleScene::createFileSelectLayer() {
       },
       [this](int index, bool) { this->startGame(index); },
       [saves](int index) { return saves != nullptr && saves->deleteSlot(index); },
-      [this] {
-        this->showMenu(FILE_SELECT_TO_MENU_FADE_OUT,
-                       FILE_SELECT_TO_MENU_FADE_IN);
-      },
+      [this] { this->returnToMenu(); },
       [this](const char *path) { this->playUiSound(path); });
 }
 
@@ -243,9 +253,14 @@ void TitleScene::showMenu(float fadeOutSeconds, float fadeInSeconds) {
 }
 
 void TitleScene::showFileSelect() {
-  this->transitionLayer([this] { return this->createFileSelectLayer(); },
-                        MENU_TO_FILE_SELECT_FADE_OUT,
-                        MENU_TO_FILE_SELECT_FADE_IN);
+  if (!this->getLayers().replace(
+          [this] { return this->createFileSelectLayer(); }))
+    this->getLayers().replace([this] { return this->createMenuLayer(); });
+}
+
+void TitleScene::returnToMenu() {
+  if (!this->getLayers().replace([this] { return this->createMenuLayer(); }))
+    this->getLayers().replace([this] { return this->createFileSelectLayer(); });
 }
 
 void TitleScene::transitionLayer(
@@ -329,6 +344,8 @@ void TitleScene::playUiSound(const char *path) {
 void TitleScene::onUpdate(double dt) {
   if (this->effects != nullptr)
     this->effects->update(dt);
+  if (this->foregroundEffects != nullptr)
+    this->foregroundEffects->update(dt);
 }
 
 void TitleScene::present(const FrameInfo &frame) {

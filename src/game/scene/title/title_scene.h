@@ -25,6 +25,7 @@ class ScreenEffects;
 namespace celeste::game {
 
 class HiresSnow;
+class Snowfall;
 class ScreenFade;
 
 class TitleScene : public scene::Scene {
@@ -32,7 +33,9 @@ private:
   TitleBackdrop backdrop;
   asset::AssetManager *assets = nullptr;
   std::unique_ptr<effect::ScreenEffects> effects;
+  std::unique_ptr<effect::ScreenEffects> foregroundEffects;
   HiresSnow *snow = nullptr;
+  Snowfall *snowfall = nullptr;
   std::unique_ptr<ScreenFade> screenFade;
   std::optional<input::InputRouter::Lock> transitionInputLock;
   bool transitioning = false;
@@ -47,6 +50,7 @@ private:
   void showLogo();
   void showMenu(float fadeOutSeconds, float fadeInSeconds);
   void showFileSelect();
+  void returnToMenu();
   void transitionLayer(
       std::function<std::unique_ptr<scene::SceneLayer>()> factory,
       float fadeOutSeconds, float fadeInSeconds);

@@ -25,8 +25,6 @@ namespace {
 
 constexpr float LOGO_ENTER_DURATION = 0.6f;
 constexpr float LOGO_TEXT_OFFSET_Y = 200.0f;
-constexpr float SCREEN_WIDTH = 1920.0f;
-constexpr float SCREEN_HEIGHT = 1080.0f;
 
 constexpr float VERSION_X = 80.0f;
 constexpr float VERSION_BOTTOM_Y = 1000.0f;
@@ -112,9 +110,6 @@ void LogoLayer::update(double dt) {
 void LogoLayer::draw(Canvas2D &canvas) const {
   if (this->state == State::Hidden)
     return;
-
-  canvas.drawRect(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT,
-                  Color::fromHex(0x000000), 0);
 
   float alpha = 1.0f;
   float textOffsetY = 0.0f;

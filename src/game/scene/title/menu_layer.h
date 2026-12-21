@@ -37,6 +37,7 @@ private:
     Hidden,
     Entering,
     Visible,
+    Leaving,
   };
 
   State state = State::Hidden;

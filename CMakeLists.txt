@@ -395,6 +395,8 @@ add_executable(Celeste-like
   src/game/effect/hires_snow.h
   src/game/effect/snowfall.cpp
   src/game/effect/snowfall.h
+  src/game/effect/title_overlay.cpp
+  src/game/effect/title_overlay.h
   src/game/effect/granny_hahaha.cpp
   src/game/effect/granny_hahaha.h
   src/game/effect/curtain_effect.cpp

@@ -46,13 +46,13 @@ constexpr float CONFIRM_BOUNCE_FREQUENCY = 2.0f;
 constexpr float CONFIRM_ROTATE_DURATION = 0.3f;
 constexpr float CONFIRM_ROTATE_FREQUENCY = 6.0f;
 constexpr float START_CONFIRM_ROTATION_DEGREES = 10.0f;
-constexpr float START_CONFIRM_DELAY = 0.4f;
 constexpr float MENU_CONFIRM_DELAY = 0.2f;
 
 constexpr float MENU_ENTER_DELAY = 0.1f;
 constexpr float MENU_SLIDE_DURATION = 0.2f;
 constexpr float MENU_ENTER_DURATION =
     MENU_ENTER_DELAY + MENU_SLIDE_DURATION;
+constexpr float MENU_LEAVE_DURATION = 0.2f;
 constexpr float MENU_HIDDEN_OFFSET_X = -640.0f;
 
 constexpr int MENU_DEPTH = 0;
@@ -214,11 +214,10 @@ void MenuLayer::confirmSelection() {
 
   const std::size_t selected = this->menu.getSelectedIndex();
   MenuAnimation &animation = this->animations[selected];
-  this->pendingConfirm = true;
-  this->confirmDelay =
-      selected == 0 ? START_CONFIRM_DELAY : MENU_CONFIRM_DELAY;
 
   if (selected != 0) {
+    this->pendingConfirm = true;
+    this->confirmDelay = MENU_CONFIRM_DELAY;
     this->playSound(BUTTON_SELECT_SOUND_PATH);
     return;
   }
@@ -229,6 +228,8 @@ void MenuLayer::confirmSelection() {
   animation.wiggle.start();
   animation.bigBounce.start();
   animation.rotate.start();
+  this->state = State::Leaving;
+  this->stateTime = 0.0f;
 }
 
 void MenuLayer::cancel() {
@@ -272,6 +273,12 @@ void MenuLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= MENU_ENTER_DURATION)
       this->state = State::Visible;
+  } else if (this->state == State::Leaving) {
+    this->stateTime += seconds;
+    if (this->stateTime >= MENU_LEAVE_DURATION) {
+      this->state = State::Hidden;
+      this->menu.confirm();
+    }
   }
 
   if (this->pendingConfirm) {
@@ -304,6 +311,10 @@ void MenuLayer::draw(Canvas2D &canvas) const {
     const float slide = std::clamp(
         (enterTime - MENU_ENTER_DELAY) / MENU_SLIDE_DURATION, 0.0f, 1.0f);
     offsetX = MENU_HIDDEN_OFFSET_X * (1.0f - Easing::cubicOut(slide));
+  } else if (this->state == State::Leaving) {
+    const float leaveTime = std::min(this->stateTime, MENU_LEAVE_DURATION);
+    offsetX = MENU_HIDDEN_OFFSET_X *
+              Easing::cubicIn(leaveTime / MENU_LEAVE_DURATION);
   }
 
   canvas.push(offsetX, 0.0f);
