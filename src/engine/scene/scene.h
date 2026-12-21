@@ -5,8 +5,9 @@
 #include "engine/entity/entity.h"
 #include "engine/entity/entity_tracker.h"
 #include "engine/physics/physics_space.h"
-#include "engine/render/render_space.h"
-#include "engine/render/render_view.h"
+#include "engine/render/canvas_layer.h"
+#include "engine/render/render_frame.h"
+#include "engine/render/render_world.h"
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer_stack.h"
 #include "engine/service/service_host.h"
@@ -32,29 +33,27 @@ private:
 
   service::ServiceHost services;
 
-  render::RenderSpace renderSpace;
-  render::RenderSpace screenSpace;
+  render::RenderWorld renderWorld;
+  render::CanvasLayer uiLayer;
+  std::vector<render::WorldView> views;
+
   physics::PhysicsSpace physicsSpace;
 
   entity::EntityTracker entityTracker;
   std::vector<std::unique_ptr<entity::Entity>> entities;
   std::unique_ptr<SceneLayerStack> layers;
   std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
+  cutscene::CutscenePlayer &getCutscenePlayer();
 
   bool prepare(SceneContext &context) {
     this->context = &context;
     this->services.setParent(&context.getEngineServices());
-    if (!this->services.initialize())
-      return false;
-
-    this->layers = std::make_unique<SceneLayerStack>(*this, context);
-    this->cutscenePlayer =
-        std::make_unique<cutscene::CutscenePlayer>(context.getInputRouter());
-    return true;
+    return this->services.initialize();
   }
 
 public:
-  Scene() = default;
+  explicit Scene(render::ViewportConfig uiViewport, int uiLayoutView = 0);
+
   virtual ~Scene() = default;
 
   Scene(const Scene &) = delete;
@@ -75,6 +74,26 @@ public:
     return *raw;
   }
 
+  void destroyEntity(entity::Entity &entity) {
+    for (auto it = this->entities.begin(); it != this->entities.end(); ++it) {
+      if (it->get() != &entity)
+        continue;
+
+      entity.onDetach();
+      this->entityTracker.untrack(entity);
+      this->entities.erase(it);
+      return;
+    }
+  }
+
+  template <typename T> std::vector<T *> getEntities() const {
+    return this->entityTracker.getEntities<T>();
+  }
+
+  template <typename T> T *findFirst() const {
+    return this->entityTracker.getEntity<T>();
+  }
+
   virtual bool onLoad(SceneContext &context) = 0;
 
   virtual void onEnter() = 0;
@@ -83,30 +102,43 @@ public:
 
   virtual void onUnload() {}
 
-  void update(double dt) {
-    this->cutscenePlayer->update(static_cast<float>(dt));
-    this->onUpdate(dt);
-    this->layers->update(dt);
-  }
+  // 固定步唯一入口：由 SceneManager 每个固定步调用。
+  void step(double dt);
 
   virtual void onUpdate(double dt) = 0;
 
-  virtual void postPhysics(double dt) { (void)dt; }
+  virtual void postPhysics(double) {}
 
-  virtual void present(const core::FrameInfo &frame,
-                       render::RenderViews &views) = 0;
+  // 只更新表现态：相机、插值、动画、视图参数。
+  virtual void present(const core::FrameInfo &frame) = 0;
 
-  render::RenderSpace &getRenderSpace() { return this->renderSpace; }
-  const render::RenderSpace &getRenderSpace() const {
-    return this->renderSpace;
+  // 每帧唯一入口：先更新表现态，再提取 CPU 渲染数据。
+  void buildFrame(const core::FrameInfo &frame,
+                  render::RenderFramePacket &packet);
+
+private:
+  // Game Thread 上提取 CPU 渲染数据，渲染线程不会读取场景对象。
+  void extractFrame(render::RenderFramePacket &packet) const;
+
+public:
+  render::RenderWorld &getRenderWorld() { return this->renderWorld; }
+  const render::RenderWorld &getRenderWorld() const {
+    return this->renderWorld;
   }
 
-  render::RenderSpace &getScreenSpace() {
-    if (this->context == nullptr ||
-        !this->context->getPresentation().screen.has_value())
-      return this->renderSpace;
+  render::CanvasSpace &getCanvasSpace() {
+    return this->renderWorld.getCanvasSpace();
+  }
+  const render::CanvasSpace &getCanvasSpace() const {
+    return this->renderWorld.getCanvasSpace();
+  }
 
-    return this->screenSpace;
+  render::CanvasLayer &getUiLayer() { return this->uiLayer; }
+  const render::CanvasLayer &getUiLayer() const { return this->uiLayer; }
+
+  std::vector<render::WorldView> &getViews() { return this->views; }
+  const std::vector<render::WorldView> &getViews() const {
+    return this->views;
   }
 
   physics::PhysicsSpace &getPhysicsSpace() { return this->physicsSpace; }
@@ -114,25 +146,23 @@ public:
     return this->physicsSpace;
   }
 
-  entity::EntityTracker &getTracker() { return this->entityTracker; }
-  const entity::EntityTracker &getTracker() const {
-    return this->entityTracker;
-  }
+  SceneLayerStack &getLayers();
 
-  SceneLayerStack &getLayers() { return *this->layers; }
+  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene);
 
-  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
-    return this->cutscenePlayer->play(std::move(cutscene));
-  }
+  void skipCutscene();
 
-  void skipCutscene() { this->cutscenePlayer->skip(); }
-
-  bool isCutscenePlaying() const { return this->cutscenePlayer->isPlaying(); }
+  bool isCutscenePlaying() const;
 
   asset::AssetScope &getAssets() const { return this->context->getAssets(); }
 
 protected:
   SceneContext &getContext() const { return *this->context; }
+
+  render::WorldView &addView(render::WorldView view) {
+    this->views.push_back(std::move(view));
+    return this->views.back();
+  }
 
   void clearEntities() {
     this->entityTracker.clear();

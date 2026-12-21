@@ -8,7 +8,7 @@ class AssetScope;
 }
 
 namespace celeste::render {
-class RenderSpace;
+class RenderWorld;
 }
 
 namespace celeste::game {
@@ -30,10 +30,14 @@ private:
 
 public:
   void load(asset::AssetScope &assets);
-  void open(render::RenderSpace &space);
+
+  void open(render::RenderWorld &world);
+
   void close();
+
   bool isOpen() const { return this->opened; }
-  render::RenderView present(float frameDelta);
+
+  render::View3D present(float frameDelta);
 };
 
 } // namespace celeste::game

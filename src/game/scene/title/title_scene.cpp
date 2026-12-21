@@ -4,17 +4,23 @@
 #include "engine/audio/audio_clip.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/effect/screen_effects.h"
-#include "engine/render/render_presentation.h"
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer.h"
 #include "engine/scene/scene_manager.h"
 #include "game/effect/hires_snow.h"
+#include "game/effect/screen_fade.h"
 #include "game/effect/snowfall.h"
+#include "game/save/save_data.h"
+#include "game/save/save_manager.h"
 #include "game/scene/scene.h"
+#include "game/scene/title/file_select_layer.h"
 #include "game/scene/title/logo_layer.h"
 #include "game/scene/title/menu_layer.h"
+#include "game/scene/ui_config.h"
 
+#include <cstdio>
 #include <memory>
+#include <string>
 
 namespace celeste::game {
 
@@ -38,15 +44,27 @@ constexpr float WIND_FADE_IN_SECONDS = 0.5f;
 constexpr float WIND_FADE_OUT_SECONDS = 0.4f;
 
 constexpr float UI_SFX_VOLUME = 1.0f;
-constexpr int DEFAULT_SAVE_SLOT = 0;
 
-constexpr SceneTransitionSpec LOGO_TO_MENU_TRANSITION{0.6f, 0.3f};
-constexpr SceneTransitionSpec MENU_TO_LOGO_TRANSITION{0.2f, 0.6f};
-constexpr SceneTransitionSpec TITLE_TO_GAME_TRANSITION{0.3f, 0.3f};
+constexpr float LOGO_TO_MENU_FADE_OUT = 0.6f;
+constexpr float LOGO_TO_MENU_FADE_IN = 0.3f;
+constexpr float MENU_TO_LOGO_FADE_OUT = 0.2f;
+constexpr float MENU_TO_LOGO_FADE_IN = 0.6f;
+constexpr float MENU_TO_FILE_SELECT_FADE_OUT = 0.2f;
+constexpr float MENU_TO_FILE_SELECT_FADE_IN = 0.2f;
+constexpr float FILE_SELECT_TO_MENU_FADE_OUT = 0.25f;
+constexpr float FILE_SELECT_TO_MENU_FADE_IN = 0.2f;
+constexpr float TITLE_TO_GAME_FADE_OUT = 0.3f;
+constexpr float TITLE_TO_GAME_FADE_IN = 0.3f;
+
+std::string getAreaDisplayName(const std::string &mapKey) {
+  if (mapKey == DEFAULT_MAP_ID)
+    return "序章";
+  return mapKey;
+}
 
 } // namespace
 
-TitleScene::TitleScene() = default;
+TitleScene::TitleScene() : Scene(makeUiViewport()) {}
 
 TitleScene::~TitleScene() = default;
 
@@ -55,15 +73,36 @@ bool TitleScene::onLoad(SceneContext &context) {
   if (assets == nullptr)
     return false;
 
+  render::WorldView view;
+  view.world = &this->getRenderWorld();
+  view.viewport = render::ViewportConfig{
+      .width = 1920,
+      .height = 1080,
+      .pixelSnap = true,
+      .fit = render::ViewportConfig::Fit::CONTINUOUS,
+      .filter = render::ViewportConfig::Filter::LINEAR,
+  };
+  view.view2D = render::View2D{{0.0f, 0.0f}, {1920.0f, 1080.0f}};
+  view.settings.render3D = true;
+  view.settings.postProcess = PostProcessConfig{
+      .glowEnabled = true,
+      .glowThreshold = 0.25f,
+      .glowStrength = 0.45f,
+  };
+  this->addView(view);
+
   this->assets = assets;
   this->backdrop.load(context.getAssets());
-  this->effects = std::make_unique<ScreenEffects>(this->getRenderSpace());
+  this->effects = std::make_unique<ScreenEffects>(this->getCanvasSpace());
   this->snow = this->effects->add<HiresSnow>(context.getAssets());
   if (this->snow == nullptr)
     return false;
 
   if (this->effects->add<Snowfall>(context.getAssets()) == nullptr)
     return false;
+
+  this->screenFade =
+      std::make_unique<ScreenFade>(this->getUiLayer().getCanvasSpace());
 
   this->musicHandle = INVALID_AUDIO_HANDLE;
   this->windHandle = INVALID_AUDIO_HANDLE;
@@ -103,6 +142,9 @@ void TitleScene::onExit() {}
 void TitleScene::onUnload() {
   this->fadeOutBackgroundAudio();
 
+  this->transitionInputLock.reset();
+  this->transitioning = false;
+  this->screenFade.reset();
   this->backdrop.close();
   this->effects.reset();
   this->snow = nullptr;
@@ -128,57 +170,121 @@ std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
         if (this->snow != nullptr)
           this->snow->setParticleTarget(1.0f);
       },
-      [this] { this->showMenu(); },
+      [this] {
+        this->showMenu(LOGO_TO_MENU_FADE_OUT, LOGO_TO_MENU_FADE_IN);
+      },
       [this](const char *path) { this->playUiSound(path); }, animateEnter);
 }
 
 std::unique_ptr<SceneLayer> TitleScene::createMenuLayer() {
   auto layer = std::make_unique<MenuLayer>(
       [this] {
-        this->backdrop.open(this->getRenderSpace());
+        this->backdrop.open(this->getRenderWorld());
         if (this->snow != nullptr)
           this->snow->setParticleTarget(0.0f);
       },
       [this] { this->showLogo(); },
       [this](const char *path) { this->playUiSound(path); });
 
-  layer->addItem("开始", [this] { this->startGame(); });
+  layer->addItem("开始", [this] { this->showFileSelect(); });
   layer->addItem("选项", [] {});
   layer->addItem("制作人员", [] {});
   layer->addItem("退出", [this] { this->getContext().quit(); });
   return layer;
 }
 
+std::unique_ptr<SceneLayer> TitleScene::createFileSelectLayer() {
+  SaveManager *saves = this->getService<SaveManager>();
+
+  return std::make_unique<FileSelectLayer>(
+      [saves](int index) {
+        FileSelectSlot slot;
+        if (saves == nullptr)
+          return slot;
+
+        const SaveLoadResult result = saves->inspect(index);
+        if (result.status == SaveLoadStatus::NotFound)
+          return slot;
+
+        if (result.status != SaveLoadStatus::Loaded) {
+          slot.status = FileSelectSlot::Status::Corrupted;
+          return slot;
+        }
+
+        const SaveData &data = result.data;
+        const std::string &area = data.currentSession
+                                      ? data.currentSession->mapKey
+                                      : data.lastArea;
+
+        slot.status = FileSelectSlot::Status::Ready;
+        slot.playerName = data.playerName;
+        slot.areaName = getAreaDisplayName(area);
+        slot.deaths = getTotalDeaths(data);
+        slot.playTimeSeconds = getTotalPlayTimeSeconds(data);
+        return slot;
+      },
+      [this](int index, bool) { this->startGame(index); },
+      [saves](int index) { return saves != nullptr && saves->deleteSlot(index); },
+      [this] {
+        this->showMenu(FILE_SELECT_TO_MENU_FADE_OUT,
+                       FILE_SELECT_TO_MENU_FADE_IN);
+      },
+      [this](const char *path) { this->playUiSound(path); });
+}
+
 void TitleScene::showLogo() {
-  this->getLayers().replace([this] { return this->createLogoLayer(); },
-                            MENU_TO_LOGO_TRANSITION);
+  this->transitionLayer([this] { return this->createLogoLayer(); },
+                        MENU_TO_LOGO_FADE_OUT, MENU_TO_LOGO_FADE_IN);
 }
 
-void TitleScene::showMenu() {
-  this->getLayers().replace([this] { return this->createMenuLayer(); },
-                            LOGO_TO_MENU_TRANSITION);
+void TitleScene::showMenu(float fadeOutSeconds, float fadeInSeconds) {
+  this->transitionLayer([this] { return this->createMenuLayer(); },
+                        fadeOutSeconds, fadeInSeconds);
 }
 
-void TitleScene::startGame() {
-  /*
+void TitleScene::showFileSelect() {
+  this->transitionLayer([this] { return this->createFileSelectLayer(); },
+                        MENU_TO_FILE_SELECT_FADE_OUT,
+                        MENU_TO_FILE_SELECT_FADE_IN);
+}
+
+void TitleScene::transitionLayer(
+    std::function<std::unique_ptr<SceneLayer>()> factory, float fadeOutSeconds,
+    float fadeInSeconds) {
+  if (this->transitioning)
+    return;
+
+  this->transitioning = true;
+  this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
+  this->screenFade->fadeTo(
+      1.0f, fadeOutSeconds,
+      [this, factory = std::move(factory), fadeInSeconds] {
+        this->getLayers().replace(factory);
+        this->screenFade->fadeTo(0.0f, fadeInSeconds,
+                                 [this] { this->finishTransition(); });
+      });
+}
+
+void TitleScene::finishTransition() {
+  this->transitioning = false;
+  this->transitionInputLock.reset();
+}
+
+void TitleScene::startGame(int slot) {
   SaveManager *saves = this->getService<SaveManager>();
   if (saves == nullptr) {
     std::fprintf(stderr, "存档服务不可用\n");
     return;
   }
 
-  const SaveLoadResult result = saves->load(DEFAULT_SAVE_SLOT);
+  const SaveLoadResult result = saves->load(slot);
   switch (result.status) {
   case SaveLoadStatus::Loaded:
     if (result.usedBackup)
       std::fprintf(stderr, "主存档不可用，已从备份加载\n");
     break;
   case SaveLoadStatus::NotFound:
-    saves->startNew(DEFAULT_SAVE_SLOT);
-    if (!saves->save()) {
-      std::fprintf(stderr, "创建存档失败\n");
-      return;
-    }
+    saves->startNew(slot);
     break;
   case SaveLoadStatus::Corrupted:
     std::fprintf(stderr, "存档已损坏，且没有可用备份\n");
@@ -190,31 +296,23 @@ void TitleScene::startGame() {
     std::fprintf(stderr, "读取存档失败\n");
     return;
   }
-  */
 
-  RenderPresentation presentation;
-  presentation.world = ViewportConfig{
-      .width = 320,
-      .height = 180,
-      .pixelSnap = true,
-      .fit = ViewportConfig::Fit::INTEGER_SCALE,
-      .filter = ViewportConfig::Filter::NEAREST,
-  };
-  presentation.screen = ScreenCanvasConfig{
-      .width = 1920,
-      .height = 1080,
-      .pixelSnap = true,
-      .filter = ViewportConfig::Filter::LINEAR,
-  };
-  presentation.pipeline = RenderPipelineType::Canvas2D;
-
-  SceneManager &scenes = this->getContext().getSceneManager();
-  if (!scenes.requestChange(
-          presentation, [] { return std::make_unique<GameScene>(); },
-          TITLE_TO_GAME_TRANSITION))
+  if (this->transitioning)
     return;
 
-  this->fadeOutBackgroundAudio();
+  this->transitioning = true;
+  this->transitionInputLock.emplace(this->getContext().getInputRouter().lock());
+  this->screenFade->fadeTo(1.0f, TITLE_TO_GAME_FADE_OUT, [this] {
+    SceneManager &scenes = this->getContext().getSceneManager();
+    if (!scenes.requestChange(
+            [] { return std::make_unique<GameScene>(); })) {
+      this->screenFade->fadeTo(0.0f, TITLE_TO_GAME_FADE_IN,
+                               [this] { this->finishTransition(); });
+      return;
+    }
+
+    this->fadeOutBackgroundAudio();
+  });
 }
 
 void TitleScene::playUiSound(const char *path) {
@@ -233,9 +331,12 @@ void TitleScene::onUpdate(double dt) {
     this->effects->update(dt);
 }
 
-void TitleScene::present(const FrameInfo &frame, RenderViews &views) {
+void TitleScene::present(const FrameInfo &frame) {
+  if (this->screenFade != nullptr)
+    this->screenFade->update(frame.frameDelta);
+
   if (this->backdrop.isOpen())
-    views.view3D = this->backdrop.present(frame.frameDelta);
+    this->getViews().front().view3D = this->backdrop.present(frame.frameDelta);
 }
 
 } // namespace celeste::game

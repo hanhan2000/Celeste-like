@@ -1,10 +1,13 @@
 #pragma once
 
 #include "engine/audio/audio_types.h"
+#include "engine/input/input_router.h"
 #include "engine/scene/scene.h"
 #include "game/scene/title/title_backdrop.h"
 
+#include <functional>
 #include <memory>
+#include <optional>
 
 namespace celeste::asset {
 class AssetManager;
@@ -22,6 +25,7 @@ class ScreenEffects;
 namespace celeste::game {
 
 class HiresSnow;
+class ScreenFade;
 
 class TitleScene : public scene::Scene {
 private:
@@ -29,16 +33,25 @@ private:
   asset::AssetManager *assets = nullptr;
   std::unique_ptr<effect::ScreenEffects> effects;
   HiresSnow *snow = nullptr;
+  std::unique_ptr<ScreenFade> screenFade;
+  std::optional<input::InputRouter::Lock> transitionInputLock;
+  bool transitioning = false;
 
   audio::AudioHandle musicHandle = audio::INVALID_AUDIO_HANDLE;
   audio::AudioHandle windHandle = audio::INVALID_AUDIO_HANDLE;
 
   std::unique_ptr<scene::SceneLayer> createLogoLayer(bool animateEnter = true);
   std::unique_ptr<scene::SceneLayer> createMenuLayer();
+  std::unique_ptr<scene::SceneLayer> createFileSelectLayer();
 
   void showLogo();
-  void showMenu();
-  void startGame();
+  void showMenu(float fadeOutSeconds, float fadeInSeconds);
+  void showFileSelect();
+  void transitionLayer(
+      std::function<std::unique_ptr<scene::SceneLayer>()> factory,
+      float fadeOutSeconds, float fadeInSeconds);
+  void finishTransition();
+  void startGame(int slot);
   void playUiSound(const char *path);
   void fadeOutBackgroundAudio();
 
@@ -56,7 +69,7 @@ public:
 
   void onUpdate(double dt) override;
 
-  void present(const core::FrameInfo &frame, render::RenderViews &views) override;
+  void present(const core::FrameInfo &frame) override;
 };
 
 } // namespace celeste::game

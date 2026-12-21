@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 #include "engine/effect/screen_effect.h"
 
 #include <random>
@@ -28,9 +28,9 @@ private:
     float alpha = 0.0f;
   };
 
-  asset::Texture *overlay = nullptr;
-  asset::Texture *snow = nullptr;
-  asset::Subtexture snowFrame;
+  render::Texture *overlay = nullptr;
+  render::Texture *snow = nullptr;
+  render::Subtexture snowFrame;
 
   std::vector<Particle> particles;
   std::mt19937 random;

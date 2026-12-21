@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/asset/texture.h"
+#include "engine/render/texture.h"
 
 #include <array>
 #include <vector>
@@ -43,7 +43,7 @@ private:
   static constexpr std::array<int, SEQUENCE_LENGTH> FRAME_SEQUENCE{
       0, 1, 0, 1, 0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 
-  std::array<asset::Subtexture, FRAME_COUNT> frames;
+  std::array<render::Subtexture, FRAME_COUNT> frames;
   std::vector<Ha> entries;
   float spawnTimer = 0.0f;
   int burstCount = 0;

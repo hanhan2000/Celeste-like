@@ -19,8 +19,6 @@ public:
 
   virtual void onEnter() = 0;
 
-  virtual void onBeginExit() {}
-
   virtual void onExit() {}
 
   virtual void update(double dt) = 0;

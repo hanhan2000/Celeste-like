@@ -1,13 +1,10 @@
 #pragma once
 
-#include "engine/input/input_router.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/scene_context.h"
-#include "engine/scene/scene_transition.h"
 
 #include <functional>
 #include <memory>
-#include <optional>
 
 namespace celeste {
 class Engine;
@@ -15,14 +12,11 @@ class Engine;
 
 namespace celeste::scene {
 
-class FadeTransition;
-
 using SceneFactory = std::function<std::unique_ptr<Scene>()>;
 
 class SceneManager {
 private:
   struct SceneInstance {
-    render::RenderPresentation presentation;
     std::unique_ptr<asset::AssetScope> assets;
     std::unique_ptr<input::InputContext> input;
     std::unique_ptr<SceneContext> context;
@@ -30,29 +24,14 @@ private:
     bool active = false;
   };
 
-  enum class Phase {
-    Idle,
-    FadingOut,
-    FadingIn,
-  };
-
   Engine &engine;
 
   std::unique_ptr<SceneInstance> current;
-  SceneFactory pendingFactory;
-  std::optional<render::RenderPresentation> pendingPresentation;
-  SceneTransitionSpec transitionSpec;
-
-  Phase phase = Phase::Idle;
-
-  std::optional<input::InputRouter::Lock> inputLock;
-
-  render::RenderSpace frameOverlaySpace;
-  std::unique_ptr<FadeTransition> fade;
+  std::unique_ptr<SceneInstance> pending;
+  bool preparing = false;
 
   std::unique_ptr<SceneInstance>
-  createInstance(const SceneFactory &factory,
-                 const render::RenderPresentation &presentation);
+  createInstance(const SceneFactory &factory);
   void destroyInstance(std::unique_ptr<SceneInstance> instance);
   void activate(std::unique_ptr<SceneInstance> instance);
 
@@ -63,17 +42,24 @@ public:
   SceneManager(const SceneManager &) = delete;
   SceneManager &operator=(const SceneManager &) = delete;
 
-  bool start(const render::RenderPresentation &presentation, SceneFactory factory);
+  bool start(SceneFactory factory);
 
   void stop();
 
-  bool requestChange(const render::RenderPresentation &presentation,
-                     SceneFactory factory, SceneTransitionSpec transition = {});
+  // 创建并加载下一个场景；成功后当前场景停止推进和接收输入，等待 commit。
+  bool requestChange(SceneFactory factory);
 
-  void update(float frameDelta);
+  // 仅在场景回调之外调用，完成待处理场景切换。
+  void commit();
+
+  // 推进活跃场景一个固定步。
+  void step(double dt);
+
+  // 构建完整渲染帧。
+  void buildFrame(const core::FrameInfo &frame,
+                  render::RenderFramePacket &packet);
 
   Scene *getActiveScene() const;
-  render::RenderSpace &getFrameOverlaySpace() { return this->frameOverlaySpace; }
 };
 
 } // namespace celeste::scene

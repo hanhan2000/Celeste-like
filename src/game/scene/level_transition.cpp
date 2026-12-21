@@ -1,6 +1,7 @@
 #include "game/scene/level_transition.h"
 
 #include "engine/core/camera.h"
+#include "game/entity/player.h"
 #include "game/map/level.h"
 #include "game/map/map.h"
 

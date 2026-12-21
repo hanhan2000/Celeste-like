@@ -4,10 +4,10 @@
 
 #include <functional>
 
-namespace celeste::asset {
+namespace celeste::render {
 class BitmapFont;
 class Subtexture;
-}
+} // namespace celeste::render
 
 namespace celeste::scene {
 class SceneLayerContext;
@@ -23,7 +23,6 @@ private:
     Hidden,
     Entering,
     Visible,
-    Leaving,
   };
 
   State state = State::Hidden;
@@ -32,10 +31,10 @@ private:
 
   TextureAtlas *atlas = nullptr;
 
-  const asset::Subtexture *logo = nullptr;
-  const asset::Subtexture *wordmark = nullptr;
-  const asset::Subtexture *confirmKey = nullptr;
-  asset::BitmapFont *versionFont = nullptr;
+  const render::Subtexture *logo = nullptr;
+  const render::Subtexture *wordmark = nullptr;
+  const render::Subtexture *confirmKey = nullptr;
+  render::BitmapFont *versionFont = nullptr;
 
   std::function<void()> enterHandler;
   std::function<void()> confirmHandler;
@@ -43,19 +42,22 @@ private:
   bool animateEnter = true;
 
   void handleConfirm();
-  void drawReflection(render::Canvas2D &canvas, float logoScale, float alpha) const;
+  void drawReflection(render::Canvas2D &canvas, float logoScale,
+                      float alpha) const;
 
 public:
   LogoLayer(std::function<void()> enterHandler,
-             std::function<void()> confirmHandler,
-             std::function<void(const char *)> soundHandler,
-             bool animateEnter = true);
+            std::function<void()> confirmHandler,
+            std::function<void(const char *)> soundHandler,
+            bool animateEnter = true);
   ~LogoLayer() override;
 
   bool onLoad(scene::SceneLayerContext &context) override;
+
   void onEnter() override;
-  void onBeginExit() override;
+
   void update(double dt) override;
+
   void draw(render::Canvas2D &canvas) const override;
 };
 

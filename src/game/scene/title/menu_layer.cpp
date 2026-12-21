@@ -2,7 +2,7 @@
 
 #include "engine/core/easing.h"
 #include "engine/asset/asset_scope.h"
-#include "engine/asset/bitmap_font.h"
+#include "engine/render/bitmap_font.h"
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/render/canvas2d.h"
@@ -53,7 +53,6 @@ constexpr float MENU_ENTER_DELAY = 0.1f;
 constexpr float MENU_SLIDE_DURATION = 0.2f;
 constexpr float MENU_ENTER_DURATION =
     MENU_ENTER_DELAY + MENU_SLIDE_DURATION;
-constexpr float MENU_LEAVE_DURATION = 0.2f;
 constexpr float MENU_HIDDEN_OFFSET_X = -640.0f;
 
 constexpr int MENU_DEPTH = 0;
@@ -167,11 +166,6 @@ void MenuLayer::onEnter() {
   this->playSound(WHOOSH_LIST_IN_SOUND_PATH);
 }
 
-void MenuLayer::onBeginExit() {
-  this->state = State::Leaving;
-  this->stateTime = 0.0f;
-}
-
 void MenuLayer::handleUp() {
   if (this->state != State::Visible || this->pendingConfirm)
     return;
@@ -278,10 +272,6 @@ void MenuLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= MENU_ENTER_DURATION)
       this->state = State::Visible;
-  } else if (this->state == State::Leaving) {
-    this->stateTime += seconds;
-    if (this->stateTime >= MENU_LEAVE_DURATION)
-      this->state = State::Hidden;
   }
 
   if (this->pendingConfirm) {
@@ -314,10 +304,6 @@ void MenuLayer::draw(Canvas2D &canvas) const {
     const float slide = std::clamp(
         (enterTime - MENU_ENTER_DELAY) / MENU_SLIDE_DURATION, 0.0f, 1.0f);
     offsetX = MENU_HIDDEN_OFFSET_X * (1.0f - Easing::cubicOut(slide));
-  } else if (this->state == State::Leaving) {
-    const float progress =
-        std::min(1.0f, this->stateTime / MENU_LEAVE_DURATION);
-    offsetX = MENU_HIDDEN_OFFSET_X * Easing::cubicIn(progress);
   }
 
   canvas.push(offsetX, 0.0f);

@@ -2,11 +2,9 @@
 
 #include "engine/input/input_router.h"
 #include "engine/scene/scene_layer.h"
-#include "engine/scene/scene_transition.h"
 
 #include <functional>
 #include <memory>
-#include <optional>
 #include <vector>
 
 namespace celeste::asset {
@@ -25,7 +23,6 @@ class InputContext;
 
 namespace celeste::scene {
 
-class FadeTransition;
 class Scene;
 class SceneContext;
 class SceneLayerContext;
@@ -44,11 +41,7 @@ private:
     std::unique_ptr<SceneLayer> layer;
   };
 
-  enum class Phase {
-    Idle,
-    FadingOut,
-    FadingIn,
-  };
+  struct PendingOperation;
 
   Scene &scene;
   input::InputRouter &inputRouter;
@@ -56,20 +49,13 @@ private:
 
   std::vector<std::unique_ptr<LayerInstance>> layers;
   std::unique_ptr<render::CanvasItem> canvasItem;
-  std::unique_ptr<FadeTransition> fade;
-  SceneTransitionSpec transition;
-  std::function<void()> pendingCommit;
-
-  Phase phase = Phase::Idle;
-  std::optional<input::InputRouter::Lock> inputLock;
+  std::unique_ptr<PendingOperation> pending;
 
   std::unique_ptr<LayerInstance>
   createInstance(const SceneLayerFactory &factory);
   void activate(std::unique_ptr<LayerInstance> instance);
   void removeTop();
   void draw(render::Canvas2D &canvas) const;
-  bool beginTransition(SceneTransitionSpec transition,
-                       std::function<void()> commit);
 
 public:
   SceneLayerStack(Scene &scene, SceneContext &context);
@@ -78,12 +64,17 @@ public:
   SceneLayerStack(const SceneLayerStack &) = delete;
   SceneLayerStack &operator=(const SceneLayerStack &) = delete;
 
-  bool push(SceneLayerFactory factory,
-            SceneTransitionSpec transition = SceneTransitionSpec{0.0f, 0.0f});
+  // 创建并加载新层，在下一个安全提交点压入栈顶。
+  bool push(SceneLayerFactory factory);
 
-  bool replace(SceneLayerFactory factory, SceneTransitionSpec transition = {});
+  // 创建并加载新层，在下一个安全提交点替换当前栈顶层。
+  bool replace(SceneLayerFactory factory);
 
-  bool pop(SceneTransitionSpec transition = {});
+  // 在下一个安全提交点弹出栈顶层。
+  bool pop();
+
+  // 仅在场景回调之外调用，应用待处理的层操作。
+  void commit();
 
   void update(double dt);
 };

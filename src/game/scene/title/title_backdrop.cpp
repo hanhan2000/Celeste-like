@@ -5,7 +5,7 @@
 #include "engine/math/quat.h"
 #include "engine/render/material.h"
 #include "engine/render/mesh.h"
-#include "engine/render/render_space.h"
+#include "engine/render/render_world.h"
 
 namespace celeste::game {
 
@@ -66,7 +66,7 @@ void TitleBackdrop::load(AssetScope &assets) {
   this->loaded = true;
 }
 
-void TitleBackdrop::open(RenderSpace &space) {
+void TitleBackdrop::open(RenderWorld &space) {
   if (this->opened || !this->loaded)
     return;
 
@@ -89,13 +89,13 @@ void TitleBackdrop::close() {
   this->opened = false;
 }
 
-RenderView TitleBackdrop::present(float frameDelta) {
+View3D TitleBackdrop::present(float frameDelta) {
   if (!this->opened)
     return {};
 
   this->mountainCamera.update(frameDelta);
 
-  const RenderView view =
+  const View3D view =
       this->mountainCamera.getView(VIEW_WIDTH / VIEW_HEIGHT);
 
   Transform3D skyboxTransform;

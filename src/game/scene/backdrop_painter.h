@@ -13,7 +13,7 @@ namespace celeste::game {
 class BackdropPainter : public render::CanvasItem {
 private:
   struct Layer {
-    asset::Subtexture frame;
+    render::Subtexture frame;
 
     float x = 0.0f;
     float y = 0.0f;
