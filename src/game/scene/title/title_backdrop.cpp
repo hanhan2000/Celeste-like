@@ -37,9 +37,12 @@ constexpr float FOG_ROTATE_SPEED = 0.01f;
 
 } // namespace
 
-void TitleBackdrop::open(AssetScope &assets, RenderSpace &space) {
-  auto mount = [&assets, &space](MeshInstance &instance, const char *meshPath,
-                                 const char *materialPath) {
+void TitleBackdrop::load(AssetScope &assets) {
+  if (this->loaded)
+    return;
+
+  auto loadInstance = [&assets](MeshInstance &instance, const char *meshPath,
+                                const char *materialPath) {
     Mesh *mesh = assets.load<Mesh>(meshPath);
     Material *material = assets.load<Material>(materialPath);
     if (mesh == nullptr || material == nullptr)
@@ -48,26 +51,48 @@ void TitleBackdrop::open(AssetScope &assets, RenderSpace &space) {
     instance.setMesh(mesh);
     instance.setMaterial(material);
     instance.setCastShadow(false);
-    instance.attach(space);
   };
 
-  mount(this->mountainInstance, MOUNTAIN_MESH_PATH, MOUNTAIN_MATERIAL_PATH);
-  mount(this->mountainWallInstance, MOUNTAIN_WALL_MESH_PATH,
-        MOUNTAIN_MATERIAL_PATH);
-  mount(this->skyboxInstance, SKYBOX_MESH_PATH, SKYBOX_MATERIAL_PATH);
-  mount(this->buildingsInstance, BUILDINGS_MESH_PATH, BUILDINGS_MATERIAL_PATH);
-  mount(this->fogFarInstance, FOG_FAR_MESH_PATH, FOG_FAR_MATERIAL_PATH);
-  mount(this->fogNearInstance, FOG_NEAR_MESH_PATH, FOG_NEAR_MATERIAL_PATH);
+  loadInstance(this->mountainInstance, MOUNTAIN_MESH_PATH,
+               MOUNTAIN_MATERIAL_PATH);
+  loadInstance(this->mountainWallInstance, MOUNTAIN_WALL_MESH_PATH,
+               MOUNTAIN_MATERIAL_PATH);
+  loadInstance(this->skyboxInstance, SKYBOX_MESH_PATH, SKYBOX_MATERIAL_PATH);
+  loadInstance(this->buildingsInstance, BUILDINGS_MESH_PATH,
+               BUILDINGS_MATERIAL_PATH);
+  loadInstance(this->fogFarInstance, FOG_FAR_MESH_PATH, FOG_FAR_MATERIAL_PATH);
+  loadInstance(this->fogNearInstance, FOG_NEAR_MESH_PATH,
+               FOG_NEAR_MATERIAL_PATH);
+  this->loaded = true;
 }
 
-void TitleBackdrop::setMode(TitleBackdropMode mode) {
-  if (mode == TitleBackdropMode::Menu)
-    this->mountainCamera.snapToMenu();
-  else
-    this->mountainCamera.snapToTitle();
+void TitleBackdrop::open(RenderSpace &space) {
+  if (this->opened || !this->loaded)
+    return;
+
+  this->mountainInstance.attach(space);
+  this->mountainWallInstance.attach(space);
+  this->skyboxInstance.attach(space);
+  this->buildingsInstance.attach(space);
+  this->fogFarInstance.attach(space);
+  this->fogNearInstance.attach(space);
+  this->opened = true;
+}
+
+void TitleBackdrop::close() {
+  this->mountainInstance.detach();
+  this->mountainWallInstance.detach();
+  this->skyboxInstance.detach();
+  this->buildingsInstance.detach();
+  this->fogFarInstance.detach();
+  this->fogNearInstance.detach();
+  this->opened = false;
 }
 
 RenderView TitleBackdrop::present(float frameDelta) {
+  if (!this->opened)
+    return {};
+
   this->mountainCamera.update(frameDelta);
 
   const RenderView view =

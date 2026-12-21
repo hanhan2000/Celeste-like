@@ -38,7 +38,7 @@ constexpr float CONFIRM_BOTTOM_Y = 1000.0f;
 constexpr float REFLECTION_SLICE_HEIGHT = 4.0f;
 
 constexpr const char *ATLAS_PATH = "atlases/TitleLogo/index.json";
-constexpr const char *VERSION_TEXT = "v.1.4.0.0";
+constexpr const char *VERSION_TEXT = "hanhan2000";
 constexpr const char *TITLE_FIRST_INPUT_SOUND_PATH =
     "audio/sfx/ui/title_firstinput.ogg";
 

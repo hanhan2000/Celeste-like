@@ -55,7 +55,7 @@ bool TitleScene::onLoad(SceneContext &context) {
     return false;
 
   this->assets = assets;
-  this->backdrop.open(context.getAssets(), this->getRenderSpace());
+  this->backdrop.load(context.getAssets());
   this->effects = std::make_unique<ScreenEffects>(this->getRenderSpace());
   this->snow = this->effects->add<HiresSnow>(context.getAssets());
   if (this->snow == nullptr)
@@ -99,6 +99,7 @@ void TitleScene::onExit() {}
 void TitleScene::onUnload() {
   this->fadeOutBackgroundAudio();
 
+  this->backdrop.close();
   this->effects.reset();
   this->snow = nullptr;
 }
@@ -119,7 +120,7 @@ void TitleScene::fadeOutBackgroundAudio() {
 std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
   return std::make_unique<LogoLayer>(
       [this] {
-        this->backdrop.setMode(TitleBackdropMode::Logo);
+        this->backdrop.close();
         if (this->snow != nullptr)
           this->snow->setParticleTarget(1.0f);
       },
@@ -130,7 +131,7 @@ std::unique_ptr<SceneLayer> TitleScene::createLogoLayer(bool animateEnter) {
 std::unique_ptr<SceneLayer> TitleScene::createMenuLayer() {
   auto layer = std::make_unique<MenuLayer>(
       [this] {
-        this->backdrop.setMode(TitleBackdropMode::Menu);
+        this->backdrop.open(this->getRenderSpace());
         if (this->snow != nullptr)
           this->snow->setParticleTarget(0.0f);
       },
@@ -223,7 +224,8 @@ void TitleScene::onUpdate(double dt) {
 }
 
 void TitleScene::present(const FrameInfo &frame, RenderViews &views) {
-  views.view3D = this->backdrop.present(frame.frameDelta);
+  if (this->backdrop.isOpen())
+    views.view3D = this->backdrop.present(frame.frameDelta);
 }
 
 } // namespace celeste::game

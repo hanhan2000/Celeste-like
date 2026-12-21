@@ -13,11 +13,6 @@ class RenderSpace;
 
 namespace celeste::game {
 
-enum class TitleBackdropMode {
-  Logo,
-  Menu,
-};
-
 class TitleBackdrop {
 private:
   MountainCamera mountainCamera;
@@ -30,10 +25,14 @@ private:
   render::MeshInstance fogNearInstance;
 
   float fogAngle = 0.0f;
+  bool loaded = false;
+  bool opened = false;
 
 public:
-  void open(asset::AssetScope &assets, render::RenderSpace &space);
-  void setMode(TitleBackdropMode mode);
+  void load(asset::AssetScope &assets);
+  void open(render::RenderSpace &space);
+  void close();
+  bool isOpen() const { return this->opened; }
   render::RenderView present(float frameDelta);
 };
 
