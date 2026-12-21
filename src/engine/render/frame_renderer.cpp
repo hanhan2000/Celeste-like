@@ -295,22 +295,33 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
           snapView2D(view.view2D, view.viewport.pixelSnap);
       if (zoom > 1.0f && renderView.size.getX() > 0.0f &&
           renderView.size.getY() > 0.0f) {
-        const float targetScaleX =
-            static_cast<float>(source.width) / renderView.size.getX();
-        const float targetScaleY =
-            static_cast<float>(source.height) / renderView.size.getY();
         const float focusX =
-            (view.zoom.focus.getX() - renderView.position.getX()) *
-            targetScaleX;
+            view.zoom.focus.getX() / renderView.size.getX() *
+            static_cast<float>(source.width);
         const float focusY =
-            (view.zoom.focus.getY() - renderView.position.getY()) *
-            targetScaleY;
+            view.zoom.focus.getY() / renderView.size.getY() *
+            static_cast<float>(source.height);
 
         sourceWidth = static_cast<float>(source.width) / zoom;
         sourceHeight = static_cast<float>(source.height) / zoom;
-        sourceX = std::clamp(focusX - sourceWidth * 0.5f, 0.0f,
+
+        const float targetZoom = view.zoom.targetScale;
+        if (targetZoom > 1.0f) {
+          const float originScaleX =
+              (targetZoom * focusX -
+               static_cast<float>(source.width) * 0.5f) /
+              (targetZoom - 1.0f);
+          const float originScaleY =
+              (targetZoom * focusY -
+               static_cast<float>(source.height) * 0.5f) /
+              (targetZoom - 1.0f);
+          sourceX = originScaleX * (zoom - 1.0f) / zoom;
+          sourceY = originScaleY * (zoom - 1.0f) / zoom;
+        }
+
+        sourceX = std::clamp(sourceX, 0.0f,
                              static_cast<float>(source.width) - sourceWidth);
-        sourceY = std::clamp(focusY - sourceHeight * 0.5f, 0.0f,
+        sourceY = std::clamp(sourceY, 0.0f,
                              static_cast<float>(source.height) - sourceHeight);
       }
 

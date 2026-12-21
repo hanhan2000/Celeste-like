@@ -10,6 +10,7 @@ class CameraZoom : public service::Service {
 private:
   float zoom = 1.0f;
   float fromZoom = 1.0f;
+  float toZoom = 1.0f;
   float targetZoom = 1.0f;
 
   math::Vec2 focus{160.0f, 90.0f};
@@ -19,7 +20,8 @@ private:
   float elapsed = 0.0f;
   float duration = 0.0f;
   bool active = false;
-  bool resetFocusAtEnd = false;
+  bool across = false;
+  bool resetAtEnd = false;
 
 public:
   void zoomTo(const math::Vec2 &focus, float zoom, float duration);
@@ -35,6 +37,8 @@ public:
   bool isAnimating() const { return this->active; }
 
   float getZoom() const { return this->zoom; }
+
+  float getTargetZoom() const { return this->targetZoom; }
 
   const math::Vec2 &getFocus() const { return this->focus; }
 };

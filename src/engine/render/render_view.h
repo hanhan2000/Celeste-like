@@ -32,8 +32,11 @@ struct View3D {
 };
 
 // View 呈现缩放：作用于已经渲染好的世界目标，不影响 CanvasLayer。
+// focus 为视图空间坐标，原点在视图左上角，范围与 view2D.size 一致。
+// targetScale 为本次缩放的参考目标倍率，用于确定缩放过程中取样窗口的位置。
 struct ViewZoom {
   float scale = 1.0f;
+  float targetScale = 1.0f;
   math::Vec2 focus;
 };
 
