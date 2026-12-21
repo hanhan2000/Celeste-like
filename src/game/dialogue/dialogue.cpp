@@ -15,14 +15,14 @@ namespace celeste::game {
 Dialogue::Dialogue(scene::Scene &scene, std::string catalogPath)
     : scene(scene), catalogPath(std::move(catalogPath)) {}
 
-DialogueLayer *Dialogue::open(std::vector<std::string> texts) {
+DialogueLayer *Dialogue::open(std::vector<DialogueLine> entries) {
   if (this->active != nullptr)
     return nullptr;
 
   DialogueLayer *created = nullptr;
   const bool pushed = this->scene.getLayers().push(
-      [&created, texts = std::move(texts)]() mutable {
-        auto layer = std::make_unique<DialogueLayer>(std::move(texts));
+      [&created, entries = std::move(entries)]() mutable {
+        auto layer = std::make_unique<DialogueLayer>(std::move(entries));
         created = layer.get();
         return layer;
       });
@@ -60,12 +60,8 @@ script::Task Dialogue::say(const std::string &key) {
     co_return;
   }
 
-  std::vector<std::string> texts;
-  texts.reserve(lines->size());
-  for (const DialogueLine &line : *lines)
-    texts.push_back(line.text);
-
-  if (this->open(std::move(texts)) == nullptr) {
+  std::vector<DialogueLine> entries = *lines;
+  if (this->open(std::move(entries)) == nullptr) {
     std::fprintf(stderr, "打开对白失败: %s\n", key.c_str());
     co_return;
   }

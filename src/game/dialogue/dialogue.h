@@ -2,6 +2,7 @@
 
 #include "engine/script/task.h"
 #include "engine/service/service.h"
+#include "game/asset/dialogue_asset.h"
 
 #include <string>
 #include <vector>
@@ -20,7 +21,7 @@ private:
   std::string catalogPath;
   DialogueLayer *active = nullptr;
 
-  DialogueLayer *open(std::vector<std::string> texts);
+  DialogueLayer *open(std::vector<DialogueLine> entries);
 
 public:
   Dialogue(scene::Scene &scene, std::string catalogPath);

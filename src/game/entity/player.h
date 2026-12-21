@@ -312,6 +312,9 @@ public:
   Direction getDirection() const;
   void setDirection(Direction direction);
 
+  // 当前生效的水平输入：forceMove 优先于真实按键
+  int getMoveX() const;
+
   PlayerInput &getInput();
 
   math::Vec2 getCenter() const;

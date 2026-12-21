@@ -9,6 +9,7 @@
 #include "engine/scene/scene_layer.h"
 #include "engine/scene/scene_manager.h"
 #include "game/effect/hires_snow.h"
+#include "game/effect/snowfall.h"
 #include "game/scene/scene.h"
 #include "game/scene/title/logo_layer.h"
 #include "game/scene/title/menu_layer.h"
@@ -59,6 +60,9 @@ bool TitleScene::onLoad(SceneContext &context) {
   this->effects = std::make_unique<ScreenEffects>(this->getRenderSpace());
   this->snow = this->effects->add<HiresSnow>(context.getAssets());
   if (this->snow == nullptr)
+    return false;
+
+  if (this->effects->add<Snowfall>(context.getAssets()) == nullptr)
     return false;
 
   this->musicHandle = INVALID_AUDIO_HANDLE;

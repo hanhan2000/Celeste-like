@@ -3,6 +3,7 @@
 #include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
 #include "engine/audio/audio_manager.h"
+#include "engine/effect/screen_effects.h"
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
 #include "engine/scene/scene_context.h"
@@ -11,7 +12,7 @@
 #include "game/dialogue/dialogue.h"
 #include "game/event/player_respawn.h"
 #include "game/listener/player_death_effect_listener.h"
-#include "game/listener/player_respawn_listener.h"
+#include "game/listener/player_death_transition_listener.h"
 #include "game/listener/particle_listener.h"
 #include "game/listener/sound_listener.h"
 #include "game/map/level.h"
@@ -42,7 +43,8 @@ GameScene::GameScene() {
 
 GameScene::~GameScene() {
   this->respawnSubscription = {};
-  this->playerRespawnListener.reset();
+  this->playerDeathTransitionListener.reset();
+  this->screenEffects.reset();
   this->playerDeathEffectListener.reset();
   this->levelTransition.reset();
   this->map.reset();
@@ -54,6 +56,7 @@ bool GameScene::onLoad(SceneContext &context) {
   ParticleManager *particles = this->getService<ParticleManager>();
   EventManager *events = this->getService<EventManager>();
   AudioManager *audio = this->getService<AudioManager>();
+  const ViewportConfig &viewport = context.getPresentation().viewport;
 
   if (assets == nullptr || particles == nullptr || events == nullptr ||
       audio == nullptr)
@@ -111,13 +114,19 @@ bool GameScene::onLoad(SceneContext &context) {
       this->map->getPlayer().getOrder() + 1);
   this->playerDeathEffectListener->subscribe(*events);
 
-  this->playerRespawnListener = std::make_unique<PlayerRespawnListener>();
-  this->playerRespawnListener->subscribe(*events);
+  this->screenEffects =
+      std::make_unique<effect::ScreenEffects>(this->getRenderSpace());
+
+  this->playerDeathTransitionListener =
+      std::make_unique<PlayerDeathTransitionListener>(
+          context.getAssets(), *this->screenEffects, context.getInputRouter(),
+          static_cast<float>(viewport.width),
+          static_cast<float>(viewport.height));
+  this->playerDeathTransitionListener->subscribe(*events);
 
   this->respawnSubscription = events->subscribe<PlayerRespawnEvent>(
       [this](const PlayerRespawnEvent &) { this->snapCameraToPlayer(); });
 
-  const ViewportConfig &viewport = context.getPresentation().viewport;
   this->camera.setViewSize(static_cast<float>(viewport.width),
                            static_cast<float>(viewport.height));
   this->snapCameraToPlayer();
@@ -161,8 +170,11 @@ void GameScene::postPhysics(double dt) {
     if (this->playerDeathEffectListener != nullptr)
       this->playerDeathEffectListener->update(static_cast<float>(dt));
 
-    if (this->playerRespawnListener != nullptr)
-      this->playerRespawnListener->update(static_cast<float>(dt));
+    if (this->screenEffects != nullptr)
+      this->screenEffects->update(dt);
+
+    if (this->playerDeathTransitionListener != nullptr)
+      this->playerDeathTransitionListener->update(static_cast<float>(dt));
 
     this->updateSaveLocation();
   }
