@@ -10,6 +10,8 @@
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/npc00_granny.h"
 #include "game/entity/obstacle/obstacle.h"
+#include "game/entity/obstacle/platform.h"
+#include "game/entity/obstacle/spikes.h"
 #include "game/entity/player.h"
 #include "game/entity/vehicle/car.h"
 #include "game/event/room_activated.h"
@@ -257,6 +259,7 @@ void Room::unloadEntities() {
   if (this->active)
     this->deactivateEntities();
 
+  this->pendingDespawns.clear();
   std::vector<entity::Entity2D *> loaded = std::move(this->entities);
   this->entities.clear();
   this->triggers.clear();
@@ -274,14 +277,43 @@ void Room::reload() {
     this->activateEntities();
 }
 
+bool Room::isPendingDespawn(const entity::Entity2D &entity) const {
+  return std::find(this->pendingDespawns.begin(),
+                   this->pendingDespawns.end(),
+                   &entity) != this->pendingDespawns.end();
+}
+
+void Room::flushDespawns() {
+  while (!this->pendingDespawns.empty()) {
+    const std::vector<entity::Entity2D *> pending =
+        std::move(this->pendingDespawns);
+    this->pendingDespawns.clear();
+
+    for (entity::Entity2D *entity : pending) {
+      const auto it =
+          std::find(this->entities.begin(), this->entities.end(), entity);
+      if (it == this->entities.end())
+        continue;
+
+      this->entities.erase(it);
+      this->scene.destroyEntity(*entity);
+    }
+  }
+}
+
 void Room::despawn(entity::Entity2D &entity) {
   const auto it =
       std::find(this->entities.begin(), this->entities.end(), &entity);
-  if (it == this->entities.end())
+  if (it == this->entities.end() || this->isPendingDespawn(entity))
     return;
 
-  this->entities.erase(it);
-  this->scene.destroyEntity(entity);
+  if (Platform *platform = dynamic_cast<Platform *>(&entity)) {
+    for (Spikes *spikes : this->getEntities<Spikes>())
+      if (spikes->isAttachedTo(*platform))
+        this->despawn(*spikes);
+  }
+
+  this->pendingDespawns.push_back(&entity);
 }
 
 void Room::addTerrainNeighbor(const LevelAsset &neighbor) {
@@ -358,6 +390,9 @@ void Room::update(float dt, Player &player) {
     car->update(dt);
 
   for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
+    if (this->isPendingDespawn(*obstacle))
+      continue;
+
     if (!player.isDead())
       obstacle->checkTrigger(player);
     obstacle->update(dt);
@@ -376,6 +411,7 @@ void Room::update(float dt, Player &player) {
     bridge->update(dt);
 
   this->levelPainter.update(dt);
+  this->flushDespawns();
 }
 
 void Room::updateVisuals(float dt) {

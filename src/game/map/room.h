@@ -30,6 +30,8 @@ private:
   std::vector<const LevelAsset *> terrainNeighbors;
 
   std::vector<entity::Entity2D *> entities;
+  // 在本帧实体更新结束后统一销毁，避免打断正在进行的实体遍历
+  std::vector<entity::Entity2D *> pendingDespawns;
   std::vector<std::unique_ptr<Trigger>> triggers;
 
   physics::Body2D terrainBody;
@@ -43,6 +45,10 @@ private:
   bool entitiesLoaded = false;
 
   void clipEntity(entity::Entity2D &entity);
+
+  bool isPendingDespawn(const entity::Entity2D &entity) const;
+
+  void flushDespawns();
 
   void activateEntities();
 

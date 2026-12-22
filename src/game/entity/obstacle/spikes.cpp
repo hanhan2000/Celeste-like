@@ -172,6 +172,10 @@ void Spikes::attachToPlatform(Room &room) {
   }
 }
 
+bool Spikes::isAttachedTo(const Platform &platform) const {
+  return this->platform == &platform;
+}
+
 bool Spikes::hits(const Player &player) const {
   return player.getBody()->getBounds().overlaps(
       this->getBoundsAt(this->currentPosition()));

@@ -71,10 +71,6 @@ bool FallingBlock::hasSolidBelow(float distance) const {
 
   const AABB2D bounds = this->body->getBounds();
   const float nextBottom = bounds.max.getY() + distance;
-  const LevelAsset &asset = this->room->getAsset();
-  if (nextBottom >=
-      static_cast<float>(asset.getY() + asset.getHeight()))
-    return true;
 
   for (float x = bounds.min.getX() + 2.0f; x < bounds.max.getX(); x += 8.0f) {
     if (this->room->isSolidAt(static_cast<int>(std::floor(x)),
@@ -135,6 +131,14 @@ void FallingBlock::update(float dt) {
 
     this->body->setPosition(this->body->getPosition() + delta);
     this->renderPosition = this->body->getPosition();
+
+    const LevelAsset &asset = this->room->getAsset();
+    const float mapBottom =
+        static_cast<float>(asset.getY() + asset.getHeight());
+    if (this->body->getBounds().min.getY() > mapBottom + 16.0f) {
+      this->room->despawn(*this);
+      return;
+    }
     break;
   }
   case State::Landed:
