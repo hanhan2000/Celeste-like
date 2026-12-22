@@ -51,6 +51,9 @@ private:
 
   void modifyContacts(float dt);
 
+  void excludeSupportedBodies(const Body2D &support,
+                              QueryFilter2D &filter) const;
+
   bool tryPushBody(Body2D &body, const math::Vec2 &displacement,
                    math::Vec2 &blocked);
 

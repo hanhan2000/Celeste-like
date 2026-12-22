@@ -138,12 +138,10 @@ script::Task Cs00Ending::run() {
   this->bird.startleAndFlyAway();
 
   co_await script::waitUntil([this] {
-    return this->player.isDead() ||
-           !this->player.getController().isGrounded();
+    return this->player.isDead() || !this->player.isOnGround();
   });
   co_await script::waitUntil([this] {
-    return this->player.isDead() ||
-           this->player.getController().isGrounded();
+    return this->player.isDead() || this->player.isOnGround();
   });
   if (this->player.isDead())
     co_return;

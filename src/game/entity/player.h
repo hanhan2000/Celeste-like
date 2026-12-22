@@ -165,6 +165,8 @@ private:
   static constexpr float UNDUCK_CHECK_INSET = .01f;
   static constexpr float SCALE_RECOVERY = 1.75f;
   static constexpr float CLIMB_BOUNDS_CHECK_DIST = 2.0f;
+  static constexpr float MAX_LIFT_BOOST_X = 250.0f;
+  static constexpr float MAX_LIFT_BOOST_Y = 130.0f;
 
   physics::PhysicsWorld2D *physics = nullptr;
 
@@ -200,6 +202,7 @@ private:
   bool hasLevelBounds = false;
 
   bool fastJump = false;
+  bool onGround = false;
   bool dead = false;
   bool frozen = false;
 
@@ -213,6 +216,8 @@ private:
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
   float varJumpTimer = 0.0f;
+  float varJumpSpeed = 0.0f;
+  bool autoJump = false;
 
   int dashes = 0;
   float dashCooldownTimer = 0.0f;
@@ -260,6 +265,7 @@ public:
 
   bool isDead() const { return this->dead; }
   bool isFrozen() const { return this->frozen; }
+  bool isOnGround() const { return this->onGround; }
 
   bool getLight(LightSource &light) const override;
 
@@ -333,6 +339,16 @@ public:
   float getVarJumpTimer() const { return this->varJumpTimer; }
   void setVarJumpTimer(float value) { this->varJumpTimer = value; }
 
+  bool isJumpHeld() const {
+    return this->input.getJump() || this->autoJump;
+  }
+  void setAutoJump(bool value) { this->autoJump = value; }
+
+  float getVarJumpSpeed() const { return this->varJumpSpeed; }
+  void setVarJumpSpeed(float value) { this->varJumpSpeed = value; }
+
+  math::Vec2 getLiftBoost() const;
+
   float getWallSlideTimer() const { return this->wallSlideTimer; }
   void resetWallSlideTimer();
 
@@ -345,6 +361,7 @@ public:
   bool isTired() const;
 
   void setClimbing(bool value) { this->climbing = value; }
+  bool isClimbing() const { return this->climbing; }
   void setClimbMove(int value) { this->climbMove = value; }
 
   void forceMove(int direction, float time) {

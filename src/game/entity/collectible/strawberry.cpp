@@ -17,6 +17,7 @@
 #include "game/save/save_progress.h"
 #include "game/session/session_flags.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -37,6 +38,17 @@ constexpr const char *STRAWBERRY_COLLECT_SOUND =
 constexpr const char *GOLDEN_BERRY_SOUND =
     "audio/sfx/general/strawberry_gold.ogg";
 
+constexpr float IDLE_FRAME_DELAY = 0.1f;
+constexpr float GOLD_IDLE_FRAME_DELAY = 0.08f;
+constexpr float FLAP_FRAME_DELAY = 0.08f;
+constexpr float COLLECT_FRAME_DELAY = 0.07f;
+constexpr int COLLECT_FRAME_COUNT = 5;
+constexpr int FLAP_STEP_COUNT = 27;
+constexpr float WING_FLAP_SPEED = 20.0f;
+constexpr float WING_FLAP_ACCEL = 170.0f;
+constexpr float WING_FLAP_BOOST = -50.0f;
+constexpr float WING_HOVER_RANGE = 5.0f;
+
 } // namespace
 
 Strawberry::Strawberry(Room &room, const Vec2 &position, int entityId,
@@ -45,27 +57,26 @@ Strawberry::Strawberry(Room &room, const Vec2 &position, int entityId,
     : room(room), position(position), entityId(entityId), winged(winged),
       golden(golden), carryGolden(carryGolden) {
   this->getTransform().setPosition(position);
+  this->startPosition = position;
 
-  if (golden) {
-    for (int i = 0; i < 12; ++i) {
-      const Subtexture *frame =
-          atlas.get(std::string("collectables/goldberry/idle") +
-                    (i < 10 ? "0" : "") + std::to_string(i));
-      if (frame != nullptr)
-        this->frames.push_back(*frame);
-    }
-    if (this->frames.empty())
-      if (const Subtexture *frame = atlas.get("collectables/goldberry/idle00"))
-        this->frames.push_back(*frame);
-    return;
+  const std::string bodyPrefix = golden ? "collectables/goldberry/idle"
+                                        : "collectables/strawberry/normal";
+  for (int i = 0; i < 12; ++i) {
+    const Subtexture *frame = atlas.get(
+        bodyPrefix + (i < 10 ? "0" : "") + std::to_string(i));
+    if (frame != nullptr)
+      this->bodyFrames.push_back(*frame);
   }
 
-  const std::string prefix = "collectables/strawberry/normal";
-  for (int i = 0; i < 8; ++i) {
-    const Subtexture *frame =
-        atlas.get(prefix + (i < 10 ? "0" : "") + std::to_string(i));
-    if (frame != nullptr)
-      this->frames.push_back(*frame);
+  if (winged) {
+    const std::string wingPrefix = golden ? "collectables/goldberry/wings"
+                                          : "collectables/strawberry/wings";
+    for (int i = 0; i < 10; ++i) {
+      const Subtexture *frame = atlas.get(
+          wingPrefix + (i < 10 ? "0" : "") + std::to_string(i));
+      if (frame != nullptr)
+        this->wingFrames.push_back(*frame);
+    }
   }
 }
 
@@ -124,11 +135,72 @@ bool Strawberry::overlaps(const Player &player) const {
          bounds.max.getY() > this->position.getY() - 7.0f;
 }
 
-void Strawberry::update(float dt) {
-  if (this->collected)
-    return;
+int Strawberry::flapStep() const {
+  return static_cast<int>(this->time / FLAP_FRAME_DELAY) % FLAP_STEP_COUNT;
+}
 
+const Subtexture *Strawberry::currentFrame() const {
+  if (this->collected) {
+    if (this->bodyFrames.size() < 12)
+      return nullptr;
+    int step = static_cast<int>(this->collectTime / COLLECT_FRAME_DELAY);
+    if (step >= COLLECT_FRAME_COUNT)
+      step = COLLECT_FRAME_COUNT - 1;
+    return &this->bodyFrames[7 + step];
+  }
+
+  if (this->winged) {
+    if (this->wingFrames.size() < 10)
+      return nullptr;
+    const int step = this->flapStep();
+    if (step < 9)
+      return &this->wingFrames[step];
+    if (step < 18)
+      return &this->wingFrames[step - 9];
+    if (step < 26)
+      return &this->wingFrames[step - 18];
+    return &this->wingFrames[9];
+  }
+
+  if (this->bodyFrames.size() < 12)
+    return nullptr;
+
+  if (this->golden) {
+    const int step =
+        static_cast<int>(this->time / GOLD_IDLE_FRAME_DELAY) % 32;
+    return &this->bodyFrames[step < 24 ? step % 6 : step - 24];
+  }
+
+  const int step = static_cast<int>(this->time / IDLE_FRAME_DELAY) % 36;
+  return &this->bodyFrames[step < 28 ? step % 7 : step - 28];
+}
+
+void Strawberry::update(float dt) {
   this->time += dt;
+
+  if (this->collected) {
+    this->collectTime += dt;
+    return;
+  }
+
+  if (this->winged) {
+    const int step = this->flapStep();
+    if (step != this->lastFlapStep &&
+        (step == 4 || step == 13 || step == 22))
+      this->flapSpeed = WING_FLAP_BOOST;
+    this->lastFlapStep = step;
+
+    this->position.setY(this->position.getY() + this->flapSpeed * dt);
+    this->flapSpeed =
+        std::min(this->flapSpeed + WING_FLAP_ACCEL * dt, WING_FLAP_SPEED);
+    const float minY = this->startPosition.getY() - WING_HOVER_RANGE;
+    const float maxY = this->startPosition.getY() + WING_HOVER_RANGE;
+    if (this->position.getY() < minY)
+      this->position.setY(minY);
+    else if (this->position.getY() > maxY)
+      this->position.setY(maxY);
+  }
+
   Scene *scene = this->getScene();
   if (scene == nullptr)
     return;
@@ -169,17 +241,20 @@ void Strawberry::collect(Player &player) {
 }
 
 void Strawberry::draw(Canvas2D &canvas) {
-  if (this->collected || this->frames.empty())
+  if (this->collected &&
+      this->collectTime >= COLLECT_FRAME_DELAY * COLLECT_FRAME_COUNT)
     return;
 
-  const Subtexture &frame =
-      this->frames[static_cast<std::size_t>(this->time * 8.0f) %
-                   this->frames.size()];
-  const float sourceWidth = frame.getSourceWidth();
-  const float sourceHeight = frame.getSourceHeight();
-  const float bob = this->winged ? std::sin(this->time * 6.0f) * 3.0f
-                                 : std::sin(this->time * 4.0f) * 2.0f;
-  canvas.draw(frame,
+  const Subtexture *frame = this->currentFrame();
+  if (frame == nullptr)
+    return;
+
+  const float sourceWidth = frame->getSourceWidth();
+  const float sourceHeight = frame->getSourceHeight();
+  const float bob = !this->winged && !this->collected
+                        ? std::sin(this->time * 4.0f) * 2.0f
+                        : 0.0f;
+  canvas.draw(*frame,
               this->position.getX() - sourceWidth * 0.5f,
               this->position.getY() + bob - sourceHeight * 0.5f,
               Color::WHITE, static_cast<int>(GameDepth::Player) + 1);

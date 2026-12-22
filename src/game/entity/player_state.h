@@ -8,6 +8,9 @@
 namespace celeste::game {
 
 class PlayerNormalState : public entity::EntityState<Player> {
+private:
+  float maxFall = 0.0f;
+
 public:
   void enter(Player &player) override;
 

@@ -225,6 +225,7 @@ Player::Player() {
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
   this->stamina = this->getAttribute().getClimbMaxStamina();
+  this->varJumpSpeed = -this->getAttribute().getJumpSpeed();
 
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
@@ -248,10 +249,13 @@ void Player::die() {
     return;
 
   this->dead = true;
+  this->onGround = false;
   this->clearCameraAnchor();
   this->carryingGoldenBerry = false;
   this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
+  this->controller.setExternalSupport(nullptr);
+  this->controller.clearSupportVelocity();
   this->controller.setGravityScale(0.0f);
   this->body->setEnabled(false);
   this->setVisible(false);
@@ -267,6 +271,21 @@ void Player::die() {
 bool Player::onPushBlocked(const Vec2 &, const Body2D &) {
   this->die();
   return true;
+}
+
+Vec2 Player::getLiftBoost() const {
+  Vec2 lift = this->controller.getSupportVelocity();
+
+  if (std::fabs(lift.getX()) > Player::MAX_LIFT_BOOST_X)
+    lift.setX(lift.getX() > 0.0f ? Player::MAX_LIFT_BOOST_X
+                                 : -Player::MAX_LIFT_BOOST_X);
+
+  if (lift.getY() > 0.0f)
+    lift.setY(0.0f);
+  else if (lift.getY() < -Player::MAX_LIFT_BOOST_Y)
+    lift.setY(-Player::MAX_LIFT_BOOST_Y);
+
+  return lift;
 }
 
 void Player::respawn(const Vec2 &foot) {
@@ -724,9 +743,24 @@ void Player::update(float dt) {
   if (this->dead)
     return;
 
+  this->onGround = this->controller.isGrounded() &&
+                   this->controller.getVelocity().getY() >= 0.0f;
   this->updateTimers(dt);
   this->flash.update(dt);
   this->stateMachine.update(*this, dt);
+
+  Body2D *wall = nullptr;
+  PhysicsWorld2D *world = this->controller.getWorld();
+  if (this->climbing && world != nullptr) {
+    const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+    QueryFilter2D filter;
+    filter.exclude = this->body.get();
+    ShapeCastHit2D hit;
+    if (world->sweepBody(*this->body, {facing * 0.01f, 0.0f}, hit, filter))
+      wall = hit.body;
+  }
+  this->controller.setExternalSupport(wall);
+
   this->updateScale(dt);
   this->updateAnimationParameters();
   this->animator.update(dt);
@@ -812,7 +846,7 @@ void Player::updateFrameSounds(const PlayerFrame &frame) {
     return;
   }
 
-  if (!this->controller.isGrounded())
+  if (!this->onGround)
     return;
 
   const float halfWidth = this->body->getBoundsSize().getX() * 0.5f;
@@ -1099,12 +1133,15 @@ void Player::superBounce(float fromY) {
   const Vec2 size = this->body->getBoundsSize();
   this->body->setPosition(
       {this->body->getPosition().getX(), fromY - size.getY()});
-  this->onTransition();
-  this->dashCooldownTimer = 0.0f;
-  this->dashRefillCooldownTimer = 0.0f;
+  this->refillDash();
+  this->refillStamina();
+  this->jumpGraceTimer = 0.0f;
+  this->resetWallSlideTimer();
   this->setScale({0.5f, 1.5f});
   this->controller.getVelocity() = {0.0f, -185.0f};
   this->varJumpTimer = 0.2f;
+  this->varJumpSpeed = -185.0f;
+  this->autoJump = true;
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
   this->playAnimation("jump");
 }
@@ -1159,6 +1196,9 @@ void Player::onTransition() {
   this->jumpBufferTimer = 0.0f;
   this->dashBufferTimer = 0.0f;
   this->varJumpTimer = 0.0f;
+  this->autoJump = false;
+  this->controller.setExternalSupport(nullptr);
+  this->controller.clearSupportVelocity();
   this->resetWallSlideTimer();
   this->wallSlideDir = 0;
   this->climbHopDir = 0;
@@ -1199,9 +1239,10 @@ void Player::updateTimers(float dt) {
   else if (this->jumpBufferTimer > 0.0f)
     this->jumpBufferTimer -= dt;
 
-  if (this->controller.isGrounded())
+  if (this->onGround) {
+    this->autoJump = false;
     this->jumpGraceTimer = attribute.getJumpGraceTime();
-  else if (this->jumpGraceTimer > 0.0f)
+  } else if (this->jumpGraceTimer > 0.0f)
     this->jumpGraceTimer -= dt;
 
   if (this->input.consumeDashPressed())
@@ -1214,8 +1255,7 @@ void Player::updateTimers(float dt) {
 
   if (this->dashRefillCooldownTimer > 0.0f)
     this->dashRefillCooldownTimer -= dt;
-  else if (this->controller.isGrounded() &&
-           this->dashes < attribute.getMaxDashes())
+  else if (this->onGround && this->dashes < attribute.getMaxDashes())
     this->dashes = attribute.getMaxDashes();
 
   if (this->wallSlideDir != 0) {
@@ -1226,10 +1266,10 @@ void Player::updateTimers(float dt) {
   if (this->forceMoveTimer > 0.0f)
     this->forceMoveTimer -= dt;
 
-  if (this->controller.isGrounded())
+  if (this->onGround)
     this->resetWallSlideTimer();
 
-  if (this->controller.isGrounded())
+  if (this->onGround)
     this->refillStamina();
 }
 
@@ -1239,7 +1279,7 @@ void Player::resetWallSlideTimer() {
 
 void Player::updateAnimationParameters() {
   const PlayerAttribute &attribute = this->getAttribute();
-  const bool grounded = this->controller.isGrounded();
+  const bool grounded = this->onGround;
   const Vec2 &velocity = this->controller.getVelocity();
 
   if (grounded)

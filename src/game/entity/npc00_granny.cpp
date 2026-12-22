@@ -87,7 +87,7 @@ void NPC00Granny::update(float dt) {
   if (playerState.isDead())
     return;
 
-  if (!playerState.getController().isGrounded())
+  if (!playerState.isOnGround())
     return;
 
   const float playerX = playerState.getFoot().getX();

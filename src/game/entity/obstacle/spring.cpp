@@ -11,6 +11,7 @@
 #include "game/render/depth.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 
 namespace celeste::game {
@@ -25,6 +26,9 @@ constexpr const char *SPRING_ATLAS = "atlases/Gameplay0/index.json";
 constexpr const char *SPRING_SOUND = "audio/sfx/general/spring.ogg";
 constexpr float SPRING_WIDTH = 16.0f;
 constexpr float SPRING_HEIGHT = 6.0f;
+constexpr float SPRING_BOUNCE_FRAME_TIME = 0.07f;
+constexpr std::array<std::size_t, 14> SPRING_BOUNCE_FRAMES{
+    0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 4, 5};
 
 } // namespace
 
@@ -88,7 +92,9 @@ void Spring::update(float dt) {
     return;
 
   this->bounceTimer += dt;
-  if (this->bounceTimer > 0.14f)
+  if (this->bounceTimer >=
+      SPRING_BOUNCE_FRAME_TIME *
+          static_cast<float>(SPRING_BOUNCE_FRAMES.size()))
     this->bounceTimer = -1.0f;
 }
 
@@ -98,10 +104,12 @@ void Spring::draw(Canvas2D &canvas) {
 
   std::size_t frameIndex = 0;
   if (this->bounceTimer >= 0.0f) {
-    const float t = this->bounceTimer / 0.14f;
-    frameIndex = std::min<std::size_t>(
-        this->frames.size() - 1,
-        static_cast<std::size_t>(t * static_cast<float>(this->frames.size())));
+    const std::size_t step = std::min(
+        SPRING_BOUNCE_FRAMES.size() - 1,
+        static_cast<std::size_t>(this->bounceTimer /
+                                 SPRING_BOUNCE_FRAME_TIME));
+    frameIndex = std::min<std::size_t>(SPRING_BOUNCE_FRAMES[step],
+                                       this->frames.size() - 1);
   }
 
   const Subtexture &frame = this->frames[frameIndex];
