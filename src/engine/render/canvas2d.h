@@ -42,6 +42,9 @@ private:
   ClipRect currentClip;
   bool currentSilhouette = false;
   bool currentSnapToRenderTarget = false;
+  std::string currentMaterialVertexPath;
+  std::string currentMaterialFragmentPath;
+  std::array<float, 4> currentMaterialParams{};
 
   float toCanvasX(float x) const {
     return x * this->current.scaleX + this->current.offsetX;

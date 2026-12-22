@@ -52,8 +52,9 @@ public:
   void destroy();
 
   void recordDisplacement(rhi::CommandList &commandList,
-                          const RenderTargetRef &target, const View2D &view,
-                          bool pixelSnap,
+                          const RenderTargetRef &target,
+                          const View2D &rasterView,
+                          const math::Vec2 &pixelSize,
                           const std::vector<ScreenDistortionBurst> &bursts) const;
 
   void recordDistort(rhi::CommandList &commandList,

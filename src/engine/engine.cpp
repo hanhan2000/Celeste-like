@@ -7,6 +7,8 @@
 #include "engine/core/time.h"
 #include "engine/input/input_router.h"
 #include "engine/render/importer/json_bitmap_font_importer.h"
+#include "engine/render/importer/json_canvas_material_importer.h"
+#include "engine/render/importer/json_fullscreen_effect_importer.h"
 #include "engine/render/importer/json_material_importer.h"
 #include "engine/render/importer/obj_mesh_importer.h"
 #include "engine/render/importer/png_texture_importer.h"
@@ -50,6 +52,10 @@ Engine::Engine(EngineConfig config)
       std::make_shared<ObjMeshImporter>(renderService));
   assetManager.registerImporter<Material>(
       std::make_shared<JsonMaterialImporter>(renderService));
+  assetManager.registerImporter<CanvasMaterial>(
+      std::make_shared<JsonCanvasMaterialImporter>());
+  assetManager.registerImporter<FullscreenEffect>(
+      std::make_shared<JsonFullscreenEffectImporter>());
   assetManager.registerImporter<Texture>(
       std::make_shared<PngTextureImporter>(renderService));
   assetManager.registerImporter<BitmapFont>(

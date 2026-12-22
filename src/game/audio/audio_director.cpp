@@ -40,25 +40,26 @@ void AudioDirector::shutdown() {
 }
 
 void AudioDirector::setMusic(const char *path, float volume,
-                             float fadeInSeconds, float fadeOutSeconds) {
+                             float fadeInSeconds, float fadeOutSeconds,
+                             bool loop) {
   this->switchTrack(this->musicPath, this->music, path, volume, fadeInSeconds,
-                    fadeOutSeconds, AudioGroup::Music);
+                    fadeOutSeconds, AudioGroup::Music, loop);
 }
 
 void AudioDirector::setAmbience(const char *path, float volume,
                                 float fadeInSeconds, float fadeOutSeconds) {
   this->switchTrack(this->ambiencePath, this->ambience, path, volume,
-                    fadeInSeconds, fadeOutSeconds, AudioGroup::Ambience);
+                    fadeInSeconds, fadeOutSeconds, AudioGroup::Ambience, true);
 }
 
 void AudioDirector::stopMusic(float fadeOutSeconds) {
   this->switchTrack(this->musicPath, this->music, nullptr, 0.0f, 0.0f,
-                    fadeOutSeconds, AudioGroup::Music);
+                    fadeOutSeconds, AudioGroup::Music, true);
 }
 
 void AudioDirector::stopAmbience(float fadeOutSeconds) {
   this->switchTrack(this->ambiencePath, this->ambience, nullptr, 0.0f, 0.0f,
-                    fadeOutSeconds, AudioGroup::Ambience);
+                    fadeOutSeconds, AudioGroup::Ambience, true);
 }
 
 void AudioDirector::setPauseEffects(bool enabled) {
@@ -82,7 +83,7 @@ void AudioDirector::setPauseEffects(bool enabled) {
 void AudioDirector::switchTrack(std::string &currentPath, AudioHandle &handle,
                                 const char *path, float volume,
                                 float fadeInSeconds, float fadeOutSeconds,
-                                AudioGroup group) {
+                                AudioGroup group, bool loop) {
   const bool stop = path == nullptr || *path == '\0';
   if (!stop && handle != INVALID_AUDIO_HANDLE && currentPath == path)
     return;
@@ -103,7 +104,7 @@ void AudioDirector::switchTrack(std::string &currentPath, AudioHandle &handle,
   handle = this->audio->play(*clip, AudioPlayOptions{
                                            .volume = volume,
                                            .pitch = 1.0f,
-                                           .loop = true,
+                                           .loop = loop,
                                            .fadeInSeconds = fadeInSeconds,
                                            .group = group,
                                        });

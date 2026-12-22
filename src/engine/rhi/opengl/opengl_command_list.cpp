@@ -55,11 +55,15 @@ void OpenGLCommandList::applyPipelineState(const OpenGLPipeline &pipeline) {
     glDisable(GL_BLEND);
   } else {
     glEnable(GL_BLEND);
-    if (pipeline.blend == BlendMode::Alpha)
+    if (pipeline.blend == BlendMode::Alpha) {
       glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
                           GL_ONE_MINUS_SRC_ALPHA);
-    else
+    } else if (pipeline.blend == BlendMode::PremultipliedAlpha) {
+      glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                          GL_ONE_MINUS_SRC_ALPHA);
+    } else {
       glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+    }
   }
 }
 

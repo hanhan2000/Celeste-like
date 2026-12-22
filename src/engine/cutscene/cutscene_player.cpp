@@ -9,13 +9,13 @@ CutscenePlayer::CutscenePlayer(input::InputRouter &inputRouter)
 
 CutscenePlayer::~CutscenePlayer() = default;
 
-bool CutscenePlayer::play(std::unique_ptr<Cutscene> cutscene) {
-  if (cutscene == nullptr || this->active != nullptr)
+bool CutscenePlayer::play(std::unique_ptr<script::Script> script) {
+  if (script == nullptr || this->active != nullptr)
     return false;
 
   auto active = std::make_unique<Active>();
-  active->cutscene = std::move(cutscene);
-  active->task = active->cutscene->run();
+  active->script = std::move(script);
+  active->task = active->script->run();
   active->inputBarrier.emplace(this->inputRouter.barrier());
   this->skipRequested = false;
   this->active = std::move(active);
@@ -57,7 +57,7 @@ void CutscenePlayer::finish(bool skipped) {
 
   std::unique_ptr<Active> ended = std::move(this->active);
   ended->task.cancel();
-  ended->cutscene->onEnd(skipped);
+  ended->script->onEnd(skipped);
   ended->inputBarrier.reset();
 }
 

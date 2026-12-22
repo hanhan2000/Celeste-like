@@ -156,6 +156,7 @@ void MenuLayer::onEnter() {
   this->confirmDelay = 0.0f;
   this->selectionFlashTime = 0.0f;
   this->selectionFlashAlternate = false;
+  this->leaveHandler = nullptr;
 
   for (std::size_t i = 0; i < this->animations.size(); i++)
     this->configureAnimation(i);
@@ -235,9 +236,9 @@ void MenuLayer::confirmSelection() {
 void MenuLayer::cancel() {
   this->playSound(WHOOSH_LIST_OUT_SOUND_PATH);
   this->playSound(BUTTON_BACK_SOUND_PATH);
-
-  if (this->cancelHandler != nullptr)
-    this->cancelHandler();
+  this->leaveHandler = this->cancelHandler;
+  this->state = State::Leaving;
+  this->stateTime = 0.0f;
 }
 
 void MenuLayer::animate(float frameDelta) {
@@ -277,7 +278,12 @@ void MenuLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= MENU_LEAVE_DURATION) {
       this->state = State::Hidden;
-      this->menu.confirm();
+      if (this->leaveHandler != nullptr) {
+        auto handler = std::move(this->leaveHandler);
+        this->leaveHandler = nullptr;
+        handler();
+      } else
+        this->menu.confirm();
     }
   }
 

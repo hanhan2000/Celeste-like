@@ -47,6 +47,7 @@ public:
   bool open(asset::AssetScope &assets) override;
 
   void setParticleTarget(float target);
+  void setAlpha(float alpha);
 
   void update(double dt) override;
 

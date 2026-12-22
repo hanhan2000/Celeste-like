@@ -60,6 +60,7 @@ private:
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
   std::optional<input::InputRouter::Barrier> pauseBarrier;
+  std::optional<math::Vec2> cameraOverride;
   bool leaving = false;
   bool pauseOpen = false;
   event::EventManager::Subscription deathSubscription;
@@ -67,7 +68,6 @@ private:
 
   void snapCameraToPlayer();
   void updateSaveSession();
-  void checkAreaCompletion();
   void returnToOverworld();
   void openPauseMenu();
   void onPauseAction(PauseAction action);
@@ -92,6 +92,14 @@ public:
   void onUpdate(const core::FrameInfo &frame) override;
 
   void present(const core::FrameInfo &frame) override;
+
+  void setBackgroundSnowAlpha(float alpha);
+  void setForegroundSnowAlpha(float alpha);
+
+  math::Vec2 getCameraPosition() const;
+  void setCameraOverride(const math::Vec2 &position);
+  void clearCameraOverride();
+  void completeArea();
 
   Map &getMap();
 };

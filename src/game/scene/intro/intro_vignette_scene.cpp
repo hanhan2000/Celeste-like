@@ -197,9 +197,11 @@ bool IntroVignetteScene::onLoad(SceneContext &context) {
 
   SaveManager *saves = this->getService<SaveManager>();
   std::string playerName = DEFAULT_PLAYER_NAME;
-  if (saves != nullptr && saves->isActive() &&
-      !saves->getData().playerName.empty())
-    playerName = saves->getData().playerName;
+  if (saves != nullptr && saves->isActive()) {
+    const std::string savedName = saves->getPlayerName();
+    if (!savedName.empty())
+      playerName = savedName;
+  }
 
   DialogueAsset *dialogue =
       context.getAssets().load<DialogueAsset>(DIALOGUE_PATH);
@@ -465,12 +467,10 @@ void IntroVignetteScene::requestScene(bool toGame) {
     SaveManager *saves = this->getService<SaveManager>();
     bool prologueCompleted = false;
     if (saves != nullptr && saves->isActive()) {
-      const SaveData &data = saves->getData();
-      const auto it = data.maps.find(DEFAULT_MAP_ID);
-      prologueCompleted = it != data.maps.end() && it->second.completed;
+      prologueCompleted = saves->getAreaStats(DEFAULT_MAP_ID).completed;
       // 原版直到 LevelLoader 才写入 CurrentSession；退出过场回到地图/标题时
       // 不应留下 inArea 会话，否则选档会直接恢复关卡。
-      saves->getData().currentSession.reset();
+      saves->clearSession();
       saves->save();
     }
 

@@ -1,0 +1,23 @@
+{
+  "vertex": "shaders/3d/unlit.vert",
+  "fragment": "shaders/3d/unlit.frag",
+  "baseColor": [
+    0.003303,
+    0.010398,
+    0.044553,
+    1.0
+  ],
+  "texture": "textures/fog.png",
+  "textureOptions": {
+    "flipV": false,
+    "srgb": false,
+    "filter": "linear",
+    "wrap": "repeat"
+  },
+  "renderState": {
+    "depthTest": true,
+    "depthWrite": false,
+    "blend": true,
+    "cull": "none"
+  }
+}

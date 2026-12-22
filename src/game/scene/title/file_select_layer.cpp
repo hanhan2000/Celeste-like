@@ -237,6 +237,7 @@ void FileSelectLayer::onEnter() {
   this->selectionFlashTime = 0.0f;
   this->selectionFlashAlternate = false;
   this->buttons.clear();
+  this->leaveHandler = nullptr;
 
   for (SlotVisual &visual : this->visuals)
     visual = SlotVisual{};
@@ -288,10 +289,9 @@ void FileSelectLayer::update(double dt) {
     this->stateTime += seconds;
     if (this->stateTime >= ENTER_DURATION) {
       this->state = State::Idle;
-      if (this->callbacks.cancelHandler != nullptr) {
-        auto handler = std::move(this->callbacks.cancelHandler);
+      auto handler = std::move(this->leaveHandler);
+      if (handler != nullptr)
         handler();
-      }
     }
   }
 
@@ -729,22 +729,32 @@ void FileSelectLayer::confirmDelete() {
   this->playSound(DELETE_DONE_SOUND_PATH);
 }
 
-void FileSelectLayer::returnToMenu() {
+void FileSelectLayer::leave(LeaveDirection direction,
+                            std::function<void()> onFinished) {
   if (this->state != State::Idle)
     return;
 
   this->state = State::Leaving;
   this->stateTime = 0.0f;
+  this->leaveHandler = std::move(onFinished);
   this->playSound(WHOOSH_OUT_SOUND_PATH);
 
+  const float hiddenX = CENTER_X + (direction == LeaveDirection::Left
+                                        ? -SCREEN_WIDTH
+                                        : SCREEN_WIDTH);
   for (int i = 0; i < SLOT_COUNT; i++) {
     SlotVisual &visual = this->visuals[i];
     if (!visual.visible)
       continue;
 
-    this->moveSlot(i, visual.x + SCREEN_WIDTH, visual.y,
+    const bool selected = this->slotSelected && i == this->slotIndex;
+    this->moveSlot(i, hiddenX, selected ? CENTER_Y : visual.y,
                    static_cast<float>(i) * SLOT_SHOW_STAGGER);
   }
+}
+
+void FileSelectLayer::returnToMenu() {
+  this->leave(LeaveDirection::Right, this->callbacks.cancelHandler);
 }
 
 void FileSelectLayer::updateVisuals(float dt) {

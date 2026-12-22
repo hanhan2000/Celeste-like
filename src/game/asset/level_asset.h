@@ -60,6 +60,7 @@ private:
 
   float cameraOffsetX = 0.0f;
   float cameraOffsetY = 0.0f;
+  bool dark = false;
 
   int cols = 0;
   int rows = 0;
@@ -97,6 +98,9 @@ public:
 
   float getCameraOffsetY() const;
   void setCameraOffsetY(float cameraOffsetY);
+
+  bool isDark() const;
+  void setDark(bool dark);
 
   int getCols() const;
   void setCols(int cols);

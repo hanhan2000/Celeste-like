@@ -5,7 +5,10 @@
 #include "engine/render/render_view.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/effect/backdrop_context.h"
+#include "game/effect/snow_backdrop.h"
 
+#include <variant>
 #include <vector>
 
 namespace celeste::game {
@@ -27,14 +30,16 @@ private:
     bool loopY = false;
   };
 
-  std::vector<Layer> backgrounds;
-  std::vector<Layer> foregrounds;
+  using Entry = std::variant<Layer, SnowBackdrop>;
+
+  std::vector<Entry> backgrounds;
+  std::vector<Entry> foregrounds;
   bool foreground = false;
 
   static float wrap(float value, float period);
 
   void drawLayers(render::Canvas2D &canvas, const render::View2D &view,
-                  const std::vector<Layer> &layers, int depth) const;
+                  const std::vector<Entry> &layers, int depth) const;
 
 public:
   explicit BackdropPainter(bool foreground = false);
@@ -42,6 +47,10 @@ public:
   bool load(const std::vector<StyleLayerData> &backgrounds,
             const std::vector<StyleLayerData> &foregrounds,
             const TextureAtlas &atlas);
+
+  void update(float dt, const BackdropContext &context);
+
+  void setSnowAlpha(float alpha);
 
   void draw(render::Canvas2D &canvas) override;
 };

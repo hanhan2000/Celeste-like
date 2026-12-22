@@ -104,6 +104,7 @@ enum class BlendMode {
   None,
   Alpha,
   Additive,
+  PremultipliedAlpha,
 };
 
 enum class VertexFormat {

@@ -2,15 +2,16 @@
 
 #include "engine/asset/asset.h"
 #include "engine/audio/default_audio_backend.h"
+#include "game/audio/audio_director.h"
+#include "game/audio/master_output.h"
 #include "game/asset/importer/binary_map_importer.h"
 #include "game/asset/importer/json_animation_importer.h"
 #include "game/asset/importer/json_dialogue_importer.h"
-#include "game/asset/importer/json_script_importer.h"
+#include "game/asset/importer/json_portrait_importer.h"
+#include "game/asset/importer/json_textbox_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
-#include "game/audio/audio_director.h"
-#include "game/audio/master_output.h"
 #include "game/save/save_manager.h"
-#include "game/scene/title/title_scene.h"
+#include "game/overworld/overworld_scene.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -81,13 +82,18 @@ Game::Game() : Engine(makeConfig()) {
   assets.registerImporter<MapAsset>(std::make_shared<BinaryMapImporter>());
   assets.registerImporter<DialogueAsset>(
       std::make_shared<JsonDialogueImporter>());
-  assets.registerImporter<script::ScriptAsset>(
-      std::make_shared<JsonScriptImporter>());
+  assets.registerImporter<PortraitAsset>(
+      std::make_shared<JsonPortraitImporter>());
+  assets.registerImporter<TextboxAsset>(
+      std::make_shared<JsonTextboxImporter>());
 }
 
 void Game::onStartup() {
   this->getSceneManager().start(
-      [] { return std::make_unique<TitleScene>(); });
+      [] {
+        return std::make_unique<OverworldScene>(
+            OverworldScene::StartStage::Title);
+      });
 }
 
 } // namespace celeste::game

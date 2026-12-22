@@ -2,10 +2,13 @@
 
 #include "engine/render/blend_mode.h"
 
+#include <array>
+
 namespace celeste::render {
 
 class CanvasSpace;
 class Canvas2D;
+class CanvasMaterial;
 
 struct ClipRect {
   float x = 0.0f;
@@ -25,6 +28,8 @@ private:
   bool clipEnabled = false;
   ClipRect clipRect;
   bool snapToRenderTarget = false;
+  CanvasMaterial *material = nullptr;
+  std::array<float, 4> materialParams{};
 
 public:
   virtual ~CanvasItem();
@@ -65,6 +70,16 @@ public:
 
   void setSnapToRenderTarget(bool snapToRenderTarget) {
     this->snapToRenderTarget = snapToRenderTarget;
+  }
+
+  void setMaterial(CanvasMaterial *material) { this->material = material; }
+  CanvasMaterial *getMaterial() const { return this->material; }
+
+  void setMaterialParams(const std::array<float, 4> &params) {
+    this->materialParams = params;
+  }
+  const std::array<float, 4> &getMaterialParams() const {
+    return this->materialParams;
   }
 
   virtual void draw(Canvas2D &canvas) = 0;

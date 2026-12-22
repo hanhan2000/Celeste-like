@@ -79,6 +79,8 @@ add_library(engine STATIC
   src/engine/render/render_layer.h
   src/engine/render/screen_distortion_pass.cpp
   src/engine/render/screen_distortion_pass.h
+  src/engine/render/light2d_pass.cpp
+  src/engine/render/light2d_pass.h
   src/engine/render/layer_composite_pass.cpp
   src/engine/render/layer_composite_pass.h
   src/engine/render/canvas_space.cpp
@@ -90,6 +92,20 @@ add_library(engine STATIC
   src/engine/render/canvas_extractor.h
   src/engine/render/render_graph.cpp
   src/engine/render/render_graph.h
+  src/engine/render/render_extension.h
+  src/engine/render/render_resources.h
+  src/engine/render/render_feature.h
+  src/engine/render/render_pipeline.h
+  src/engine/render/view_raster.cpp
+  src/engine/render/view_raster.h
+  src/engine/render/view_renderer.cpp
+  src/engine/render/view_renderer.h
+  src/engine/render/fullscreen_effect.cpp
+  src/engine/render/fullscreen_effect.h
+  src/engine/render/fullscreen_effect_runner.cpp
+  src/engine/render/fullscreen_effect_runner.h
+  src/engine/render/importer/json_fullscreen_effect_importer.cpp
+  src/engine/render/importer/json_fullscreen_effect_importer.h
   src/engine/render/render_target_pool.cpp
   src/engine/render/render_target_pool.h
   src/engine/render/render_resource_manager.cpp
@@ -101,6 +117,10 @@ add_library(engine STATIC
   src/engine/render/render_thread.h
   src/engine/render/frame_renderer.cpp
   src/engine/render/frame_renderer.h
+  src/engine/render/default_pipeline.cpp
+  src/engine/render/default_pipeline.h
+  src/engine/render/default_view_renderer.cpp
+  src/engine/render/default_view_renderer.h
   src/engine/render/render_service.h
     src/engine/render/canvas2d.cpp
   src/engine/render/canvas2d.h
@@ -118,14 +138,18 @@ add_library(engine STATIC
   src/engine/render/post_process.h
   src/engine/render/blur_pass.cpp
   src/engine/render/blur_pass.h
-      src/engine/render/lighting.cpp
+  src/engine/render/lighting.cpp
   src/engine/render/lighting.h
+  src/engine/render/light2d.cpp
+  src/engine/render/light2d.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
   src/engine/render/mesh_data.h
   src/engine/render/material.cpp
   src/engine/render/material.h
   src/engine/render/material_desc.h
+  src/engine/render/canvas_material.cpp
+  src/engine/render/canvas_material.h
   src/engine/render/mesh_instance.cpp
   src/engine/render/mesh_instance.h
   src/engine/render/texture.cpp
@@ -136,6 +160,8 @@ add_library(engine STATIC
   src/engine/render/importer/json_bitmap_font_importer.h
   src/engine/render/importer/json_material_importer.cpp
   src/engine/render/importer/json_material_importer.h
+  src/engine/render/importer/json_canvas_material_importer.cpp
+  src/engine/render/importer/json_canvas_material_importer.h
   src/engine/render/importer/obj_mesh_importer.cpp
   src/engine/render/importer/obj_mesh_importer.h
   src/engine/render/importer/png_texture_importer.cpp
@@ -251,14 +277,10 @@ add_library(engine STATIC
   src/engine/scene/scene_manager.h
 
   src/engine/script/task.h
-  src/engine/script/script_asset.h
-  src/engine/script/commands.h
-  src/engine/script/script_runner.h
+  src/engine/script/script.h
 
-  src/engine/cutscene/cutscene.h
   src/engine/cutscene/cutscene_player.cpp
   src/engine/cutscene/cutscene_player.h
-  src/engine/cutscene/script_cutscene.h
 )
 
 target_include_directories(engine PUBLIC
@@ -387,8 +409,10 @@ add_executable(Celeste-like
   src/game/asset/importer/binary_map_importer.h
   src/game/asset/importer/json_dialogue_importer.cpp
   src/game/asset/importer/json_dialogue_importer.h
-  src/game/asset/importer/json_script_importer.cpp
-  src/game/asset/importer/json_script_importer.h
+  src/game/asset/importer/json_portrait_importer.cpp
+  src/game/asset/importer/json_portrait_importer.h
+  src/game/asset/importer/json_textbox_importer.cpp
+  src/game/asset/importer/json_textbox_importer.h
   src/game/asset/importer/json_animation_importer.cpp
   src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp
@@ -400,6 +424,8 @@ add_executable(Celeste-like
   src/game/asset/animation.cpp
   src/game/asset/animation.h
   src/game/asset/dialogue_asset.h
+  src/game/asset/portrait_asset.h
+  src/game/asset/textbox_asset.h
   src/game/asset/player_frame.h
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
@@ -408,6 +434,8 @@ add_executable(Celeste-like
   src/game/dialogue/dialogue.h
   src/game/dialogue/dialogue_layer.cpp
   src/game/dialogue/dialogue_layer.h
+  src/game/dialogue/portrait_player.cpp
+  src/game/dialogue/portrait_player.h
 
   src/game/cutscene/bird_tutorial_layer.cpp
   src/game/cutscene/bird_tutorial_layer.h
@@ -415,6 +443,8 @@ add_executable(Celeste-like
   src/game/cutscene/cs00_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
+  src/game/cutscene/prologue_ending_layer.cpp
+  src/game/cutscene/prologue_ending_layer.h
 
   src/game/map/level.cpp
   src/game/map/level.h
@@ -427,6 +457,9 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/backdrop_context.h
+  src/game/effect/snow_backdrop.cpp
+  src/game/effect/snow_backdrop.h
   src/game/effect/snowfall.cpp
   src/game/effect/snowfall.h
   src/game/effect/title_overlay.cpp
@@ -470,8 +503,6 @@ add_executable(Celeste-like
   src/game/scene/title/menu_layer.h
   src/game/scene/title/name_entry_panel.cpp
   src/game/scene/title/name_entry_panel.h
-  src/game/scene/title/title_scene.cpp
-  src/game/scene/title/title_scene.h
 
   src/game/overworld/chapter_catalog.cpp
   src/game/overworld/chapter_catalog.h

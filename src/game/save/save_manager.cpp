@@ -4,24 +4,64 @@
 
 namespace celeste::game {
 
+namespace {
+
+SaveSlotState toSlotState(SaveLoadStatus status) {
+  switch (status) {
+  case SaveLoadStatus::Loaded:
+    return SaveSlotState::Ready;
+  case SaveLoadStatus::NotFound:
+    return SaveSlotState::Empty;
+  case SaveLoadStatus::Corrupted:
+    return SaveSlotState::Corrupted;
+  case SaveLoadStatus::UnsupportedVersion:
+    return SaveSlotState::UnsupportedVersion;
+  case SaveLoadStatus::IoError:
+    return SaveSlotState::IoError;
+  }
+
+  return SaveSlotState::Corrupted;
+}
+
+SaveSlotInfo makeSlotInfo(const SaveLoadResult &result) {
+  SaveSlotInfo info;
+  info.state = toSlotState(result.status);
+  info.usedBackup = result.usedBackup;
+  if (result.status != SaveLoadStatus::Loaded)
+    return info;
+
+  const SaveData &save = result.data;
+  info.playerName = save.playerName;
+  info.areaKey =
+      save.currentSession ? save.currentSession->mapKey : save.lastArea;
+  info.totalDeaths = getTotalDeaths(save);
+  info.totalPlayTimeSeconds = getTotalPlayTimeSeconds(save);
+  info.assistMode = save.assistMode;
+  info.variantMode = save.variantMode;
+  return info;
+}
+
+} // namespace
+
 SaveManager::SaveManager(std::filesystem::path directory)
     : store(std::move(directory)) {}
 
-SaveLoadResult SaveManager::inspect(int slot) const {
-  return this->store.load(slot);
+SaveSlotInfo SaveManager::inspect(int slot) const {
+  return makeSlotInfo(this->store.load(slot));
 }
 
-SaveLoadResult SaveManager::load(int slot) {
+SaveSlotInfo SaveManager::load(int slot) {
   SaveLoadResult result = this->store.load(slot);
+  SaveSlotInfo info = makeSlotInfo(result);
   if (result.status != SaveLoadStatus::Loaded) {
     this->activeSlot = -1;
     this->data = SaveData{};
-    return result;
+    return info;
   }
 
-  this->data = result.data;
+  this->data = std::move(result.data);
   this->activeSlot = slot;
-  return result;
+  return info;
 }
 
 void SaveManager::startNew(int slot, const NewSaveSettings &settings) {
@@ -33,7 +73,7 @@ void SaveManager::startNew(int slot, const NewSaveSettings &settings) {
     this->data.playerName = settings.playerName;
   this->data.assistMode = settings.assistMode;
   this->data.variantMode = settings.variantMode;
-  this->data.currentSession = SaveSession{};
+  // 新存档尚未进入区域；进入时由 beginAreaSession/startAreaSession 创建会话。
   this->activeSlot = slot;
 }
 
@@ -49,6 +89,87 @@ bool SaveManager::deleteSlot(int slot) {
     this->data = SaveData{};
   }
   return this->store.remove(slot);
+}
+
+std::string SaveManager::getPlayerName() const {
+  if (this->activeSlot < 0)
+    return {};
+  return this->data.playerName;
+}
+
+std::string SaveManager::getLastArea() const {
+  if (this->activeSlot < 0)
+    return {};
+  return this->data.lastArea;
+}
+
+std::string SaveManager::getActiveAreaKey() const {
+  if (this->activeSlot < 0)
+    return {};
+  return this->getActiveMapKey();
+}
+
+std::optional<SaveSessionInfo> SaveManager::getSession() const {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return std::nullopt;
+
+  const SaveSession &session = *this->data.currentSession;
+  return SaveSessionInfo{session.mapKey, session.level, session.inArea};
+}
+
+bool SaveManager::hasResumableSession() const {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return false;
+
+  const SaveSession &session = *this->data.currentSession;
+  if (!session.inArea)
+    return false;
+
+  const auto it = this->data.maps.find(session.mapKey);
+  return it == this->data.maps.end() || !it->second.completed;
+}
+
+bool SaveManager::isAreaUnlocked(const std::string &mapKey) const {
+  if (this->activeSlot < 0)
+    return false;
+  return this->data.unlockedMaps.contains(mapKey);
+}
+
+SaveAreaStats SaveManager::getAreaStats(const std::string &mapKey) const {
+  SaveAreaStats stats;
+  if (this->activeSlot < 0)
+    return stats;
+
+  const auto it = this->data.maps.find(mapKey);
+  if (it == this->data.maps.end())
+    return stats;
+
+  stats.completed = it->second.completed;
+  stats.deaths = it->second.deaths;
+  stats.playTimeSeconds = it->second.playTimeSeconds;
+  return stats;
+}
+
+bool SaveManager::getFlag(const std::string &flag) const {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return false;
+
+  return this->data.currentSession->flags.contains(flag);
+}
+
+std::set<std::string> SaveManager::getFlags() const {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return {};
+
+  return this->data.currentSession->flags;
+}
+
+void SaveManager::applySettings(bool assistMode, bool variantMode) {
+  if (this->activeSlot < 0)
+    return;
+
+  this->data.assistMode = assistMode;
+  this->data.variantMode = variantMode;
 }
 
 void SaveManager::addPlayTime(double seconds) {
@@ -92,13 +213,6 @@ bool SaveManager::reachCheckpoint(const std::string &level) {
   return this->save();
 }
 
-bool SaveManager::getFlag(const std::string &flag) const {
-  if (this->activeSlot < 0 || !this->data.currentSession)
-    return false;
-
-  return this->data.currentSession->flags.contains(flag);
-}
-
 void SaveManager::setFlag(const std::string &flag) {
   if (this->activeSlot < 0 || !this->data.currentSession)
     return;
@@ -131,6 +245,20 @@ bool SaveManager::startAreaSession(const std::string &mapKey) {
   return true;
 }
 
+void SaveManager::leaveArea() {
+  if (this->activeSlot < 0 || !this->data.currentSession)
+    return;
+
+  this->data.currentSession->inArea = false;
+}
+
+void SaveManager::clearSession() {
+  if (this->activeSlot < 0)
+    return;
+
+  this->data.currentSession.reset();
+}
+
 void SaveManager::completeCurrentArea() {
   if (this->activeSlot < 0)
     return;
@@ -140,14 +268,6 @@ void SaveManager::completeCurrentArea() {
   this->data.lastArea = mapKey;
   if (this->data.currentSession)
     this->data.currentSession->inArea = false;
-}
-
-bool SaveManager::isAreaCompleted() const {
-  if (this->activeSlot < 0)
-    return false;
-
-  const auto it = this->data.maps.find(this->getActiveMapKey());
-  return it != this->data.maps.end() && it->second.completed;
 }
 
 const std::string &SaveManager::getActiveMapKey() const {

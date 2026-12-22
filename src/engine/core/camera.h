@@ -31,6 +31,9 @@ public:
 
   void snapTo(const math::Vec2 &focus, const math::Vec2 &offset);
 
+  // 直接设置相机位置，用于过场镜头，不受 bounds 裁剪。
+  void setPosition(const math::Vec2 &position);
+
   void transition(const math::Vec2 &focus, const math::Vec2 &offset, float duration);
 
   void update(float frameDelta, const math::Vec2 &focus, const math::Vec2 &offset);

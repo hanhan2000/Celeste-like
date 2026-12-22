@@ -156,7 +156,7 @@ public:
 
   SceneLayerStack &getLayers();
 
-  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene);
+  bool playCutscene(std::unique_ptr<script::Script> script);
 
   void skipCutscene();
 

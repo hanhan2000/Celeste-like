@@ -1,14 +1,15 @@
 #pragma once
 
-#include "engine/cutscene/cutscene.h"
-#include "engine/script/task.h"
+#include "engine/script/script.h"
+
+#include <memory>
 
 namespace celeste::core {
 class Time;
 }
 
-namespace celeste::scene {
-class Scene;
+namespace celeste::effect {
+class ScreenEffects;
 }
 
 namespace celeste::game {
@@ -16,25 +17,39 @@ namespace celeste::game {
 class BirdNPC;
 class BirdTutorialLayer;
 class Bridge;
+class GameScene;
+class HiresSnow;
 class Player;
+class PrologueEndingLayer;
+class TitleOverlay;
 
-class Cs00Ending : public cutscene::Cutscene {
+class Cs00Ending final : public script::Script {
 private:
   Player &player;
   BirdNPC &bird;
   Bridge *bridge;
   core::Time &time;
-  scene::Scene *scene;
+  GameScene &scene;
 
   BirdTutorialLayer *tutorial = nullptr;
   bool tutorialOpen = false;
 
+  PrologueEndingLayer *endingLayer = nullptr;
+  bool endingLayerOpen = false;
+  std::unique_ptr<effect::ScreenEffects> endingEffects;
+  HiresSnow *endingSnow = nullptr;
+  TitleOverlay *endingOverlay = nullptr;
+
   script::Task runTutorial();
+  script::Task runEndingSequence();
+  void startEndingPresentation();
+  void stopEndingPresentation();
   void closeTutorial();
 
 public:
   Cs00Ending(Player &player, BirdNPC &bird, Bridge *bridge,
-             core::Time &time);
+             core::Time &time, GameScene &scene);
+  ~Cs00Ending() override;
 
   script::Task run() override;
   void onEnd(bool skipped) override;

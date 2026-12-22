@@ -41,6 +41,12 @@ void Camera2D::snapTo(const Vec2 &focus, const Vec2 &offset) {
   this->previousPosition = this->position;
 }
 
+void Camera2D::setPosition(const Vec2 &position) {
+  this->cameraTransition.stop();
+  this->position = position;
+  this->previousPosition = position;
+}
+
 Vec2 Camera2D::getFollowPosition(const Vec2 &focus,
                                  const Vec2 &offset) const {
   const Vec2 target = focus + offset;

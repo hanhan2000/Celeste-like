@@ -12,8 +12,7 @@
 
 namespace celeste::game {
 
-Dialogue::Dialogue(scene::Scene &scene, std::string catalogPath)
-    : scene(scene), catalogPath(std::move(catalogPath)) {}
+Dialogue::Dialogue(scene::Scene &scene) : scene(scene) {}
 
 DialogueLayer *Dialogue::open(DialogueScript script,
                               DialogueTriggerHandler onTrigger) {
@@ -48,13 +47,14 @@ void Dialogue::close() {
   this->active = layer;
 }
 
-script::Task Dialogue::say(const std::string &key,
+script::Task Dialogue::say(const std::string &catalogPath,
+                           const std::string &key,
                            DialogueTriggerHandler onTrigger) {
   if (this->active != nullptr)
     co_return;
 
   DialogueAsset *asset =
-      this->scene.getAssets().load<DialogueAsset>(this->catalogPath);
+      this->scene.getAssets().load<DialogueAsset>(catalogPath);
   if (asset == nullptr)
     co_return;
 

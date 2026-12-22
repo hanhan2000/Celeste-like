@@ -70,6 +70,9 @@ public:
   // 创建并加载新层，在下一个安全提交点替换当前栈顶层。
   bool replace(SceneLayerFactory factory);
 
+  // 在下一个安全提交点移除指定层（不要求是栈顶，用于退场层与入场层重叠）。
+  bool remove(SceneLayer *layer);
+
   // 在下一个安全提交点弹出栈顶层。
   bool pop();
 

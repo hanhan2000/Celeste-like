@@ -7,6 +7,7 @@
 #include "engine/physics/character2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/color.h"
+#include "engine/render/light2d.h"
 #include "engine/render/texture.h"
 #include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
@@ -187,6 +188,8 @@ private:
 
   PlayerFlash flash;
 
+  render::PointLight2D light;
+
   math::Vec2 renderPosition;
 
   math::Vec2 scale{1.0f, 1.0f};
@@ -249,6 +252,8 @@ public:
 
   bool isDead() const { return this->dead; }
   bool isFrozen() const { return this->frozen; }
+
+  render::PointLight2D &getLight() { return this->light; }
 
   void setFrozen(bool value);
 

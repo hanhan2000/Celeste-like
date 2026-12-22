@@ -11,8 +11,8 @@
 #include "game/entity/npc00_granny_state.h"
 #include "game/entity/player.h"
 #include "game/map/level.h"
-#include "game/render/depth.h"
 #include "game/render/camera_zoom.h"
+#include "game/render/depth.h"
 #include "game/save/save_manager.h"
 
 #include <cmath>
@@ -116,12 +116,12 @@ void NPC00Granny::update(float dt) {
   if (std::abs(playerState.getFoot().getY() - this->getY()) >= 4.0f)
     return;
 
-  CameraZoom *zoom = scene->getService<CameraZoom>();
-  if (zoom == nullptr)
+  CameraZoom *camera = scene->getService<CameraZoom>();
+  if (camera == nullptr)
     return;
 
   if (!scene->playCutscene(std::make_unique<Cs00Granny>(
-          *player, *this, *this->dialogue, *zoom)))
+          *player, *this, *this->dialogue, *camera)))
     return;
 
   this->talking = true;

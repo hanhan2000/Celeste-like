@@ -1,20 +1,21 @@
 #pragma once
 
-#include "game/dialogue/dialogue.h"
+#include "engine/animation/wiggler.h"
 #include "game/asset/dialogue_asset.h"
+#include "game/asset/textbox_asset.h"
+#include "game/dialogue/dialogue.h"
+#include "game/dialogue/portrait_player.h"
 
 #include "engine/script/task.h"
 #include "engine/scene/scene_layer.h"
 
 #include <cstddef>
 #include <string>
-#include <unordered_map>
 #include <variant>
 #include <vector>
 
 namespace celeste::render {
 class BitmapFont;
-class Texture;
 } // namespace celeste::render
 
 namespace celeste::game {
@@ -25,20 +26,13 @@ private:
 
   struct Page {
     std::string speaker;
+    DialoguePortrait portrait;
     std::vector<std::string> lines;
     std::size_t characterCount = 0;
   };
 
-  struct BoxStyle {
-    render::Texture *texture = nullptr;
-    float frameWidth = 0.0f;
-    float frameHeight = 0.0f;
-    float offsetX = 0.0f;
-    float offsetY = 0.0f;
-  };
-
   struct Trigger {
-    int index = 0;
+    std::string id;
     bool silent = false;
   };
 
@@ -48,7 +42,6 @@ private:
   DialogueTriggerHandler onTrigger;
   std::vector<Item> items;
   DialogueAnchor anchor = DialogueAnchor::Top;
-  std::unordered_map<std::string, BoxStyle> boxes;
 
   std::size_t index = 0;
   const Page *visiblePage = nullptr;
@@ -60,10 +53,29 @@ private:
   render::BitmapFont *font = nullptr;
   float visibleChars = 0.0f;
 
+  TextboxAsset *textboxes = nullptr;
+  PortraitAsset *portraits = nullptr;
+  PortraitPlayer portraitPlayer;
+  DialoguePortrait currentPortrait;
+  animation::Wiggler portraitWiggle;
+  bool portraitTyping = false;
+  bool portraitBegin = false;
+
+  float lineHeight = 0.0f;
+  float innerTextPadding = 0.0f;
+  float maxLineWidth = 0.0f;
+  float maxLineWidthNoPortrait = 0.0f;
+  int linesPerPage = 0;
+
   void buildItems();
   void addPage(Page page);
   void advance();
   void confirm();
+  void applyPortrait(const DialoguePortrait &portrait);
+  bool playPortraitAnimation(const char *prefix, bool restart);
+  void syncPortraitAnimation();
+  void updatePortraitAnimation(float dt);
+  void drawPortrait(render::Canvas2D &canvas, float boxX, float boxY) const;
 
 public:
   DialogueLayer(DialogueScript script, DialogueTriggerHandler onTrigger);

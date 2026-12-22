@@ -141,6 +141,24 @@ void RenderCore::applyResourceCommand(RenderCommand &command) {
         [id](RenderCore &core) { core.resources.destroyMaterial(id); });
     return;
   }
+  if (auto *registration =
+          std::get_if<RegisterViewRendererCommand>(&command)) {
+    this->frameRenderer.registerViewRenderer(
+        registration->id, registration->name,
+        std::move(registration->factory));
+    return;
+  }
+  if (auto *registration =
+          std::get_if<RegisterRenderPipelineCommand>(&command)) {
+    this->frameRenderer.registerRenderPipeline(
+        registration->id, registration->name,
+        std::move(registration->factory));
+    return;
+  }
+  if (auto *set = std::get_if<SetRenderPipelineCommand>(&command)) {
+    this->frameRenderer.setRenderPipeline(set->pipeline);
+    return;
+  }
 }
 
 void RenderCore::retireFrame(std::uint64_t serial) {

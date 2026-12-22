@@ -58,6 +58,7 @@ private:
   std::function<void()> enterHandler;
   std::function<void()> cancelHandler;
   std::function<void(const char *)> soundHandler;
+  std::function<void()> leaveHandler;
 
   void configureAnimation(std::size_t index);
   void playSound(const char *path) const;

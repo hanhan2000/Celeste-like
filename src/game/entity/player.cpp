@@ -216,6 +216,14 @@ Player::Player() {
 
   this->renderPosition = this->body->getPosition();
 
+  this->light.setColor(Color::WHITE);
+  this->light.setIntensity(0.0f);
+  this->light.setStartRadius(32.0f);
+  this->light.setEndRadius(64.0f);
+  this->light.setBlendMode(LightBlendMode::Add);
+  this->light.setCastShadows(true);
+  this->light.setShadowMode(LightShadowMode::Soft);
+
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
   this->stamina = this->getAttribute().getClimbMaxStamina();
@@ -321,6 +329,7 @@ void Player::onAttach() {
   PhysicsWorld2D &world = scene->getPhysicsSpace().getWorld2D();
   this->physics = &world;
   this->controller.attach(world, *this->body);
+  this->light.attach(scene->getCanvasSpace());
 
   AssetScope &assets = scene->getAssets();
 
@@ -816,6 +825,11 @@ void Player::present(float alpha) {
   const AABB2D bounds = this->body->getBounds();
   this->renderPosition = this->body->getRenderPosition(alpha) +
                          (bounds.min - this->body->getPosition());
+
+  this->light.setPosition(
+      this->getRenderFoot() +
+      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f});
+  this->light.setVisible(this->isVisible());
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)

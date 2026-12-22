@@ -135,7 +135,7 @@ void ScreenDistortionPass::destroy() {
 
 void ScreenDistortionPass::recordDisplacement(
     rhi::CommandList &commandList, const RenderTargetRef &target,
-    const View2D &view, bool pixelSnap,
+    const View2D &rasterView, const math::Vec2 &pixelSize,
     const std::vector<ScreenDistortionBurst> &bursts) const {
   if (!this->displacementPipeline || !target.handle)
     return;
@@ -148,12 +148,8 @@ void ScreenDistortionPass::recordDisplacement(
   clear.a = 1.0f;
   commandList.beginRenderTarget(target.handle, clear);
 
-  const float viewWidth = std::max(view.size.getX(), 1.0f);
-  const float viewHeight = std::max(view.size.getY(), 1.0f);
-  const View2D snapped = snapView2D(
-      view, pixelSnap, static_cast<float>(target.width) / viewWidth);
-  const float scaleX = static_cast<float>(target.width) / viewWidth;
-  const float scaleY = static_cast<float>(target.height) / viewHeight;
+  const float scaleX = 1.0f / std::max(pixelSize.getX(), 0.000001f);
+  const float scaleY = 1.0f / std::max(pixelSize.getY(), 0.000001f);
 
   std::vector<BurstVertex> vertices;
   const std::size_t count =
@@ -166,9 +162,9 @@ void ScreenDistortionPass::recordDisplacement(
       continue;
 
     const float centerX =
-        (burst.center.getX() - snapped.position.getX()) * scaleX;
+        (burst.center.getX() - rasterView.position.getX()) * scaleX;
     const float centerY =
-        (burst.center.getY() - snapped.position.getY()) * scaleY;
+        (burst.center.getY() - rasterView.position.getY()) * scaleY;
     const float radiusX = burst.radius * scaleX;
     const float radiusY = burst.radius * scaleY;
     const float left = centerX - radiusX;

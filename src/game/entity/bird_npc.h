@@ -20,7 +20,7 @@ struct EntityData;
 
 enum class BirdAnimation { Fall, Fly, Idle, Peck, Croak };
 
-enum class BirdSound { In, Land, Peck, Squawk };
+enum class BirdSound { In, Land, Peck, Squawk, Startle };
 
 class BirdNPC : public entity::Entity2D {
 private:
@@ -38,17 +38,21 @@ private:
   audio::AudioClip *landSound = nullptr;
   audio::AudioClip *peckSound = nullptr;
   audio::AudioClip *squawkSound = nullptr;
+  audio::AudioClip *startleSound = nullptr;
 
   math::Vec2 startPosition;
 
   bool facingLeft = true;
   bool triggered = false;
+  bool fleeing = false;
+  math::Vec2 fleeVelocity;
   int lastFrameIndex = -1;
   bool squawkPlayed = false;
   BirdAnimation currentAnimation = BirdAnimation::Idle;
   float delay = 1.0f;
 
   void updateDashingTutorial(Player &player);
+  void updateFleeing(float dt);
   void updateAnimationEvents();
   void updateAnimationCompletion();
 
@@ -64,6 +68,7 @@ public:
 
   void play(BirdAnimation animation);
   void playSound(BirdSound sound);
+  void startleAndFlyAway();
 
   bool hasCawed() const { return this->squawkPlayed; }
 

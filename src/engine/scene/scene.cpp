@@ -4,6 +4,7 @@
 #include "engine/render/material.h"
 #include "engine/render/mesh.h"
 #include "engine/render/mesh_instance.h"
+#include "engine/render/view_raster.h"
 #include "engine/scene/scene_manager.h"
 
 #include <utility>
@@ -100,33 +101,29 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
     ViewPacket viewPacket;
     viewPacket.worldIndex = worldIndex;
     viewPacket.viewport = view.viewport;
-    viewPacket.renderMode = view.renderMode;
-    viewPacket.renderScale = view.renderScale;
     viewPacket.view2D = renderView;
     viewPacket.view3D = view.view3D;
     viewPacket.zoom = renderZoom;
-    viewPacket.background = view.background;
+    viewPacket.data = view.data;
 
-    if (view.layers.empty()) {
-      ViewLayerPacket fallback;
-      fallback.scene3D = view.settings.render3D;
-      if (!fallback.scene3D &&
-          this->defaultRenderLayer >= 0 &&
-          static_cast<std::size_t>(this->defaultRenderLayer) <
-              this->renderLayers.size()) {
-        extractCanvasSpace(
-            this->renderLayers[this->defaultRenderLayer]->getCanvasSpace(),
-            renderView, view.viewport.pixelSnap, fallback.canvas);
-      }
-      viewPacket.layers.push_back(std::move(fallback));
-    } else {
-      for (const ViewLayer &layer : view.layers) {
+    for (const RenderGroup &group : view.groups) {
+      RenderGroupPacket groupPacket;
+      groupPacket.presentation = group.presentation;
+      groupPacket.renderer = group.renderer;
+      groupPacket.effects = group.effects;
+      groupPacket.data = group.data;
+
+      const ViewRaster raster =
+          resolveViewRaster(view, group, renderView);
+
+      for (const ViewLayer &layer : group.layers) {
         ViewLayerPacket layerPacket;
         layerPacket.postProcess = layer.postProcess;
+        layerPacket.data = layer.data;
 
         if (layer.source == ViewLayerSource::Scene3D) {
           layerPacket.scene3D = true;
-          viewPacket.layers.push_back(std::move(layerPacket));
+          groupPacket.layers.push_back(std::move(layerPacket));
           continue;
         }
 
@@ -140,10 +137,14 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
         if (!renderLayer.isVisible())
           continue;
 
-        extractCanvasSpace(renderLayer.getCanvasSpace(), renderView,
-                           view.viewport.pixelSnap, layerPacket.canvas);
-        viewPacket.layers.push_back(std::move(layerPacket));
+        extractCanvasSpace(renderLayer.getCanvasSpace(),
+                           raster.extractionView,
+                           group.presentation.pixelSnap, layerPacket.canvas);
+        layerPacket.lighting2D = renderLayer.getCanvasSpace().getLighting();
+        groupPacket.layers.push_back(std::move(layerPacket));
       }
+
+      viewPacket.groups.push_back(std::move(groupPacket));
     }
 
     packet.views.push_back(std::move(viewPacket));
@@ -205,8 +206,8 @@ cutscene::CutscenePlayer &Scene::getCutscenePlayer() {
   return *this->cutscenePlayer;
 }
 
-bool Scene::playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
-  return this->getCutscenePlayer().play(std::move(cutscene));
+bool Scene::playCutscene(std::unique_ptr<script::Script> script) {
+  return this->getCutscenePlayer().play(std::move(script));
 }
 
 void Scene::skipCutscene() {

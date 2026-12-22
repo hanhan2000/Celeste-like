@@ -26,6 +26,9 @@ public:
 
   virtual void onExit() {}
 
+  // 退场中的层被上层覆盖时仍需要 update（用于转场重叠）。
+  virtual bool isExiting() const { return false; }
+
   virtual void update(double dt) = 0;
 
   virtual void draw(render::Canvas2D &canvas) const = 0;

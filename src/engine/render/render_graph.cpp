@@ -5,7 +5,6 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <functional>
 #include <queue>
 #include <utility>
 
@@ -31,17 +30,12 @@ RenderGraph::PassBuilder::write(TextureHandle texture,
   return *this;
 }
 
-RenderGraph::PassBuilder &
-RenderGraph::PassBuilder::execute(
-    std::function<void(RenderPassContext &)> execute) {
-  this->graph->passes[this->pass].execute = std::move(execute);
-  return *this;
-}
-
 RenderTargetRef &
 RenderPassContext::getTarget(RenderGraph::TextureHandle handle) const {
   return this->graph->resolve(handle);
 }
+
+RenderGraph::~RenderGraph() = default;
 
 void RenderGraph::beginFrame(rhi::RenderDevice &device, RenderTargetPool &pool,
                              std::uint64_t frameSerial) {
@@ -81,12 +75,19 @@ RenderGraph::createTexture(const TextureDesc &desc) {
   return handle;
 }
 
-RenderGraph::PassBuilder RenderGraph::addPass(std::string_view name) {
+void RenderGraph::addPass(std::string_view name,
+                          std::unique_ptr<RenderPass> renderPass) {
+  if (renderPass == nullptr)
+    return;
+
   const std::uint32_t index = static_cast<std::uint32_t>(this->passes.size());
   Pass pass;
   pass.name = std::string(name);
+  pass.renderPass = std::move(renderPass);
   this->passes.push_back(std::move(pass));
-  return PassBuilder(*this, index);
+
+  PassBuilder builder(*this, index);
+  this->passes[index].renderPass->declare(builder);
 }
 
 void RenderGraph::buildDependencies() {
@@ -374,9 +375,9 @@ void RenderGraph::execute(rhi::CommandList &commandList,
       this->transition(resource.physical, use.state, commandList);
     }
 
-    if (pass.execute != nullptr) {
+    if (pass.renderPass != nullptr) {
       RenderPassContext context(commandList, *this, framePacket);
-      pass.execute(context);
+      pass.renderPass->execute(context);
     }
   }
 }

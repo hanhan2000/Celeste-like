@@ -162,13 +162,17 @@ bool Renderer3D::computeLightSpace(FrameData &frame) const {
   return true;
 }
 
-bool Renderer3D::prepareFrame(const ViewPacket &view, const WorldPacket &world,
+bool Renderer3D::prepareFrame(const ViewPacket &view,
+                              const RenderGroupPacket &group,
+                              const WorldPacket &world,
                               const RenderResourceManager &resources,
                               std::uint32_t frameSlot, FrameData &out) const {
   out = FrameData{};
   out.view = view.view3D;
   out.lighting = world.lighting;
-  out.background = view.background;
+  out.background = {group.presentation.background.x,
+                    group.presentation.background.y,
+                    group.presentation.background.z};
   out.frameSlot = frameSlot;
   out.items.reserve(world.meshes.size());
 

@@ -152,6 +152,7 @@ private:
   const render::Subtexture *xSprite = nullptr;
 
   FileSelectCallbacks callbacks;
+  std::function<void()> leaveHandler;
 
   void playSound(const char *path) const;
   bool canAcceptInput() const;
@@ -193,14 +194,24 @@ private:
   void drawDeleteConfirmation(render::Canvas2D &canvas) const;
 
 public:
+  enum class LeaveDirection {
+    Left,
+    Right,
+  };
+
   explicit FileSelectLayer(FileSelectCallbacks callbacks);
   ~FileSelectLayer() override;
+
+  // 滑出全部存档槽位（0.25s，槽位间 0.02s 错开），结束后触发 onFinished。
+  void leave(LeaveDirection direction, std::function<void()> onFinished);
 
   bool onLoad(scene::SceneLayerContext &context) override;
 
   void onEnter() override;
 
   void update(double dt) override;
+
+  bool isExiting() const override { return this->state == State::Leaving; }
 
   void draw(render::Canvas2D &canvas) const override;
 };

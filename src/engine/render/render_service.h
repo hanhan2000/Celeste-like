@@ -1,7 +1,9 @@
 #pragma once
 
 #include "engine/render/render_frame.h"
+#include "engine/render/render_pipeline.h"
 #include "engine/render/render_resource_api.h"
+#include "engine/render/view_renderer.h"
 #include "engine/service/service.h"
 
 #include <atomic>
@@ -24,6 +26,8 @@ private:
   std::atomic<std::uint32_t> nextTextureId{1};
   std::atomic<std::uint32_t> nextMeshId{1};
   std::atomic<std::uint32_t> nextMaterialId{1};
+  std::atomic<std::uint32_t> nextViewRendererId{1};
+  std::atomic<std::uint32_t> nextRenderPipelineId{1};
 
   int lastFrameBufferWidth = 0;
   int lastFrameBufferHeight = 0;
@@ -49,6 +53,14 @@ public:
 
   MaterialResourceId createMaterial(MaterialResourceDesc desc) override;
   void releaseMaterial(MaterialResourceId resource) override;
+
+  ViewRendererId registerViewRenderer(std::string name,
+                                      ViewRendererDesc desc);
+  ViewRendererId registerViewRenderer(std::string name,
+                                      ViewRendererFactory factory);
+  RenderPipelineId registerRenderPipeline(std::string name,
+                                          RenderPipelineFactory factory);
+  void setRenderPipeline(RenderPipelineId pipeline);
 
   // 返回时该帧已经完成呈现。
   void submitFrameAndWait(RenderFramePacket packet);

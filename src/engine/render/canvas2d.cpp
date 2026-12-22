@@ -2,6 +2,7 @@
 
 #include "engine/render/bitmap_font.h"
 #include "engine/render/canvas_item.h"
+#include "engine/render/canvas_material.h"
 #include "engine/render/texture.h"
 
 #include <cmath>
@@ -68,6 +69,9 @@ CanvasDrawCommand Canvas2D::makeCommand(TextureResourceId texture,
       .topLevel = this->currentTopLevel,
       .clipEnabled = this->currentClipEnabled,
       .clip = this->currentClip,
+      .materialVertexPath = this->currentMaterialVertexPath,
+      .materialFragmentPath = this->currentMaterialFragmentPath,
+      .materialParams = this->currentMaterialParams,
   };
 }
 
@@ -103,6 +107,16 @@ void Canvas2D::beginItem(const CanvasItem &item) {
       this->currentClipEnabled ? item.getClipRect() : ClipRect{};
   this->currentSilhouette = false;
   this->currentSnapToRenderTarget = item.isSnapToRenderTarget();
+  this->currentMaterialVertexPath.clear();
+  this->currentMaterialFragmentPath.clear();
+  this->currentMaterialParams.fill(0.0f);
+
+  const CanvasMaterial *material = item.getMaterial();
+  if (material != nullptr) {
+    this->currentMaterialVertexPath = material->getVertexPath();
+    this->currentMaterialFragmentPath = material->getFragmentPath();
+    this->currentMaterialParams = item.getMaterialParams();
+  }
 }
 
 void Canvas2D::endItem() {

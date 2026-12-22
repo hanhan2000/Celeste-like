@@ -14,6 +14,7 @@
 #include "game/entity/player.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
+#include "game/scene/scene.h"
 
 #include <cmath>
 #include <memory>
@@ -40,6 +41,8 @@ constexpr const char *LAND_SOUND_PATH =
 constexpr const char *PECK_SOUND_PATH = "audio/sfx/world/bird_peck.ogg";
 constexpr const char *SQUAWK_SOUND_PATH =
     "audio/sfx/world/bird_squawk.ogg";
+constexpr const char *STARTLE_SOUND_PATH =
+    "audio/sfx/world/bird_startle.ogg";
 
 constexpr int RENDER_OFFSET = 2500;
 constexpr float BIRD_SFX_VOLUME = 0.5f;
@@ -49,6 +52,10 @@ constexpr float TRIGGER_ABOVE_Y = 20.0f;
 // 项目里桥面和鸟的落脚点都在 y=40，按脚底坐标取地面附近窗口
 constexpr float TRIGGER_BELOW_Y = 4.0f;
 constexpr float START_OFFSET_X = 32.0f;
+constexpr float FLEE_START_SPEED_X = 20.0f;
+constexpr float FLEE_START_SPEED_Y = -40.0f;
+constexpr float FLEE_ACCELERATION_X = 140.0f;
+constexpr float FLEE_ACCELERATION_Y = -120.0f;
 
 // 对应原版 BirdNPC.OnFrameChange / Caw 的帧触发点
 constexpr int PECK_SOUND_FRAME = 6;
@@ -90,6 +97,7 @@ void BirdNPC::onAttach() {
   this->landSound = assets.load<AudioClip>(LAND_SOUND_PATH);
   this->peckSound = assets.load<AudioClip>(PECK_SOUND_PATH);
   this->squawkSound = assets.load<AudioClip>(SQUAWK_SOUND_PATH);
+  this->startleSound = assets.load<AudioClip>(STARTLE_SOUND_PATH);
 
   this->play(BirdAnimation::Idle);
   this->getTransform().setPosition(
@@ -98,6 +106,11 @@ void BirdNPC::onAttach() {
 }
 
 void BirdNPC::update(float dt) {
+  if (this->fleeing) {
+    this->updateFleeing(dt);
+    return;
+  }
+
   Scene *scene = this->getScene();
   if (scene == nullptr)
     return;
@@ -115,6 +128,22 @@ void BirdNPC::update(float dt) {
     return;
 
   this->updateDashingTutorial(*player);
+}
+
+void BirdNPC::updateFleeing(float dt) {
+  const float direction = this->facingLeft ? -1.0f : 1.0f;
+  this->fleeVelocity.setX(this->fleeVelocity.getX() +
+                          direction * FLEE_ACCELERATION_X * dt);
+  this->fleeVelocity.setY(this->fleeVelocity.getY() +
+                          FLEE_ACCELERATION_Y * dt);
+  this->setPosition(this->getPosition() + this->fleeVelocity * dt);
+
+  const float levelTop = static_cast<float>(this->level.getAsset().getY());
+  if (this->getY() > levelTop)
+    return;
+
+  this->fleeing = false;
+  this->setVisible(false);
 }
 
 void BirdNPC::updateVisuals(float dt) {
@@ -142,9 +171,13 @@ void BirdNPC::updateDashingTutorial(Player &player) {
   if (time == nullptr)
     return;
 
+  GameScene *gameScene = dynamic_cast<GameScene *>(scene);
+  if (gameScene == nullptr)
+    return;
+
   Bridge *bridge = scene->findFirst<Bridge>();
   if (!scene->playCutscene(std::make_unique<Cs00Ending>(
-          player, *this, bridge, *time)))
+          player, *this, bridge, *time, *gameScene)))
     return;
 
   this->triggered = true;
@@ -234,12 +267,27 @@ void BirdNPC::playSound(BirdSound sound) {
   case BirdSound::Squawk:
     clip = this->squawkSound;
     break;
+  case BirdSound::Startle:
+    clip = this->startleSound;
+    break;
   }
 
   if (clip == nullptr)
     return;
 
   audio->play(*clip, AudioPlayOptions{.volume = BIRD_SFX_VOLUME});
+}
+
+void BirdNPC::startleAndFlyAway() {
+  if (this->fleeing)
+    return;
+
+  this->facingLeft = !this->facingLeft;
+  const float direction = this->facingLeft ? -1.0f : 1.0f;
+  this->fleeVelocity = {direction * FLEE_START_SPEED_X, FLEE_START_SPEED_Y};
+  this->playSound(BirdSound::Startle);
+  this->play(BirdAnimation::Fly);
+  this->fleeing = true;
 }
 
 void BirdNPC::setPosition(const Vec2 &position) {

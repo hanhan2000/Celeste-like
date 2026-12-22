@@ -2,6 +2,7 @@
 
 #include "engine/entity/entity2d.h"
 #include "engine/physics/body2d.h"
+#include "engine/render/light2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/map/surface.h"
@@ -31,6 +32,8 @@ private:
   std::vector<entity::Entity2D *> entities;
 
   physics::Body2D terrainBody;
+
+  render::LightOccluder2D lightOccluder;
 
   math::Vec2 respawnPoint;
 

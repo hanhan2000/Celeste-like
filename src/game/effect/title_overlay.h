@@ -17,11 +17,14 @@ class TitleOverlay : public effect::ScreenEffect {
 private:
   render::Texture *overlay = nullptr;
   float timer = 0.0f;
+  float alpha = 1.0f;
 
 public:
   TitleOverlay();
 
   bool open(asset::AssetScope &assets) override;
+
+  void setAlpha(float value);
 
   void update(double dt) override;
 

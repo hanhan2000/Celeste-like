@@ -1,8 +1,7 @@
 #pragma once
 
-#include "engine/cutscene/cutscene.h"
 #include "engine/input/input_router.h"
-#include "engine/script/task.h"
+#include "engine/script/script.h"
 
 #include <memory>
 #include <optional>
@@ -13,7 +12,7 @@ namespace celeste::cutscene {
 class CutscenePlayer {
 private:
   struct Active {
-    std::unique_ptr<Cutscene> cutscene;
+    std::unique_ptr<script::Script> script;
     script::Task task;
     std::optional<input::InputRouter::Barrier> inputBarrier;
   };
@@ -31,7 +30,7 @@ public:
   CutscenePlayer(const CutscenePlayer &) = delete;
   CutscenePlayer &operator=(const CutscenePlayer &) = delete;
 
-  bool play(std::unique_ptr<Cutscene> cutscene);
+  bool play(std::unique_ptr<script::Script> script);
   void skip();
   void update(float dt);
 

@@ -30,14 +30,14 @@ private:
 
   void switchTrack(std::string &currentPath, audio::AudioHandle &handle,
                    const char *path, float volume, float fadeInSeconds,
-                   float fadeOutSeconds, audio::AudioGroup group);
+                   float fadeOutSeconds, audio::AudioGroup group, bool loop);
 
 public:
   bool initialize(service::ServiceHost &host) override;
   void shutdown() override;
 
   void setMusic(const char *path, float volume, float fadeInSeconds = 0.0f,
-                float fadeOutSeconds = 0.4f);
+                float fadeOutSeconds = 0.4f, bool loop = true);
   void setAmbience(const char *path, float volume, float fadeInSeconds = 0.0f,
                    float fadeOutSeconds = 0.4f);
   void stopMusic(float fadeOutSeconds);

@@ -12,7 +12,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace celeste::rhi {
@@ -61,6 +63,15 @@ private:
     int depth = 0;
     bool silhouette = false;
     ClipState clip;
+    rhi::PipelineHandle customPipeline;
+    std::array<float, 4> materialParams{};
+  };
+
+  struct CustomMaterialPipeline {
+    Shader shader;
+    rhi::PipelineHandle alphaPipeline;
+    rhi::PipelineHandle additivePipeline;
+    bool valid = false;
   };
 
   static constexpr std::size_t MAX_VERTICES = 16384;
@@ -68,6 +79,7 @@ private:
 
   rhi::RenderDevice *device = nullptr;
   rhi::PipelineHandle alphaPipeline;
+  rhi::PipelineHandle premultipliedPipeline;
   rhi::PipelineHandle additivePipeline;
   rhi::PipelineHandle silhouettePipeline;
   std::array<rhi::BufferHandle, MAX_FRAMES_IN_FLIGHT> vertexBuffers{};
@@ -77,9 +89,16 @@ private:
   Shader shader;
   Shader silhouetteShader;
 
+  std::unordered_map<std::string, std::unique_ptr<CustomMaterialPipeline>>
+      customMaterials;
+
   std::vector<GpuVertex2D> vertices;
   std::vector<std::uint32_t> indices;
   std::vector<Batch2D> batches;
+
+  rhi::PipelineHandle getCustomMaterialPipeline(
+      const std::string &vertexPath, const std::string &fragmentPath,
+      BlendMode blendMode);
 
   void resetBatchState();
   void flushBatchChunk(rhi::CommandList &commandList,
@@ -104,7 +123,8 @@ public:
                           const RenderTargetRef &target,
                           const PixelRect &destination, float u0, float v0,
                           float u1, float v1, int targetWidth, int targetHeight,
-                          std::uint32_t frameSlot);
+                          std::uint32_t frameSlot,
+                          rhi::BlendMode blendMode = rhi::BlendMode::Alpha);
 };
 
 } // namespace celeste::render
