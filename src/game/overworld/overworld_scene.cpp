@@ -14,6 +14,7 @@
 #include "game/effect/snowfall.h"
 #include "game/effect/title_overlay.h"
 #include "game/overworld/chapter_select_layer.h"
+#include "game/save/save.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/scene.h"
@@ -228,9 +229,10 @@ void OverworldScene::present(const core::FrameInfo &frame) {
 
 int OverworldScene::findInitialIndex() {
   SaveManager *saves = this->getService<SaveManager>();
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
   std::string mapKey = DEFAULT_MAP_ID;
-  if (saves != nullptr && saves->isActive())
-    mapKey = saves->getActiveAreaKey();
+  if (save != nullptr)
+    mapKey = save->getProgress().getCurrentAreaKey();
 
   const std::vector<ChapterData> &list = this->chapters.getChapters();
   int index = this->chapters.indexOfMapKey(mapKey);
@@ -272,21 +274,23 @@ bool OverworldScene::isAreaUnlocked(int areaId) {
     return false;
 
   SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
+  if (save == nullptr)
     return false;
-  return saves->isAreaUnlocked(chapter->mapKey);
+  return save->getProgress().isAreaUnlocked(chapter->mapKey);
 }
 
 bool OverworldScene::isFirstChapterCompleted() {
   SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
+  if (save == nullptr)
     return false;
 
   const std::vector<ChapterData> &list = this->chapters.getChapters();
   if (list.empty())
     return false;
 
-  return saves->getAreaStats(list.front().mapKey).completed;
+  return save->getProgress().getAreaProgress(list.front().mapKey).completed;
 }
 
 std::unique_ptr<SceneLayer> OverworldScene::createLogoLayer(bool animateEnter) {
@@ -318,11 +322,11 @@ std::unique_ptr<SceneLayer> OverworldScene::createFileSelectLayer() {
             if (saves == nullptr)
               return slot;
 
-            const SaveSlotInfo result = saves->inspect(index);
+            const SaveSlotSummary result = saves->inspectSlot(index);
             if (result.state == SaveSlotState::Empty)
               return slot;
 
-            if (result.state != SaveSlotState::Ready) {
+            if (result.state != SaveSlotState::Valid) {
               slot.status = FileSelectSlot::Status::Corrupted;
               return slot;
             }
@@ -362,11 +366,12 @@ std::unique_ptr<SceneLayer> OverworldScene::createChapterLayer() {
       return stats;
 
     SaveManager *saves = this->getService<SaveManager>();
-    if (saves == nullptr || !saves->isActive())
+    Save *save = saves != nullptr ? saves->getActive() : nullptr;
+    if (save == nullptr)
       return stats;
 
-    const SaveAreaStats area =
-        saves->getAreaStats(list[static_cast<std::size_t>(index)].mapKey);
+    const SaveAreaProgress area = save->getProgress().getAreaProgress(
+        list[static_cast<std::size_t>(index)].mapKey);
     stats.deaths = area.deaths;
     stats.playTimeSeconds = area.playTimeSeconds;
     stats.completed = area.completed;
@@ -460,19 +465,30 @@ bool OverworldScene::startGame(int slot, const FileSelectSlot &selection) {
     return false;
   }
 
-  const SaveSlotInfo result = saves->load(slot);
+  const SaveSlotSummary result = saves->openSlot(slot);
+  Save *save = nullptr;
   switch (result.state) {
-  case SaveSlotState::Ready:
+  case SaveSlotState::Valid:
     if (result.usedBackup)
       std::fprintf(stderr, "主存档不可用，已从备份加载\n");
-    saves->applySettings(selection.assistMode, selection.variantMode);
+    save = saves->getActive();
+    if (save == nullptr)
+      return false;
+    save->applySettings(SaveSettings{
+        .assistMode = selection.assistMode,
+        .variantMode = selection.variantMode,
+    });
     break;
   case SaveSlotState::Empty:
-    saves->startNew(slot, NewSaveSettings{
-                              .playerName = selection.playerName,
-                              .assistMode = selection.assistMode,
-                              .variantMode = selection.variantMode,
-                          });
+    save = saves->createSlot(slot, NewSaveSettings{
+                                      .playerName = selection.playerName,
+                                      .assistMode = selection.assistMode,
+                                      .variantMode = selection.variantMode,
+                                  });
+    if (save == nullptr) {
+      std::fprintf(stderr, "创建存档失败\n");
+      return false;
+    }
     break;
   case SaveSlotState::Corrupted:
     std::fprintf(stderr, "存档已损坏，且没有可用备份\n");
@@ -487,7 +503,7 @@ bool OverworldScene::startGame(int slot, const FileSelectSlot &selection) {
 
   // 原版 OuiFileSelectSlot.OnContinueSelected：存档还在关卡里就直接淡入关卡。
   // 已完成章节遗留的 inArea 会话（旧存档）不恢复，回章节选择。
-  if (saves->hasResumableSession()) {
+  if (save->getProgress().canResumeArea()) {
     this->transitioning = true;
     this->stopBackgroundAudio();
     if (this->screenFade != nullptr)
@@ -498,7 +514,7 @@ bool OverworldScene::startGame(int slot, const FileSelectSlot &selection) {
 
   // 第 0 章已通关：清空会话后进入章节选择。
   if (this->isFirstChapterCompleted()) {
-    saves->clearSession();
+    save->getProgress().discardSession();
     return this->beginChapterSelect();
   }
 
@@ -530,11 +546,12 @@ bool OverworldScene::beginChapterSelect() {
 bool OverworldScene::beginNewGame() {
   const std::vector<ChapterData> &list = this->chapters.getChapters();
   SaveManager *saves = this->getService<SaveManager>();
-  if (list.empty() || saves == nullptr)
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
+  if (list.empty() || save == nullptr)
     return false;
 
   const ChapterData &chapter = list.front();
-  if (!saves->startAreaSession(chapter.mapKey))
+  if (!save->getProgress().enterArea(chapter.mapKey))
     return false;
 
   this->stopBackgroundAudio();
@@ -592,7 +609,8 @@ bool OverworldScene::enterChapter(int index) {
     return false;
 
   SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->startAreaSession(chapter.mapKey))
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
+  if (save == nullptr || !save->getProgress().enterArea(chapter.mapKey))
     return false;
 
   this->transitioning = true;

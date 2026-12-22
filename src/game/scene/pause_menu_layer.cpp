@@ -17,7 +17,7 @@ using namespace celeste::asset;
 using namespace celeste::input;
 using namespace celeste::render;
 using namespace celeste::scene;
-using namespace celeste::ui;
+using namespace celeste::game::ui;
 
 namespace {
 
@@ -77,8 +77,7 @@ bool PauseMenuLayer::onLoad(SceneLayerContext &context) {
 
   this->wigglers.resize(this->menu.getItems().size());
   for (animation::Wiggler &wiggler : this->wigglers)
-    wiggler.configure(SELECTION_WIGGLE_DURATION,
-                      SELECTION_WIGGLE_FREQUENCY);
+    wiggler.configure(SELECTION_WIGGLE_DURATION, SELECTION_WIGGLE_FREQUENCY);
 
   Action up;
   up.set(ActionType::PRESS, [this] { this->moveSelection(-1); });
@@ -200,9 +199,8 @@ void PauseMenuLayer::draw(Canvas2D &canvas) const {
   const float lineHeight = this->font->getLineHeight();
   const float titleHeight = lineHeight * TITLE_SCALE;
   const float buttonHeight = lineHeight * BUTTON_SCALE;
-  const float totalHeight =
-      titleHeight + static_cast<float>(items.size()) *
-                        (buttonHeight + ITEM_SPACING);
+  const float totalHeight = titleHeight + static_cast<float>(items.size()) *
+                                              (buttonHeight + ITEM_SPACING);
   float cursorY = (viewHeight - totalHeight) * 0.5f;
 
   const float titleWidth = canvas.measureString(*this->font, TITLE);

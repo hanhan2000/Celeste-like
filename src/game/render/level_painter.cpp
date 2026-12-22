@@ -1,4 +1,4 @@
-#include "game/scene/level_painter.h"
+#include "game/render/level_painter.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/render/canvas_space.h"

@@ -69,6 +69,7 @@ public:
   void play(BirdAnimation animation);
   void playSound(BirdSound sound);
   void startleAndFlyAway();
+  void markTriggered();
 
   bool hasCawed() const { return this->squawkPlayed; }
 

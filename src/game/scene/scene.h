@@ -21,19 +21,17 @@ namespace celeste::effect {
 class ScreenEffects;
 }
 
-namespace celeste::script {
-class Script;
-}
-
 namespace celeste::game {
 
 enum class PauseAction;
 
-class CutsceneRunner;
+class CutsceneDirector;
+class LevelStateRestorer;
 class Map;
 class ParticlePresets;
 class ParticleListener;
 class ParticleCanvasItem;
+class ProgressTracker;
 class SoundListener;
 class PlayerDeathEffectListener;
 class PlayerDashTrailListener;
@@ -64,16 +62,16 @@ private:
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
-  std::unique_ptr<CutsceneRunner> cutsceneRunner;
+  std::unique_ptr<ProgressTracker> progress;
+  std::unique_ptr<LevelStateRestorer> levelStateRestorer;
+  std::unique_ptr<CutsceneDirector> cutsceneDirector;
   std::optional<input::InputRouter::Barrier> pauseBarrier;
   std::optional<math::Vec2> cameraOverride;
   bool leaving = false;
   bool pauseOpen = false;
-  event::EventManager::Subscription deathSubscription;
   event::EventManager::Subscription respawnSubscription;
 
   void snapCameraToPlayer();
-  void updateSaveSession();
   void returnToOverworld();
   void openPauseMenu();
   void onPauseAction(PauseAction action);
@@ -98,10 +96,6 @@ public:
   void onUpdate(const core::FrameInfo &frame) override;
 
   void present(const core::FrameInfo &frame) override;
-
-  bool playCutscene(std::unique_ptr<script::Script> script);
-  void skipCutscene();
-  bool isCutscenePlaying() const;
 
   void setBackgroundSnowAlpha(float alpha);
   void setForegroundSnowAlpha(float alpha);

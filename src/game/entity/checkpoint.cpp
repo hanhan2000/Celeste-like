@@ -1,15 +1,14 @@
 #include "game/entity/checkpoint.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
+#include "game/event/checkpoint_activated.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
-#include "game/save/save_manager.h"
-
-#include <cstdio>
 
 namespace celeste::game {
 
@@ -49,12 +48,11 @@ void Checkpoint::onRoomActivated(const std::string &room) {
   if (scene == nullptr)
     return;
 
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
+  event::EventManager *events = scene->getService<event::EventManager>();
+  if (events == nullptr)
     return;
 
-  if (!saves->reachCheckpoint(room))
-    std::fprintf(stderr, "保存检查点失败\n");
+  events->emit(CheckpointActivatedEvent(room));
 }
 
 void Checkpoint::draw(Canvas2D &canvas) {

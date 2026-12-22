@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/physics/physics_defs.h"
+#include "game/map/map_layout.h"
 
 #include <memory>
 #include <string>
@@ -13,12 +14,15 @@ class Scene;
 namespace celeste::game {
 
 class Level;
+class LevelAsset;
 class MapAsset;
 class Player;
 
 class Map {
 private:
   Player *player = nullptr;
+
+  MapLayout layout;
 
   std::vector<std::unique_ptr<Level>> levels;
 
@@ -29,6 +33,8 @@ private:
   float levelSwitchElapsed = 0.0f;
 
   physics::BodyMode savedPlayerMode = physics::BodyMode::Dynamic;
+
+  Level *findLevel(const LevelAsset &asset) const;
 
   void enforcePlayerBounds(Player &player);
 

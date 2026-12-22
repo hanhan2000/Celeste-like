@@ -1,8 +1,8 @@
-#include "menu.h"
+#include "game/ui/menu.h"
 
 #include <utility>
 
-namespace celeste::ui {
+namespace celeste::game::ui {
 
 void Menu::addItem(std::string label, std::function<void()> onConfirm) {
   this->items.push_back({std::move(label), std::move(onConfirm)});
@@ -32,4 +32,4 @@ void Menu::confirm() {
     onConfirm();
 }
 
-} // namespace celeste::ui
+} // namespace celeste::game::ui

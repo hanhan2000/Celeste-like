@@ -6,7 +6,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/map/surface.h"
-#include "game/scene/level_painter.h"
+#include "game/render/level_painter.h"
 
 #include <memory>
 #include <type_traits>

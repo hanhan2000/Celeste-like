@@ -6,15 +6,13 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
-#include "game/cutscene/cs00_granny.h"
-#include "game/dialogue/dialogue.h"
 #include "game/entity/npc00_granny_state.h"
 #include "game/entity/player.h"
+#include "game/event/granny_talk_requested.h"
+#include "game/event/set_session_flag_requested.h"
 #include "game/map/level.h"
-#include "game/render/camera_zoom.h"
 #include "game/render/depth.h"
-#include "game/save/save_manager.h"
-#include "game/scene/scene.h"
+#include "game/save/save_progress.h"
 
 #include <cmath>
 #include <memory>
@@ -62,18 +60,9 @@ void NPC00Granny::onAttach() {
   this->pointCaneAnimation =
       assets.load<Animation>("animation/granny/pointCane.json");
 
-  this->dialogue = scene->getService<Dialogue>();
-
   this->hahaha.load(assets);
 
   this->stateMachine.change(*this, std::make_unique<NPC00GrannyIdleState>());
-
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves != nullptr && saves->isActive() &&
-      saves->getFlag(GRANNY_TALKED_FLAG)) {
-    this->talked = true;
-    this->play(GrannyPose::Laugh);
-  }
 }
 
 void NPC00Granny::update(float dt) {
@@ -85,15 +74,9 @@ void NPC00Granny::update(float dt) {
 
   if (this->talking || this->talked)
     return;
-  if (this->dialogue == nullptr)
-    return;
 
   Scene *scene = this->getScene();
   if (scene == nullptr)
-    return;
-
-  GameScene *gameScene = dynamic_cast<GameScene *>(scene);
-  if (gameScene == nullptr)
     return;
 
   Player *player = scene->findFirst<Player>();
@@ -121,15 +104,11 @@ void NPC00Granny::update(float dt) {
   if (std::abs(playerState.getFoot().getY() - this->getY()) >= 4.0f)
     return;
 
-  CameraZoom *camera = scene->getService<CameraZoom>();
-  if (camera == nullptr)
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
     return;
 
-  if (!gameScene->playCutscene(std::make_unique<Cs00Granny>(
-          *player, *this, *this->dialogue, *camera)))
-    return;
-
-  this->talking = true;
+  events->emit(GrannyTalkRequestedEvent(*player, *this));
 }
 
 void NPC00Granny::draw(Canvas2D &canvas) {
@@ -236,6 +215,18 @@ void NPC00Granny::facePlayer() {
 
 void NPC00Granny::faceRight() { this->facingLeft = false; }
 
+void NPC00Granny::beginTalking() { this->talking = true; }
+
+void NPC00Granny::restoreFromSave(const SaveProgress &progress) {
+  if (this->talked)
+    return;
+  if (!progress.hasFlag(GRANNY_TALKED_FLAG))
+    return;
+
+  this->talked = true;
+  this->play(GrannyPose::Laugh);
+}
+
 void NPC00Granny::finishTalking() {
   this->talking = false;
   this->talked = true;
@@ -244,9 +235,9 @@ void NPC00Granny::finishTalking() {
   if (scene == nullptr)
     return;
 
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves != nullptr && saves->isActive())
-    saves->setFlag(GRANNY_TALKED_FLAG);
+  EventManager *events = scene->getService<EventManager>();
+  if (events != nullptr)
+    events->emit(SetSessionFlagRequestedEvent(GRANNY_TALKED_FLAG));
 }
 
 } // namespace celeste::game

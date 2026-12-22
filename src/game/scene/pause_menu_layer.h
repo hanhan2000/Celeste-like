@@ -2,7 +2,7 @@
 
 #include "engine/animation/wiggler.h"
 #include "engine/scene/scene_layer.h"
-#include "engine/ui/menu.h"
+#include "game/ui/menu.h"
 
 #include <functional>
 #include <vector>

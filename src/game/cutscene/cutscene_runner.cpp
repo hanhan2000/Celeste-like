@@ -7,7 +7,9 @@ namespace celeste::game {
 CutsceneRunner::CutsceneRunner(input::InputRouter &inputRouter)
     : inputRouter(inputRouter) {}
 
-CutsceneRunner::~CutsceneRunner() = default;
+CutsceneRunner::~CutsceneRunner() {
+  this->finish(true);
+}
 
 bool CutsceneRunner::play(std::unique_ptr<script::Script> script) {
   if (script == nullptr || this->active != nullptr)

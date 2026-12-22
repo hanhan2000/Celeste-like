@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace celeste::ui {
+namespace celeste::game::ui {
 
 class Menu {
 public:
@@ -31,4 +31,4 @@ public:
   const std::vector<Item> &getItems() const { return this->items; }
 };
 
-} // namespace celeste::ui
+} // namespace celeste::game::ui

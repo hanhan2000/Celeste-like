@@ -5,11 +5,11 @@
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
 #include "game/effect/granny_hahaha.h"
+#include "game/entity/restorable_entity.h"
 #include "game/event/granny_laugh.h"
 
 namespace celeste::game {
 
-class Dialogue;
 struct EntityData;
 class Level;
 class NPC00GrannyIdleState;
@@ -19,7 +19,7 @@ class NPC00GrannyPointCaneState;
 
 enum class GrannyPose { Idle, Laugh, AirQuotes, PointCane };
 
-class NPC00Granny : public entity::Entity2D {
+class NPC00Granny : public entity::Entity2D, public RestorableEntity {
   friend class NPC00GrannyIdleState;
   friend class NPC00GrannyLaughState;
   friend class NPC00GrannyAirQuotesState;
@@ -44,7 +44,6 @@ private:
   bool laughFirstPhrase = false;
   bool laughSfxReady = true;
 
-  Dialogue *dialogue = nullptr;
   bool talking = false;
   bool talked = false;
 
@@ -69,7 +68,9 @@ public:
   void setLaughFirstPhrase(bool value);
   void facePlayer();
   void faceRight();
+  void beginTalking();
   void finishTalking();
+  void restoreFromSave(const SaveProgress &progress) override;
 };
 
 } // namespace celeste::game

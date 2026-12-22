@@ -4,20 +4,17 @@
 #include "engine/audio/audio_clip.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/audio/audio_types.h"
-#include "engine/core/time.h"
+#include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
-#include "game/cutscene/cs00_ending.h"
-#include "game/entity/bridge/bridge.h"
 #include "game/entity/player.h"
+#include "game/event/bird_ending_requested.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
-#include "game/scene/scene.h"
 
 #include <cmath>
-#include <memory>
 
 namespace celeste::game {
 
@@ -167,20 +164,11 @@ void BirdNPC::updateDashingTutorial(Player &player) {
   if (scene == nullptr)
     return;
 
-  core::Time *time = scene->getService<core::Time>();
-  if (time == nullptr)
+  event::EventManager *events = scene->getService<event::EventManager>();
+  if (events == nullptr)
     return;
 
-  GameScene *gameScene = dynamic_cast<GameScene *>(scene);
-  if (gameScene == nullptr)
-    return;
-
-  Bridge *bridge = scene->findFirst<Bridge>();
-  if (!gameScene->playCutscene(std::make_unique<Cs00Ending>(
-          player, *this, bridge, *time, *gameScene)))
-    return;
-
-  this->triggered = true;
+  events->emit(BirdEndingRequestedEvent(player, *this));
 }
 
 void BirdNPC::play(BirdAnimation animation) {
@@ -289,6 +277,8 @@ void BirdNPC::startleAndFlyAway() {
   this->play(BirdAnimation::Fly);
   this->fleeing = true;
 }
+
+void BirdNPC::markTriggered() { this->triggered = true; }
 
 void BirdNPC::setPosition(const Vec2 &position) {
   this->getTransform().setPosition(position);

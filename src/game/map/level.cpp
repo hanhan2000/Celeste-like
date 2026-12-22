@@ -1,6 +1,7 @@
 #include "game/map/level.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/event/event_manager.h"
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/bird_npc.h"
@@ -11,6 +12,7 @@
 #include "game/entity/obstacle/obstacle.h"
 #include "game/entity/player.h"
 #include "game/entity/vehicle/car.h"
+#include "game/event/level_activated.h"
 #include "game/map/level_loader.h"
 #include "game/physics_layers.h"
 #include "game/render/render_layer.h"
@@ -213,6 +215,11 @@ void Level::activateEntities() {
 
   for (Bridge *bridge : this->getEntities<Bridge>())
     bridge->activate(world);
+
+  event::EventManager *events =
+      this->scene.getService<event::EventManager>();
+  if (events != nullptr)
+    events->emit(LevelActivatedEvent(*this));
 }
 
 void Level::deactivateEntities() {

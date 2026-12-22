@@ -16,48 +16,8 @@ using namespace celeste::scene;
 
 namespace {
 
-enum class ExitSide { Left, Right, Up, Down };
-
-constexpr float TRANSITION_TRIGGER_DEPTH = 2.0f;
 constexpr float LEVEL_SWITCH_DURATION = 0.65f;
 constexpr float FALL_DEATH_MARGIN = 4.0f;
-
-bool areAdjacent(const LevelAsset &a, const LevelAsset &b) {
-  const int aRight = a.getX() + a.getWidth();
-  const int aBottom = a.getY() + a.getHeight();
-  const int bRight = b.getX() + b.getWidth();
-  const int bBottom = b.getY() + b.getHeight();
-
-  const bool overlapsX = a.getX() < bRight && b.getX() < aRight;
-  const bool overlapsY = a.getY() < bBottom && b.getY() < aBottom;
-
-  const bool sideBySide =
-      (aRight == b.getX() || bRight == a.getX()) && overlapsY;
-  const bool stacked =
-      (aBottom == b.getY() || bBottom == a.getY()) && overlapsX;
-
-  return sideBySide || stacked;
-}
-
-void connectAdjacentLevels(std::vector<std::unique_ptr<Level>> &levels) {
-  for (std::size_t i = 0; i < levels.size(); ++i) {
-    if (!levels[i])
-      continue;
-
-    for (std::size_t j = i + 1; j < levels.size(); ++j) {
-      if (!levels[j])
-        continue;
-
-      const LevelAsset &a = levels[i]->getAsset();
-      const LevelAsset &b = levels[j]->getAsset();
-      if (!areAdjacent(a, b))
-        continue;
-
-      levels[i]->addTerrainNeighbor(b);
-      levels[j]->addTerrainNeighbor(a);
-    }
-  }
-}
 
 void setActiveLevel(Level *&activeLevel, Level &level) {
   if (activeLevel == &level)
@@ -70,94 +30,11 @@ void setActiveLevel(Level *&activeLevel, Level &level) {
   activeLevel->activate();
 }
 
-Level *findAdjacentLevel(const std::vector<std::unique_ptr<Level>> &levels,
-                         const Level *activeLevel, const LevelAsset &from,
-                         ExitSide side, const Vec2 &center) {
-  const int fromLeft = from.getX();
-  const int fromTop = from.getY();
-  const int fromRight = fromLeft + from.getWidth();
-  const int fromBottom = fromTop + from.getHeight();
-
-  for (const auto &level : levels) {
-    if (!level || level.get() == activeLevel)
-      continue;
-
-    const LevelAsset &asset = level->getAsset();
-    if (!areAdjacent(from, asset))
-      continue;
-
-    const int left = asset.getX();
-    const int top = asset.getY();
-    const int right = left + asset.getWidth();
-    const int bottom = top + asset.getHeight();
-
-    const bool coversY = center.getY() > static_cast<float>(top) &&
-                         center.getY() < static_cast<float>(bottom);
-    const bool coversX = center.getX() > static_cast<float>(left) &&
-                         center.getX() < static_cast<float>(right);
-
-    if (side == ExitSide::Left && right == fromLeft && coversY)
-      return level.get();
-
-    if (side == ExitSide::Right && left == fromRight && coversY)
-      return level.get();
-
-    if (side == ExitSide::Up && bottom == fromTop && coversX)
-      return level.get();
-
-    if (side == ExitSide::Down && top == fromBottom && coversX)
-      return level.get();
-  }
-
-  return nullptr;
-}
-
-bool isInsideTarget(const LevelAsset &target, ExitSide side,
-                    const Vec2 &center) {
-  const float left = static_cast<float>(target.getX());
-  const float top = static_cast<float>(target.getY());
-  const float right = left + static_cast<float>(target.getWidth());
-  const float bottom = top + static_cast<float>(target.getHeight());
-
-  if (center.getX() < left || center.getX() > right || center.getY() < top ||
-      center.getY() > bottom)
-    return false;
-
-  if (side == ExitSide::Left)
-    return center.getX() <= right - TRANSITION_TRIGGER_DEPTH;
-  if (side == ExitSide::Right)
-    return center.getX() >= left + TRANSITION_TRIGGER_DEPTH;
-  if (side == ExitSide::Up)
-    return center.getY() <= bottom - TRANSITION_TRIGGER_DEPTH;
-
-  return center.getY() >= top + TRANSITION_TRIGGER_DEPTH;
-}
-
-Level *findExitTarget(const std::vector<std::unique_ptr<Level>> &levels,
-                      const Level *activeLevel, const Vec2 &center) {
-  const LevelAsset &asset = activeLevel->getAsset();
-  const ExitSide sides[] = {ExitSide::Left, ExitSide::Right, ExitSide::Up,
-                            ExitSide::Down};
-
-  for (ExitSide side : sides) {
-    Level *candidate =
-        findAdjacentLevel(levels, activeLevel, asset, side, center);
-    if (candidate == nullptr)
-      continue;
-
-    if (!isInsideTarget(candidate->getAsset(), side, center))
-      continue;
-
-    return candidate;
-  }
-
-  return nullptr;
-}
-
 } // namespace
 
 Map::Map(const MapAsset &mapAsset, Scene &scene,
-         const std::string &startLevel) {
+         const std::string &startLevel)
+    : layout(mapAsset) {
   this->player = &scene.createEntity<Player>();
 
   this->levels.resize(mapAsset.getLevels().size());
@@ -165,7 +42,11 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
     this->levels[i] = std::make_unique<Level>(
         mapAsset.getLevels().at(i), scene);
 
-  connectAdjacentLevels(this->levels);
+  for (const auto &level : this->levels) {
+    for (const LevelAsset *neighbor :
+         this->layout.getNeighbors(level->getAsset()))
+      level->addTerrainNeighbor(*neighbor);
+  }
 
   for (std::size_t i = 0; i < this->levels.size(); i++)
     this->levels[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
@@ -242,6 +123,15 @@ void Map::updateVisuals(float dt) {
     this->activeLevel->updateVisuals(dt);
 }
 
+Level *Map::findLevel(const LevelAsset &asset) const {
+  for (const auto &level : this->levels) {
+    if (&level->getAsset() == &asset)
+      return level.get();
+  }
+
+  return nullptr;
+}
+
 void Map::syncPlayerLevelBounds() {
   if (this->player == nullptr || this->activeLevel == nullptr)
     return;
@@ -259,15 +149,12 @@ void Map::enforcePlayerBounds(Player &player) {
 
   const LevelAsset &asset = this->activeLevel->getAsset();
   const Vec2 center = player.getCenter();
-  const bool leftOpen = findAdjacentLevel(
-                            this->levels, this->activeLevel, asset,
-                            ExitSide::Left, center) != nullptr;
-  const bool rightOpen = findAdjacentLevel(
-                             this->levels, this->activeLevel, asset,
-                             ExitSide::Right, center) != nullptr;
-  const bool upOpen = findAdjacentLevel(
-                          this->levels, this->activeLevel, asset,
-                          ExitSide::Up, center) != nullptr;
+  const bool leftOpen = this->layout.findNeighbor(
+                            asset, MapLayout::Side::Left, center) != nullptr;
+  const bool rightOpen = this->layout.findNeighbor(
+                             asset, MapLayout::Side::Right, center) != nullptr;
+  const bool upOpen = this->layout.findNeighbor(
+                          asset, MapLayout::Side::Up, center) != nullptr;
 
   const float left = static_cast<float>(asset.getX());
   const float top = static_cast<float>(asset.getY());
@@ -309,8 +196,10 @@ void Map::postPhysics(float dt) {
 
   if (!player.isDead()) {
     if (!this->levelSwitching) {
-      Level *target = findExitTarget(this->levels, this->activeLevel,
-                                     player.getCenter());
+      const LevelAsset *targetAsset = this->layout.findExitTarget(
+          this->activeLevel->getAsset(), player.getCenter());
+      Level *target =
+          targetAsset != nullptr ? this->findLevel(*targetAsset) : nullptr;
       if (target != nullptr) {
         player.onTransition();
 

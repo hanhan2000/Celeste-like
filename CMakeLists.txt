@@ -263,9 +263,6 @@ add_library(engine STATIC
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
-  src/engine/ui/menu.cpp
-  src/engine/ui/menu.h
-
   src/engine/scene/scene.cpp
   src/engine/scene/scene.h
   src/engine/scene/scene_context.h
@@ -314,10 +311,19 @@ add_executable(Celeste-like
   src/game/save/save_codec.cpp
   src/game/save/save_codec.h
   src/game/save/save_data.h
+  src/game/save/save.cpp
+  src/game/save/save.h
   src/game/save/save_manager.cpp
   src/game/save/save_manager.h
+  src/game/save/save_progress.cpp
+  src/game/save/save_progress.h
   src/game/save/save_store.cpp
   src/game/save/save_store.h
+
+  src/game/session/progress_tracker.cpp
+  src/game/session/progress_tracker.h
+  src/game/session/level_state_restorer.cpp
+  src/game/session/level_state_restorer.h
 
   src/game/entity/player.cpp
   src/game/entity/player.h
@@ -327,6 +333,7 @@ add_executable(Celeste-like
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
+  src/game/entity/restorable_entity.h
   src/game/entity/bird_npc.cpp
   src/game/entity/bird_npc.h
   src/game/entity/bridge/bridge.cpp
@@ -368,6 +375,11 @@ add_executable(Celeste-like
   src/game/event/bridge_support_break.h
   src/game/event/entity_land.h
   src/game/event/granny_laugh.h
+  src/game/event/checkpoint_activated.h
+  src/game/event/granny_talk_requested.h
+  src/game/event/set_session_flag_requested.h
+  src/game/event/bird_ending_requested.h
+  src/game/event/level_activated.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
@@ -394,6 +406,8 @@ add_executable(Celeste-like
   src/game/render/depth.h
   src/game/render/mountain_backdrop.cpp
   src/game/render/mountain_backdrop.h
+  src/game/render/level_painter.cpp
+  src/game/render/level_painter.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_presets.cpp
@@ -441,6 +455,8 @@ add_executable(Celeste-like
   src/game/cutscene/cs00_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
+  src/game/cutscene/cutscene_director.cpp
+  src/game/cutscene/cutscene_director.h
   src/game/cutscene/cutscene_runner.cpp
   src/game/cutscene/cutscene_runner.h
   src/game/cutscene/prologue_ending_layer.cpp
@@ -452,6 +468,8 @@ add_executable(Celeste-like
   src/game/map/level_loader.h
   src/game/map/map.cpp
   src/game/map/map.h
+  src/game/map/map_layout.cpp
+  src/game/map/map_layout.h
   src/game/map/surface.cpp
   src/game/map/surface.h
 
@@ -477,10 +495,11 @@ add_executable(Celeste-like
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 
+  src/game/ui/menu.cpp
+  src/game/ui/menu.h
+
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
-  src/game/scene/level_painter.cpp
-  src/game/scene/level_painter.h
   src/game/scene/level_transition.cpp
   src/game/scene/level_transition.h
   src/game/scene/particle_canvas_item.cpp
