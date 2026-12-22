@@ -15,6 +15,11 @@ float Easing::cubicOut(float progress) {
   return 1.0f - inverse * inverse * inverse;
 }
 
+float Easing::quadOut(float progress) {
+  const float inverse = 1.0f - progress;
+  return 1.0f - inverse * inverse;
+}
+
 float Easing::cubicInOut(float progress) {
   if (progress < 0.5f)
     return 4.0f * progress * progress * progress;

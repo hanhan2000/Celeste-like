@@ -32,6 +32,7 @@ constexpr const char *FALL_ANIMATION_PATH = "animation/bird/fall.json";
 constexpr const char *FLY_ANIMATION_PATH = "animation/bird/fly.json";
 constexpr const char *IDLE_ANIMATION_PATH = "animation/bird/idle.json";
 constexpr const char *PECK_ANIMATION_PATH = "animation/bird/peck.json";
+constexpr const char *CROAK_ANIMATION_PATH = "animation/bird/croak.json";
 
 constexpr const char *IN_SOUND_PATH = "audio/sfx/world/bird_in.ogg";
 constexpr const char *LAND_SOUND_PATH =
@@ -48,6 +49,10 @@ constexpr float TRIGGER_ABOVE_Y = 20.0f;
 // 项目里桥面和鸟的落脚点都在 y=40，按脚底坐标取地面附近窗口
 constexpr float TRIGGER_BELOW_Y = 4.0f;
 constexpr float START_OFFSET_X = 32.0f;
+
+// 对应原版 BirdNPC.OnFrameChange / Caw 的帧触发点
+constexpr int PECK_SOUND_FRAME = 6;
+constexpr int CROAK_SOUND_FRAME = 9;
 
 } // namespace
 
@@ -79,6 +84,7 @@ void BirdNPC::onAttach() {
   this->flyAnimation = assets.load<Animation>(FLY_ANIMATION_PATH);
   this->idleAnimation = assets.load<Animation>(IDLE_ANIMATION_PATH);
   this->peckAnimation = assets.load<Animation>(PECK_ANIMATION_PATH);
+  this->croakAnimation = assets.load<Animation>(CROAK_ANIMATION_PATH);
 
   this->inSound = assets.load<AudioClip>(IN_SOUND_PATH);
   this->landSound = assets.load<AudioClip>(LAND_SOUND_PATH);
@@ -99,6 +105,8 @@ void BirdNPC::update(float dt) {
   const core::Time *time = scene->getService<core::Time>();
   this->animationPlayer.update(
       time != nullptr ? time->getFixedDelta() : dt);
+  this->updateAnimationEvents();
+  this->updateAnimationCompletion();
 
   if (this->triggered)
     return;
@@ -158,10 +166,49 @@ void BirdNPC::play(BirdAnimation animation) {
   case BirdAnimation::Peck:
     target = this->peckAnimation;
     break;
+  case BirdAnimation::Croak:
+    target = this->croakAnimation;
+    break;
   }
 
-  if (target != nullptr)
-    this->animationPlayer.play(target);
+  if (target == nullptr)
+    return;
+
+  this->currentAnimation = animation;
+  this->lastFrameIndex = -1;
+  this->squawkPlayed = false;
+  this->animationPlayer.play(target);
+}
+
+void BirdNPC::updateAnimationEvents() {
+  const int index = this->animationPlayer.getCurrentFrameIndex();
+  if (index < 0 || index == this->lastFrameIndex)
+    return;
+
+  this->lastFrameIndex = index;
+
+  if (this->currentAnimation == BirdAnimation::Peck &&
+      index == PECK_SOUND_FRAME) {
+    this->playSound(BirdSound::Peck);
+    return;
+  }
+
+  if (this->currentAnimation != BirdAnimation::Croak || this->squawkPlayed ||
+      index < CROAK_SOUND_FRAME)
+    return;
+
+  this->squawkPlayed = true;
+  this->playSound(BirdSound::Squawk);
+}
+
+void BirdNPC::updateAnimationCompletion() {
+  if (this->currentAnimation != BirdAnimation::Peck &&
+      this->currentAnimation != BirdAnimation::Croak)
+    return;
+  if (!this->animationPlayer.isFinished())
+    return;
+
+  this->play(BirdAnimation::Idle);
 }
 
 void BirdNPC::playSound(BirdSound sound) {

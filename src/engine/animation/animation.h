@@ -41,6 +41,8 @@ public:
 
   virtual const Frame *getFrame(float time) const;
 
+  int getFrameIndex(float time) const;
+
   virtual float getDuration() const;
 
   bool isLoop() const;

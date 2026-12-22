@@ -21,6 +21,9 @@ public:
 
   const Frame *getCurrentFrame() const;
 
+  int getCurrentFrameIndex() const;
+  bool isFinished() const;
+
   float getElapsed() const;
 };
 

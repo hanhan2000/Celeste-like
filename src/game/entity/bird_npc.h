@@ -18,7 +18,7 @@ class Level;
 class Player;
 struct EntityData;
 
-enum class BirdAnimation { Fall, Fly, Idle, Peck };
+enum class BirdAnimation { Fall, Fly, Idle, Peck, Croak };
 
 enum class BirdSound { In, Land, Peck, Squawk };
 
@@ -32,6 +32,7 @@ private:
   animation::Animation *flyAnimation = nullptr;
   animation::Animation *idleAnimation = nullptr;
   animation::Animation *peckAnimation = nullptr;
+  animation::Animation *croakAnimation = nullptr;
 
   audio::AudioClip *inSound = nullptr;
   audio::AudioClip *landSound = nullptr;
@@ -42,9 +43,14 @@ private:
 
   bool facingLeft = true;
   bool triggered = false;
+  int lastFrameIndex = -1;
+  bool squawkPlayed = false;
+  BirdAnimation currentAnimation = BirdAnimation::Idle;
   float delay = 1.0f;
 
   void updateDashingTutorial(Player &player);
+  void updateAnimationEvents();
+  void updateAnimationCompletion();
 
 public:
   BirdNPC(Level &level, const math::Vec2 &position);
@@ -57,6 +63,8 @@ public:
 
   void play(BirdAnimation animation);
   void playSound(BirdSound sound);
+
+  bool hasCawed() const { return this->squawkPlayed; }
 
   void setFacingLeft(bool value) { this->facingLeft = value; }
   void setPosition(const math::Vec2 &position);

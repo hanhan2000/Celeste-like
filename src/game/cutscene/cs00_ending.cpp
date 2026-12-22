@@ -22,7 +22,7 @@ namespace {
 
 constexpr float SLOW_DOWN_RATE = 2.0f;
 constexpr float BIRD_FALL_SPEED = 0.5f;
-constexpr float BIRD_DESCEND_DELAY = 1.0f;
+constexpr float BIRD_START_DELAY = 1.0f;
 constexpr float BIRD_LAND_DELAY = 0.5f;
 constexpr float BIRD_PECK_DELAY = 1.1f;
 constexpr float TUTORIAL_DASH_WAIT = 2.0f;
@@ -51,17 +51,18 @@ script::Task Cs00Ending::run() {
   this->player.setFrozen(true);
   this->player.setDirection(Direction::RIGHT);
 
+  co_await script::wait(BIRD_START_DELAY);
+
   this->bird.setFacingLeft(true);
   this->bird.play(BirdAnimation::Fall);
   this->bird.playSound(BirdSound::In);
-  co_await script::wait(BIRD_DESCEND_DELAY);
 
   const Vec2 from = this->bird.getPosition();
   const Vec2 to = this->bird.getStartPosition();
   bool flying = false;
   for (float progress = 0.0f; progress < 1.0f;) {
     progress = std::min(1.0f, progress + rawStep * BIRD_FALL_SPEED);
-    this->bird.setPosition(from + (to - from) * Easing::cubicOut(progress));
+    this->bird.setPosition(from + (to - from) * Easing::quadOut(progress));
 
     if (!flying && progress > 0.5f) {
       this->bird.play(BirdAnimation::Fly);
@@ -72,16 +73,19 @@ script::Task Cs00Ending::run() {
   }
 
   this->bird.setPosition(to);
-  this->bird.play(BirdAnimation::Idle);
   this->bird.playSound(BirdSound::Land);
+  this->bird.play(BirdAnimation::Idle);
   co_await script::wait(BIRD_LAND_DELAY);
 
   this->bird.play(BirdAnimation::Peck);
-  this->bird.playSound(BirdSound::Peck);
   co_await script::wait(BIRD_PECK_DELAY);
 
-  this->bird.play(BirdAnimation::Idle);
-  this->bird.playSound(BirdSound::Squawk);
+  this->bird.play(BirdAnimation::Croak);
+  co_await script::waitUntil([this] {
+    return this->bird.hasCawed() || this->player.isDead();
+  });
+  if (this->player.isDead())
+    co_return;
 
   co_await this->runTutorial();
   if (this->player.isDead())
