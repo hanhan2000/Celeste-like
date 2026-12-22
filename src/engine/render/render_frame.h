@@ -61,6 +61,7 @@ struct RenderGroup {
 };
 
 // 场景端持久视图配置，只在 Game Thread 上读写。
+// View 共享相机状态；groups 是有序的最终呈现层。
 struct WorldView {
   RenderWorld *world = nullptr;
   ViewportConfig viewport;
