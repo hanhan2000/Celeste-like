@@ -10,6 +10,14 @@ namespace celeste::game {
 using namespace celeste::asset;
 using namespace celeste::audio;
 
+namespace {
+
+// 原版通过 FMOD snapshot:/pause_menu 对 music 总线做低通，
+// 这里用单极低通近似，截止频率按听感选取。
+constexpr float MUSIC_PAUSE_LOWPASS_HZ = 800.0f;
+
+} // namespace
+
 bool AudioDirector::initialize(service::ServiceHost &host) {
   this->assets = host.require<AssetManager>();
   this->audio = host.require<AudioManager>();
@@ -28,33 +36,53 @@ void AudioDirector::shutdown() {
   this->ambience = INVALID_AUDIO_HANDLE;
   this->musicPath.clear();
   this->ambiencePath.clear();
+  this->pauseEffects = false;
 }
 
 void AudioDirector::setMusic(const char *path, float volume,
                              float fadeInSeconds, float fadeOutSeconds) {
   this->switchTrack(this->musicPath, this->music, path, volume, fadeInSeconds,
-                    fadeOutSeconds);
+                    fadeOutSeconds, AudioGroup::Music);
 }
 
 void AudioDirector::setAmbience(const char *path, float volume,
                                 float fadeInSeconds, float fadeOutSeconds) {
   this->switchTrack(this->ambiencePath, this->ambience, path, volume,
-                    fadeInSeconds, fadeOutSeconds);
+                    fadeInSeconds, fadeOutSeconds, AudioGroup::Ambience);
 }
 
 void AudioDirector::stopMusic(float fadeOutSeconds) {
   this->switchTrack(this->musicPath, this->music, nullptr, 0.0f, 0.0f,
-                    fadeOutSeconds);
+                    fadeOutSeconds, AudioGroup::Music);
 }
 
 void AudioDirector::stopAmbience(float fadeOutSeconds) {
   this->switchTrack(this->ambiencePath, this->ambience, nullptr, 0.0f, 0.0f,
-                    fadeOutSeconds);
+                    fadeOutSeconds, AudioGroup::Ambience);
+}
+
+void AudioDirector::setPauseEffects(bool enabled) {
+  if (this->pauseEffects == enabled)
+    return;
+
+  this->pauseEffects = enabled;
+  if (this->audio == nullptr)
+    return;
+
+  if (enabled)
+    this->audio->pauseGroup(AudioGroup::Gameplay);
+  else
+    this->audio->resumeGroup(AudioGroup::Gameplay);
+
+  if (this->music != INVALID_AUDIO_HANDLE)
+    this->audio->setLowPass(this->music,
+                            enabled ? MUSIC_PAUSE_LOWPASS_HZ : 0.0f);
 }
 
 void AudioDirector::switchTrack(std::string &currentPath, AudioHandle &handle,
                                 const char *path, float volume,
-                                float fadeInSeconds, float fadeOutSeconds) {
+                                float fadeInSeconds, float fadeOutSeconds,
+                                AudioGroup group) {
   const bool stop = path == nullptr || *path == '\0';
   if (!stop && handle != INVALID_AUDIO_HANDLE && currentPath == path)
     return;
@@ -77,9 +105,14 @@ void AudioDirector::switchTrack(std::string &currentPath, AudioHandle &handle,
                                            .pitch = 1.0f,
                                            .loop = true,
                                            .fadeInSeconds = fadeInSeconds,
+                                           .group = group,
                                        });
-  if (handle != INVALID_AUDIO_HANDLE)
-    currentPath = path;
+  if (handle == INVALID_AUDIO_HANDLE)
+    return;
+
+  currentPath = path;
+  if (group == AudioGroup::Music && this->pauseEffects)
+    this->audio->setLowPass(handle, MUSIC_PAUSE_LOWPASS_HZ);
 }
 
 } // namespace celeste::game

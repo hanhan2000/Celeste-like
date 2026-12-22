@@ -1,8 +1,6 @@
 #include "game/entity/decorator/wire.h"
 
-#include "engine/core/time.h"
 #include "engine/render/canvas2d.h"
-#include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/map/level.h"
 #include "game/render/depth.h"
@@ -13,10 +11,8 @@
 
 namespace celeste::game {
 
-using namespace celeste::core;
 using namespace celeste::math;
 using namespace celeste::render;
-using namespace celeste::scene;
 
 Wire::Wire(const Vec2 &from, const Vec2 &to, bool above)
     : endOffset(to - from), above(above) {
@@ -43,10 +39,10 @@ void Wire::spawn(Level &level, const EntityData &data) {
   wire.setOrder(level.getRenderOrder() + 1);
 }
 
+void Wire::update(float dt) { this->renderTime += dt; }
+
 void Wire::draw(Canvas2D &canvas) {
-  Scene *scene = this->getScene();
-  const Time *time = scene != nullptr ? scene->getService<Time>() : nullptr;
-  const float renderTime = time != nullptr ? time->getElapsed() : 0.0f;
+  const float renderTime = this->renderTime;
 
   const Vec2 begin{this->getX(), this->getY()};
   const Vec2 end = begin + this->endOffset;

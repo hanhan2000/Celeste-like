@@ -358,7 +358,10 @@ void IntroVignetteScene::playSound(AudioClip *clip) {
 
   AudioManager *audio = this->getService<AudioManager>();
   if (audio != nullptr)
-    audio->play(*clip, AudioPlayOptions{.volume = UI_SFX_VOLUME});
+    audio->play(*clip, AudioPlayOptions{
+                           .volume = UI_SFX_VOLUME,
+                           .group = AudioGroup::Ui,
+                       });
 }
 
 void IntroVignetteScene::openMenu() {

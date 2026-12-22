@@ -452,6 +452,8 @@ add_executable(Celeste-like
   src/game/scene/level_transition.h
   src/game/scene/particle_canvas_item.cpp
   src/game/scene/particle_canvas_item.h
+  src/game/scene/pause_menu_layer.cpp
+  src/game/scene/pause_menu_layer.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
   src/game/scene/ui_config.h

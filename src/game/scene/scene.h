@@ -2,12 +2,14 @@
 
 #include "engine/core/camera.h"
 #include "engine/event/event_manager.h"
+#include "engine/input/input_router.h"
 #include "engine/scene/scene.h"
 
 #include "game/scene/backdrop_painter.h"
 #include "game/scene/level_transition.h"
 
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 
@@ -20,6 +22,8 @@ class ScreenEffects;
 }
 
 namespace celeste::game {
+
+enum class PauseAction;
 
 class Map;
 class ParticlePresets;
@@ -55,7 +59,10 @@ private:
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
+  std::optional<input::InputRouter::Barrier> pauseBarrier;
   bool leaving = false;
+  bool pauseOpen = false;
+  float pauseRenderAlpha = 0.0f;
   event::EventManager::Subscription deathSubscription;
   event::EventManager::Subscription respawnSubscription;
 
@@ -63,6 +70,11 @@ private:
   void updateSaveSession();
   void checkAreaCompletion();
   void returnToOverworld();
+  void openPauseMenu();
+  void onPauseAction(PauseAction action);
+  void retryLevel();
+  void resetPlayerInput();
+  void playUiSound(const char *path);
 
 public:
   GameScene();

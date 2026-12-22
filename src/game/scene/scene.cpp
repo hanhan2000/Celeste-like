@@ -2,6 +2,7 @@
 
 #include "engine/asset/asset.h"
 #include "engine/asset/asset_scope.h"
+#include "engine/audio/audio_clip.h"
 #include "engine/audio/audio_manager.h"
 #include "engine/core/time.h"
 #include "engine/effect/screen_effects.h"
@@ -36,6 +37,7 @@
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
+#include "game/scene/pause_menu_layer.h"
 #include "game/scene/ui_config.h"
 
 #include <cstdio>
@@ -228,9 +230,9 @@ bool GameScene::onLoad(SceneContext &context) {
 
   this->map->getPlayer().bind(context.getInput());
 
-  input::Action back;
-  back.set(input::ActionType::PRESS, [this] { this->returnToOverworld(); });
-  context.getInput().getMapping().bind(input::KeyCode::KEY_ESCAPE, back);
+  input::Action pause;
+  pause.set(input::ActionType::PRESS, [this] { this->openPauseMenu(); });
+  context.getInput().getMapping().bind(input::KeyCode::KEY_ESCAPE, pause);
   return true;
 }
 
@@ -252,6 +254,10 @@ void GameScene::onExit() {
   Time *time = this->getService<Time>();
   if (time != nullptr)
     time->setRate(1.0f);
+
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio != nullptr)
+    audio->setPauseEffects(false);
 
   SaveManager *saves = this->getService<SaveManager>();
   if (saves == nullptr || !saves->isActive())
@@ -276,9 +282,101 @@ void GameScene::returnToOverworld() {
   });
 }
 
+void GameScene::openPauseMenu() {
+  if (this->pauseOpen || this->leaving || this->isCutscenePlaying())
+    return;
+
+  const bool pushed = this->getLayers().push([this] {
+    return std::make_unique<PauseMenuLayer>(
+        [this](PauseAction action) { this->onPauseAction(action); },
+        [this](const char *path) { this->playUiSound(path); });
+  });
+  if (!pushed)
+    return;
+
+  this->pauseBarrier.emplace(this->getContext().getInputRouter().barrier());
+  this->pauseOpen = true;
+
+  Time *time = this->getService<Time>();
+  if (time != nullptr) {
+    this->pauseRenderAlpha = time->getAlpha();
+    time->setRate(0.0f);
+  }
+
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio != nullptr)
+    audio->setPauseEffects(true);
+}
+
+void GameScene::onPauseAction(PauseAction action) {
+  this->pauseOpen = false;
+  this->pauseBarrier.reset();
+
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio != nullptr)
+    audio->setPauseEffects(false);
+
+  Time *time = this->getService<Time>();
+  if (time != nullptr)
+    time->setRate(1.0f);
+
+  switch (action) {
+  case PauseAction::Retry:
+    this->retryLevel();
+    break;
+  case PauseAction::ReturnToMap:
+    this->returnToOverworld();
+    break;
+  case PauseAction::Resume:
+    break;
+  }
+}
+
+void GameScene::retryLevel() {
+  SceneManager &scenes = this->getContext().getSceneManager();
+  if (!scenes.requestChange([] { return std::make_unique<GameScene>(); }))
+    std::fprintf(stderr, "重新加载关卡失败\n");
+}
+
+void GameScene::resetPlayerInput() {
+  if (this->map == nullptr)
+    return;
+
+  PlayerInput &input = this->map->getPlayer().getInput();
+  input.setLeft(false);
+  input.setRight(false);
+  input.setUp(false);
+  input.setDown(false);
+  input.setGrab(false);
+  input.setJump(false);
+  input.setJumpPressed(false);
+  input.setDashPressed(false);
+}
+
+void GameScene::playUiSound(const char *path) {
+  if (path == nullptr)
+    return;
+
+  AudioManager *audio = this->getService<AudioManager>();
+  if (audio == nullptr)
+    return;
+
+  AudioClip *clip = this->getAssets().load<AudioClip>(path);
+  if (clip != nullptr)
+    audio->play(*clip, AudioPlayOptions{
+                           .volume = 1.0f,
+                           .group = AudioGroup::Ui,
+                       });
+}
+
 void GameScene::onUpdate(double dt) {
   if (this->map == nullptr)
     return;
+
+  if (this->pauseOpen) {
+    this->resetPlayerInput();
+    return;
+  }
 
   this->map->update(dt);
 
@@ -288,6 +386,9 @@ void GameScene::onUpdate(double dt) {
 }
 
 void GameScene::postPhysics(double dt) {
+  if (this->pauseOpen)
+    return;
+
   if (this->map != nullptr) {
     this->map->postPhysics(static_cast<float>(dt));
 
@@ -323,7 +424,7 @@ void GameScene::postPhysics(double dt) {
 }
 
 void GameScene::present(const FrameInfo &frame) {
-  if (this->screenFade != nullptr)
+  if (this->screenFade != nullptr && !this->pauseOpen)
     this->screenFade->update(frame.frameDelta);
 
   if (this->map == nullptr || this->levelTransition == nullptr)
@@ -333,12 +434,14 @@ void GameScene::present(const FrameInfo &frame) {
   if (particles == nullptr)
     return;
 
-  this->map->present(frame.alpha);
-  particles->present(frame.alpha);
+  const float worldAlpha = this->pauseOpen ? this->pauseRenderAlpha
+                                           : frame.alpha;
+  this->map->present(worldAlpha);
+  particles->present(worldAlpha);
 
   WorldView &view = this->getViews().front();
   const math::Vec2 renderCamera =
-      this->camera.getRenderPosition(frame.alpha);
+      this->camera.getRenderPosition(worldAlpha);
   view.view2D.position = renderCamera;
   view.view2D.size = this->camera.getViewSize();
 
@@ -355,7 +458,8 @@ void GameScene::present(const FrameInfo &frame) {
 
   CameraZoom *zoom = this->getService<CameraZoom>();
   if (zoom != nullptr) {
-    zoom->update(frame.gameDelta);
+    if (!this->pauseOpen)
+      zoom->update(frame.gameDelta);
     view.zoom.scale = zoom->getZoom();
     view.zoom.targetScale = zoom->getTargetZoom();
     view.zoom.focus = zoom->getFocus();

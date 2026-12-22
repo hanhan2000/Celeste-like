@@ -57,7 +57,13 @@ void AudioManager::shutdown() {
     this->backend.reset();
   }
 
+  this->voices.clear();
+  this->pausedGroups = 0;
   this->available = false;
+}
+
+std::uint32_t AudioManager::groupMask(AudioGroup group) {
+  return 1u << static_cast<std::uint32_t>(group);
 }
 
 bool AudioManager::preload(const AudioClip &clip) {
@@ -72,7 +78,15 @@ AudioHandle AudioManager::play(const AudioClip &clip,
   if (!this->available || this->backend == nullptr)
     return INVALID_AUDIO_HANDLE;
 
-  return this->backend->play(makeSource(clip), options);
+  const AudioHandle handle = this->backend->play(makeSource(clip), options);
+  if (handle == INVALID_AUDIO_HANDLE)
+    return handle;
+
+  this->voices.push_back({handle, options.group});
+  if ((this->pausedGroups & AudioManager::groupMask(options.group)) != 0)
+    this->backend->pause(handle);
+
+  return handle;
 }
 
 void AudioManager::stop(AudioHandle handle) {
@@ -117,11 +131,48 @@ void AudioManager::setPitch(AudioHandle handle, float pitch) {
   this->backend->setPitch(handle, pitch);
 }
 
+void AudioManager::setLowPass(AudioHandle handle, float cutoffHz) {
+  if (!this->available || this->backend == nullptr)
+    return;
+
+  this->backend->setLowPass(handle, cutoffHz);
+}
+
 void AudioManager::setLooping(AudioHandle handle, bool loop) {
   if (!this->available || this->backend == nullptr)
     return;
 
   this->backend->setLooping(handle, loop);
+}
+
+void AudioManager::pauseGroup(AudioGroup group) {
+  if (!this->available || this->backend == nullptr)
+    return;
+
+  const std::uint32_t mask = AudioManager::groupMask(group);
+  if ((this->pausedGroups & mask) != 0)
+    return;
+
+  this->pausedGroups |= mask;
+  for (const GroupedVoice &voice : this->voices) {
+    if (voice.group == group)
+      this->backend->pause(voice.handle);
+  }
+}
+
+void AudioManager::resumeGroup(AudioGroup group) {
+  if (!this->available || this->backend == nullptr)
+    return;
+
+  const std::uint32_t mask = AudioManager::groupMask(group);
+  if ((this->pausedGroups & mask) == 0)
+    return;
+
+  this->pausedGroups &= ~mask;
+  for (const GroupedVoice &voice : this->voices) {
+    if (voice.group == group)
+      this->backend->resume(voice.handle);
+  }
 }
 
 bool AudioManager::isPlaying(AudioHandle handle) const {
@@ -141,8 +192,19 @@ void AudioManager::setMasterVolume(float volume) {
 bool AudioManager::isAvailable() const { return this->available; }
 
 void AudioManager::update() {
-  if (this->backend != nullptr)
-    this->backend->update();
+  if (this->backend == nullptr)
+    return;
+
+  for (auto it = this->voices.begin(); it != this->voices.end();) {
+    const bool paused =
+        (this->pausedGroups & AudioManager::groupMask(it->group)) != 0;
+    if (!paused && !this->backend->isPlaying(it->handle))
+      it = this->voices.erase(it);
+    else
+      ++it;
+  }
+
+  this->backend->update();
 }
 
 } // namespace celeste::audio

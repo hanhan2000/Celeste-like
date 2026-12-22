@@ -14,6 +14,7 @@ private:
 
   float phaseX = 0.0f;
   float phaseY = 0.0f;
+  float renderTime = 0.0f;
 
   bool above = false;
 
@@ -21,6 +22,8 @@ public:
   Wire(const math::Vec2 &from, const math::Vec2 &to, bool above);
 
   static void spawn(Level &level, const EntityData &data);
+
+  void update(float dt) override;
 
   void draw(render::Canvas2D &canvas) override;
 };

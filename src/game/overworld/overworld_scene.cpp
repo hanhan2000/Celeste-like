@@ -318,7 +318,10 @@ void OverworldScene::playUiSound(const char *path) {
 
   AudioClip *clip = this->assets->get<AudioClip>(path);
   if (clip != nullptr)
-    audio->play(*clip, AudioPlayOptions{.volume = UI_SFX_VOLUME});
+    audio->play(*clip, AudioPlayOptions{
+                           .volume = UI_SFX_VOLUME,
+                           .group = AudioGroup::Ui,
+                       });
 }
 
 void OverworldScene::startBackgroundAudio() {

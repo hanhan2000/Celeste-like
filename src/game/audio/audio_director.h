@@ -26,10 +26,11 @@ private:
   audio::AudioHandle music = audio::INVALID_AUDIO_HANDLE;
   std::string ambiencePath;
   audio::AudioHandle ambience = audio::INVALID_AUDIO_HANDLE;
+  bool pauseEffects = false;
 
   void switchTrack(std::string &currentPath, audio::AudioHandle &handle,
                    const char *path, float volume, float fadeInSeconds,
-                   float fadeOutSeconds);
+                   float fadeOutSeconds, audio::AudioGroup group);
 
 public:
   bool initialize(service::ServiceHost &host) override;
@@ -41,6 +42,9 @@ public:
                    float fadeOutSeconds = 0.4f);
   void stopMusic(float fadeOutSeconds);
   void stopAmbience(float fadeOutSeconds);
+
+  // 原版暂停时的音频处理：低通 BGM、暂停 gameplay_sfx。
+  void setPauseEffects(bool enabled);
 };
 
 } // namespace celeste::game

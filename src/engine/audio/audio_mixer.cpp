@@ -37,6 +37,7 @@ struct VoiceSlot {
   std::atomic<bool> looping{false};
   std::atomic<bool> fadeOutRequested{false};
   std::atomic<float> fadeOutSeconds{0.0f};
+  std::atomic<float> lowPassCutoff{0.0f};
 
   std::shared_ptr<const AudioBuffer> buffer;
 
@@ -45,6 +46,8 @@ struct VoiceSlot {
   double cursor = 0.0;
 
   float fadeInSeconds = 0.0f;
+
+  double lowPassState[2] = {0.0, 0.0};
 
   VoiceEnvelope envelope;
   bool fadeOutHandled = false;
@@ -105,6 +108,8 @@ void mixVoice(VoiceSlot &slot, const AudioOutputConfig &config, float *output,
     slot.cursor = 0.0;
     slot.envelope = VoiceEnvelope{};
     slot.fadeOutHandled = false;
+    slot.lowPassState[0] = 0.0;
+    slot.lowPassState[1] = 0.0;
 
     if (slot.fadeInSeconds > 0.0f) {
       slot.envelope.value = 0.0;
@@ -164,6 +169,19 @@ void mixVoice(VoiceSlot &slot, const AudioOutputConfig &config, float *output,
   const float volume = slot.volume.load(std::memory_order_relaxed);
   const float pitch = slot.pitch.load(std::memory_order_relaxed);
   const bool looping = slot.looping.load(std::memory_order_relaxed);
+  const float lowPassCutoff =
+      slot.lowPassCutoff.load(std::memory_order_relaxed);
+  const bool lowPass = lowPassCutoff > 0.0f && std::isfinite(lowPassCutoff);
+  const double lowPassAlpha =
+      lowPass ? 1.0 - std::exp(-6.283185307179586 *
+                               static_cast<double>(lowPassCutoff) /
+                               static_cast<double>(config.sampleRate))
+              : 1.0;
+
+  if (!lowPass) {
+    slot.lowPassState[0] = 0.0;
+    slot.lowPassState[1] = 0.0;
+  }
 
   const double step = static_cast<double>(pitch) *
                       static_cast<double>(buffer->sampleRate) /
@@ -203,9 +221,18 @@ void mixVoice(VoiceSlot &slot, const AudioOutputConfig &config, float *output,
           sourceChannels == 1 ? 0 : std::min(ch, sourceChannels - 1);
       const float s0 = buffer->samples[i0 * sourceChannels + sourceCh];
       const float s1 = buffer->samples[i1 * sourceChannels + sourceCh];
+      float sample = s0 + (s1 - s0) * static_cast<float>(frac);
 
-      output[i * outputChannels + ch] +=
-          (s0 + (s1 - s0) * static_cast<float>(frac)) * gain;
+      if (lowPass && ch < 2) {
+        const double filtered =
+            slot.lowPassState[ch] +
+            lowPassAlpha *
+                (static_cast<double>(sample) - slot.lowPassState[ch]);
+        slot.lowPassState[ch] = filtered;
+        sample = static_cast<float>(filtered);
+      }
+
+      output[i * outputChannels + ch] += sample * gain;
     }
 
     slot.cursor += step;
@@ -291,6 +318,7 @@ AudioHandle AudioMixer::play(std::shared_ptr<const AudioBuffer> buffer,
     slot.stopRequested.store(false, std::memory_order_relaxed);
     slot.fadeOutRequested.store(false, std::memory_order_relaxed);
     slot.fadeOutSeconds.store(0.0f, std::memory_order_relaxed);
+    slot.lowPassCutoff.store(0.0f, std::memory_order_relaxed);
 
     slot.state.store(VoiceState::Pending, std::memory_order_release);
 
@@ -355,6 +383,19 @@ void AudioMixer::setPitch(AudioHandle handle, float pitch) {
     return;
 
   slot->pitch.store(std::max(pitch, 0.01f), std::memory_order_relaxed);
+}
+
+void AudioMixer::setLowPass(AudioHandle handle, float cutoffHz) {
+  VoiceSlot *slot = this->impl->find(handle);
+  if (slot == nullptr)
+    return;
+
+  const float maxCutoff =
+      static_cast<float>(this->impl->config.sampleRate) * 0.45f;
+  const float cutoff = std::isfinite(cutoffHz) && cutoffHz > 0.0f
+                           ? std::min(cutoffHz, maxCutoff)
+                           : 0.0f;
+  slot->lowPassCutoff.store(cutoff, std::memory_order_relaxed);
 }
 
 void AudioMixer::setLooping(AudioHandle handle, bool loop) {

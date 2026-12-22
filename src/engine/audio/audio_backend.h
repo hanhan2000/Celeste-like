@@ -28,6 +28,7 @@ public:
 
   virtual void setVolume(AudioHandle handle, float volume) = 0;
   virtual void setPitch(AudioHandle handle, float pitch) = 0;
+  virtual void setLowPass(AudioHandle handle, float cutoffHz) = 0;
   virtual void setLooping(AudioHandle handle, bool loop) = 0;
 
   virtual bool isPlaying(AudioHandle handle) const = 0;
