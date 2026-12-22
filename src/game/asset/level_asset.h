@@ -2,6 +2,7 @@
 
 #include "engine/math/vec.h"
 
+#include <array>
 #include <string>
 #include <unordered_map>
 #include <variant>
@@ -49,6 +50,8 @@ struct EntityData {
                         const std::string &fallback = "") const;
 };
 
+using TriggerData = EntityData;
+
 class LevelAsset {
 private:
   std::string name;
@@ -76,6 +79,14 @@ private:
 
   std::vector<EntityData> entities;
   std::vector<math::Vec2> spawns;
+
+  std::string music;
+  std::string altMusic;
+  std::string ambience;
+  std::array<bool, 4> musicLayers{};
+  bool delayAltMusicFade = false;
+
+  std::vector<TriggerData> triggers;
 
 public:
   std::string getName() const;
@@ -133,6 +144,24 @@ public:
 
   const std::vector<EntityData> &getEntities() const;
   void setEntities(std::vector<EntityData> entities);
+
+  const std::string &getMusic() const;
+  void setMusic(std::string music);
+
+  const std::string &getAltMusic() const;
+  void setAltMusic(std::string altMusic);
+
+  const std::string &getAmbience() const;
+  void setAmbience(std::string ambience);
+
+  bool isMusicLayerEnabled(int layer) const;
+  void setMusicLayers(std::array<bool, 4> layers);
+
+  bool shouldDelayAltMusicFade() const;
+  void setDelayAltMusicFade(bool delay);
+
+  const std::vector<TriggerData> &getTriggers() const;
+  void setTriggers(std::vector<TriggerData> triggers);
 
   const std::vector<math::Vec2> &getSpawns() const;
 };

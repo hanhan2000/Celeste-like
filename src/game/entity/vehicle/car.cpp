@@ -11,7 +11,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/decorator/pavement.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -127,26 +127,26 @@ Car::Car(const Vec2 &position) : anchor(position) {
   hood.addInteraction(this->oneWay);
 }
 
-void Car::spawn(Level &level, const EntityData &data) {
-  const float roomLeft = static_cast<float>(level.getAsset().getX());
+void Car::spawn(Room &room, const EntityData &data) {
+  const float roomLeft = static_cast<float>(room.getAsset().getX());
   const Vec2 position{roomLeft + data.x,
-                      static_cast<float>(level.getAsset().getY()) + data.y};
+                      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  Car &car = level.spawn<Car>(position);
-  car.setOrder(level.getRenderOrder() + CAR_RENDER_OFFSET);
+  Car &car = room.spawn<Car>(position);
+  car.setOrder(room.getRenderOrder() + CAR_RENDER_OFFSET);
 
   const float width = car.getX() - roomLeft - CAR_PAVEMENT_GAP;
   if (width <= 0.0f)
     return;
 
-  TextureAtlas *atlas = level.getScene().getAssets().load<TextureAtlas>(
+  TextureAtlas *atlas = room.getScene().getAssets().load<TextureAtlas>(
       ATLAS_PATH);
   if (atlas == nullptr)
     return;
 
   Pavement &pavement =
-      level.spawn<Pavement>(Vec2{roomLeft, car.getY()}, width, *atlas);
-  pavement.setOrder(level.getRenderOrder() + PAVEMENT_RENDER_OFFSET);
+      room.spawn<Pavement>(Vec2{roomLeft, car.getY()}, width, *atlas);
+  pavement.setOrder(room.getRenderOrder() + PAVEMENT_RENDER_OFFSET);
 }
 
 void Car::onAttach() {

@@ -109,7 +109,8 @@ const LevelAsset *MapLayout::findNeighbor(const LevelAsset &from, Side side,
 }
 
 const LevelAsset *MapLayout::findExitTarget(const LevelAsset &from,
-                                            const Vec2 &center) const {
+                                            const Vec2 &center,
+                                            Vec2 &direction) const {
   const Side sides[] = {Side::Left, Side::Right, Side::Up, Side::Down};
 
   for (Side side : sides) {
@@ -118,6 +119,15 @@ const LevelAsset *MapLayout::findExitTarget(const LevelAsset &from,
       continue;
     if (!isInsideTarget(*candidate, side, center))
       continue;
+
+    if (side == Side::Left)
+      direction = {-1.0f, 0.0f};
+    else if (side == Side::Right)
+      direction = {1.0f, 0.0f};
+    else if (side == Side::Up)
+      direction = {0.0f, -1.0f};
+    else
+      direction = {0.0f, 1.0f};
 
     return candidate;
   }

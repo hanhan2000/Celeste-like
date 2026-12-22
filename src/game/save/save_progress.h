@@ -12,6 +12,10 @@ struct SaveAreaProgress {
   bool completed = false;
   int deaths = 0;
   double playTimeSeconds = 0.0;
+  int strawberries = 0;
+  bool cassette = false;
+  bool goldenBerry = false;
+  bool crystalHeart = false;
 };
 
 struct SaveSessionSnapshot {
@@ -58,7 +62,18 @@ public:
   CheckpointResult recordCheckpoint(const std::string &levelName);
   void setFlag(const std::string &flag);
 
+  bool hasStrawberry(const std::string &levelName, int entityId) const;
+  bool recordStrawberry(const std::string &levelName, int entityId);
+  bool hasCassette() const;
+  bool recordCassette();
+  bool hasGoldenBerry() const;
+  bool recordGoldenBerry();
+  bool hasCrystalHeart() const;
+  bool recordCrystalHeart();
+  int getTotalCrystalHearts() const;
+
   bool enterArea(const std::string &areaKey);
+  bool unlockArea(const std::string &areaKey);
   void leaveArea();
   void discardSession();
   void completeArea();

@@ -4,6 +4,14 @@
 
 namespace celeste::game {
 
+namespace {
+
+std::string strawberryKey(const std::string &levelName, int entityId) {
+  return levelName + ":" + std::to_string(entityId);
+}
+
+} // namespace
+
 SaveProgress::SaveProgress(std::string lastArea,
                            std::set<std::string> unlockedMaps,
                            std::map<std::string, MapStats> maps,
@@ -52,6 +60,11 @@ SaveProgress::getAreaProgress(const std::string &areaKey) const {
   progress.completed = it->second.completed;
   progress.deaths = it->second.deaths;
   progress.playTimeSeconds = it->second.playTimeSeconds;
+  progress.strawberries =
+      static_cast<int>(it->second.strawberries.size());
+  progress.cassette = it->second.cassette;
+  progress.goldenBerry = it->second.goldenBerry;
+  progress.crystalHeart = it->second.crystalHeart;
   return progress;
 }
 
@@ -115,6 +128,70 @@ void SaveProgress::setFlag(const std::string &flag) {
   this->currentSession->flags.insert(flag);
 }
 
+bool SaveProgress::hasStrawberry(const std::string &levelName,
+                                 int entityId) const {
+  const auto it = this->maps.find(this->getCurrentMapKey());
+  if (it == this->maps.end())
+    return false;
+
+  return it->second.strawberries.contains(
+      strawberryKey(levelName, entityId));
+}
+
+bool SaveProgress::recordStrawberry(const std::string &levelName,
+                                    int entityId) {
+  return this->maps[this->getCurrentMapKey()].strawberries.insert(
+      strawberryKey(levelName, entityId)).second;
+}
+
+bool SaveProgress::hasCassette() const {
+  const auto it = this->maps.find(this->getCurrentMapKey());
+  return it != this->maps.end() && it->second.cassette;
+}
+
+bool SaveProgress::recordCassette() {
+  MapStats &stats = this->maps[this->getCurrentMapKey()];
+  if (stats.cassette)
+    return false;
+  stats.cassette = true;
+  return true;
+}
+
+bool SaveProgress::hasGoldenBerry() const {
+  const auto it = this->maps.find(this->getCurrentMapKey());
+  return it != this->maps.end() && it->second.goldenBerry;
+}
+
+bool SaveProgress::recordGoldenBerry() {
+  MapStats &stats = this->maps[this->getCurrentMapKey()];
+  if (stats.goldenBerry)
+    return false;
+  stats.goldenBerry = true;
+  return true;
+}
+
+bool SaveProgress::hasCrystalHeart() const {
+  const auto it = this->maps.find(this->getCurrentMapKey());
+  return it != this->maps.end() && it->second.crystalHeart;
+}
+
+bool SaveProgress::recordCrystalHeart() {
+  MapStats &stats = this->maps[this->getCurrentMapKey()];
+  if (stats.crystalHeart)
+    return false;
+  stats.crystalHeart = true;
+  return true;
+}
+
+int SaveProgress::getTotalCrystalHearts() const {
+  int total = 0;
+  for (const auto &entry : this->maps)
+    if (entry.second.crystalHeart)
+      total++;
+
+  return total;
+}
+
 bool SaveProgress::enterArea(const std::string &areaKey) {
   if (areaKey.empty())
     return false;
@@ -127,6 +204,15 @@ bool SaveProgress::enterArea(const std::string &areaKey) {
   session.mapKey = areaKey;
   session.inArea = true;
   this->currentSession = std::move(session);
+  return true;
+}
+
+bool SaveProgress::unlockArea(const std::string &areaKey) {
+  if (areaKey.empty())
+    return false;
+
+  this->unlockedMaps.insert(areaKey);
+  this->maps.try_emplace(areaKey);
   return true;
 }
 

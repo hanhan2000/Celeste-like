@@ -45,19 +45,19 @@ Bonfire::Bonfire(const Vec2 &position, bool lit, const TextureAtlas &atlas)
   }
 }
 
-void Bonfire::spawn(Room &level, const EntityData &data) {
+void Bonfire::spawn(Room &room, const EntityData &data) {
   TextureAtlas *atlas =
-      level.getScene().getAssets().load<TextureAtlas>(BONFIRE_ATLAS);
+      room.getScene().getAssets().load<TextureAtlas>(BONFIRE_ATLAS);
   if (atlas == nullptr)
     return;
 
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
   const bool lit = data.getString("mode") == "lit";
 
-  Bonfire &bonfire = level.spawn<Bonfire>(position, lit, *atlas);
-  bonfire.setOrder(level.getRenderOrder() + 3000);
+  Bonfire &bonfire = room.spawn<Bonfire>(position, lit, *atlas);
+  bonfire.setOrder(room.getRenderOrder() + 3000);
 }
 
 void Bonfire::onAttach() {

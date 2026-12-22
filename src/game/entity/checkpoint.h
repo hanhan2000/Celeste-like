@@ -9,7 +9,7 @@ namespace celeste::game {
 
 class TextureAtlas;
 struct EntityData;
-class Level;
+class Room;
 
 class Checkpoint : public entity::Entity2D {
 private:
@@ -19,7 +19,7 @@ private:
 public:
   Checkpoint(const math::Vec2 &position, const TextureAtlas &atlas);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onRoomActivated(const std::string &room);
 

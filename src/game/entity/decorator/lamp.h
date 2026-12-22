@@ -8,7 +8,7 @@ namespace celeste::game {
 
 class TextureAtlas;
 struct EntityData;
-class Level;
+class Room;
 
 class Lamp : public Decorator {
 private:
@@ -17,7 +17,7 @@ private:
 public:
   Lamp(const math::Vec2 &position, bool broken, const TextureAtlas &atlas);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void draw(render::Canvas2D &canvas) override;
 };

@@ -343,19 +343,57 @@ add_executable(Celeste-like
   src/game/entity/decorator/lamp.h
   src/game/entity/decorator/bonfire.cpp
   src/game/entity/decorator/bonfire.h
+  src/game/entity/decorator/light_beam.cpp
+  src/game/entity/decorator/light_beam.h
+  src/game/entity/decorator/forsaken_city_satellite.cpp
+  src/game/entity/decorator/forsaken_city_satellite.h
+  src/game/entity/decorator/memorial.cpp
+  src/game/entity/decorator/memorial.h
+  src/game/entity/decorator/overlay_wall.cpp
+  src/game/entity/decorator/overlay_wall.h
   src/game/entity/decorator/pavement.cpp
   src/game/entity/decorator/pavement.h
   src/game/entity/decorator/wire.cpp
   src/game/entity/decorator/wire.h
   src/game/entity/obstacle/obstacle.h
+  src/game/entity/obstacle/jump_thru.cpp
+  src/game/entity/obstacle/jump_thru.h
+  src/game/entity/obstacle/crumble_block.cpp
+  src/game/entity/obstacle/crumble_block.h
+  src/game/entity/obstacle/cassette_block.cpp
+  src/game/entity/obstacle/cassette_block.h
+  src/game/entity/obstacle/cassette_block_manager.cpp
+  src/game/entity/obstacle/cassette_block_manager.h
+  src/game/entity/obstacle/dash_block.cpp
+  src/game/entity/obstacle/dash_block.h
+  src/game/entity/obstacle/falling_block.cpp
+  src/game/entity/obstacle/falling_block.h
+  src/game/entity/obstacle/refill.cpp
+  src/game/entity/obstacle/refill.h
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
+  src/game/entity/obstacle/solid_block.cpp
+  src/game/entity/obstacle/solid_block.h
+  src/game/entity/obstacle/spikes.cpp
+  src/game/entity/obstacle/spikes.h
+  src/game/entity/obstacle/spring.cpp
+  src/game/entity/obstacle/spring.h
+  src/game/entity/obstacle/zip_mover.cpp
+  src/game/entity/obstacle/zip_mover.h
   src/game/entity/npc00_granny.cpp
   src/game/entity/npc00_granny.h
   src/game/entity/npc00_granny_state.cpp
   src/game/entity/npc00_granny_state.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
+  src/game/entity/collectible/strawberry.cpp
+  src/game/entity/collectible/strawberry.h
+  src/game/entity/collectible/cassette.cpp
+  src/game/entity/collectible/cassette.h
+  src/game/entity/collectible/heart_gem.cpp
+  src/game/entity/collectible/heart_gem.h
+  src/game/entity/npc01_theo.cpp
+  src/game/entity/npc01_theo.h
 
   src/game/event/player_wall_slide.h
   src/game/event/player_dash.h
@@ -377,7 +415,7 @@ add_executable(Celeste-like
   src/game/event/granny_talk_requested.h
   src/game/event/set_session_flag_requested.h
   src/game/event/bird_ending_requested.h
-  src/game/event/level_activated.h
+  src/game/event/room_activated.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
@@ -397,6 +435,8 @@ add_executable(Celeste-like
   src/game/audio/audio_tracks.h
   src/game/audio/master_output.cpp
   src/game/audio/master_output.h
+  src/game/audio/sfx.cpp
+  src/game/audio/sfx.h
 
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
@@ -456,6 +496,8 @@ add_executable(Celeste-like
   src/game/cutscene/bird_tutorial_layer.h
   src/game/cutscene/cs00_ending.cpp
   src/game/cutscene/cs00_ending.h
+  src/game/cutscene/cs01_ending.cpp
+  src/game/cutscene/cs01_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
   src/game/cutscene/cutscene_director.cpp
@@ -469,12 +511,16 @@ add_executable(Celeste-like
   src/game/map/level.h
   src/game/map/level_loader.cpp
   src/game/map/level_loader.h
-  src/game/map/map.cpp
-  src/game/map/map.h
   src/game/map/map_layout.cpp
   src/game/map/map_layout.h
+  src/game/map/map_service.cpp
+  src/game/map/map_service.h
+  src/game/map/room.cpp
+  src/game/map/room.h
   src/game/map/surface.cpp
   src/game/map/surface.h
+  src/game/map/trigger.cpp
+  src/game/map/trigger.h
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
@@ -503,8 +549,6 @@ add_executable(Celeste-like
 
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
-  src/game/scene/level_transition.cpp
-  src/game/scene/level_transition.h
   src/game/scene/particle_canvas_item.cpp
   src/game/scene/particle_canvas_item.h
   src/game/scene/pause_menu_layer.cpp

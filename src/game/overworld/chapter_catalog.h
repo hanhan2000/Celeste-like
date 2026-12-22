@@ -17,6 +17,7 @@ struct ChapterData {
   int id = 0;
   std::string name;
   std::string mapKey;
+  std::string startLevel;
   std::string icon;
   std::string iconBack;
   bool interlude = false;

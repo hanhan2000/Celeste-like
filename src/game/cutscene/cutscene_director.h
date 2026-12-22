@@ -21,6 +21,7 @@ class CutsceneRunner;
 class Dialogue;
 class GameScene;
 class GrannyTalkRequestedEvent;
+class MapEventTriggeredEvent;
 
 // 过场触发与运行：监听实体请求，创建对应剧本
 class CutsceneDirector {
@@ -34,6 +35,7 @@ private:
 
   void onGrannyTalkRequested(const GrannyTalkRequestedEvent &event);
   void onBirdEndingRequested(const BirdEndingRequestedEvent &event);
+  void onMapEventTriggered(const MapEventTriggeredEvent &event);
 
 public:
   CutsceneDirector(GameScene &scene, Dialogue &dialogue, CameraZoom &camera,

@@ -7,7 +7,7 @@
 
 namespace celeste::game {
 
-inline constexpr int SAVE_SCHEMA_VERSION = 3;
+inline constexpr int SAVE_SCHEMA_VERSION = 4;
 inline constexpr int SAVE_SLOT_COUNT = 3;
 inline constexpr const char *DEFAULT_MAP_ID = "0-Intro";
 inline constexpr const char *DEFAULT_PLAYER_NAME = "Madeline";
@@ -23,6 +23,10 @@ struct MapStats {
   int deaths = 0;
   double playTimeSeconds = 0.0;
   std::set<std::string> checkpoints;
+  std::set<std::string> strawberries;
+  bool cassette = false;
+  bool goldenBerry = false;
+  bool crystalHeart = false;
 };
 
 struct SaveSession {

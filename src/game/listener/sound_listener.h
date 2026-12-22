@@ -19,7 +19,7 @@ class AudioManager;
 
 namespace celeste::game {
 
-class Map;
+class Level;
 class Bridge;
 class BridgeCollapseEvent;
 class BridgeCollapseEndEvent;
@@ -47,7 +47,7 @@ private:
   };
 
   audio::AudioManager &audio;
-  const Map &map;
+  const Level &level;
   std::mt19937 &random;
 
   audio::AudioClip *jump = nullptr;
@@ -141,7 +141,7 @@ private:
 
 public:
   SoundListener(audio::AudioManager &audio, asset::AssetManager &assets,
-                const Map &map, std::mt19937 &random);
+                const Level &level, std::mt19937 &random);
   ~SoundListener();
 
   void subscribe(event::EventManager &events);

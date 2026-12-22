@@ -6,7 +6,6 @@
 #include "engine/scene/scene.h"
 
 #include "game/scene/backdrop_painter.h"
-#include "game/scene/level_transition.h"
 
 #include <memory>
 #include <optional>
@@ -27,7 +26,7 @@ enum class PauseAction;
 
 class CutsceneDirector;
 class LevelStateRestorer;
-class Map;
+class Level;
 class ParticlePresets;
 class ParticleListener;
 class ParticleCanvasItem;
@@ -45,8 +44,7 @@ private:
   BackdropPainter backdropBackground{false};
   BackdropPainter backdropForeground{true};
 
-  std::unique_ptr<Map> map;
-  std::unique_ptr<LevelTransition> levelTransition;
+  std::unique_ptr<Level> level;
 
   std::string mapKey;
 
@@ -67,6 +65,7 @@ private:
   std::unique_ptr<CutsceneDirector> cutsceneDirector;
   std::optional<input::InputRouter::Barrier> pauseBarrier;
   std::optional<math::Vec2> cameraOverride;
+  std::string audioLevelName;
   bool leaving = false;
   bool pauseOpen = false;
   event::EventManager::Subscription respawnSubscription;
@@ -78,6 +77,7 @@ private:
   void retryLevel();
   void resetPlayerInput();
   void playUiSound(const char *path);
+  void updateChapterAudio();
 
 public:
   GameScene();
@@ -105,7 +105,7 @@ public:
   void clearCameraOverride();
   void completeArea();
 
-  Map &getMap();
+  Level &getLevel();
 };
 
 } // namespace celeste::game

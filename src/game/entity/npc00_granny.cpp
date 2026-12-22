@@ -10,7 +10,7 @@
 #include "game/entity/player.h"
 #include "game/event/granny_talk_requested.h"
 #include "game/event/set_session_flag_requested.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
 #include "game/save/save_progress.h"
 
@@ -31,20 +31,20 @@ constexpr const char *GRANNY_TALKED_FLAG = "granny_00_house";
 
 } // namespace
 
-NPC00Granny::NPC00Granny(Level &level, Vec2 position) : level(level) {
+NPC00Granny::NPC00Granny(Room &room, Vec2 position) : room(room) {
   this->getTransform().setPosition(position);
 }
 
-void NPC00Granny::spawn(Level &level, const EntityData &data) {
+void NPC00Granny::spawn(Room &room, const EntityData &data) {
   if (data.getString("npc") != "granny_00_house")
     return;
 
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  NPC00Granny &npc = level.spawn<NPC00Granny>(level, position);
-  npc.setOrder(level.getRenderOrder() + 3000);
+  NPC00Granny &npc = room.spawn<NPC00Granny>(room, position);
+  npc.setOrder(room.getRenderOrder() + 3000);
 }
 
 void NPC00Granny::onAttach() {
@@ -98,7 +98,7 @@ void NPC00Granny::update(float dt) {
     return;
 
   const float minX =
-      static_cast<float>(this->level.getAsset().getX()) + 96.0f;
+      static_cast<float>(this->room.getAsset().getX()) + 96.0f;
   if (playerX < minX || playerX > grannyX + 16.0f)
     return;
   if (std::abs(playerState.getFoot().getY() - this->getY()) >= 4.0f)

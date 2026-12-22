@@ -5,7 +5,7 @@
 
 namespace celeste::game {
 
-// 原版 Level.Zoom / ZoomFocusPoint 的对应实现
+// 原版 Room.Zoom / ZoomFocusPoint 的对应实现
 class CameraZoom : public service::Service {
 private:
   float zoom = 1.0f;

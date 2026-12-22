@@ -13,8 +13,8 @@
 #include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
 #include "game/entity/player.h"
+#include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/map/map.h"
 #include "game/scene/scene.h"
 
 #include <algorithm>
@@ -171,7 +171,7 @@ script::Task Cs00Ending::runEndingSequence() {
 
   const Vec2 cameraStart = this->scene.getCameraPosition();
   const float levelTop = static_cast<float>(
-      this->scene.getMap().getCurrentLevel().getAsset().getY());
+      this->scene.getLevel().getCurrentRoom().getAsset().getY());
   float ease = 0.0f;
   float snowAlpha = 1.0f;
   float effectAlpha = 0.0f;

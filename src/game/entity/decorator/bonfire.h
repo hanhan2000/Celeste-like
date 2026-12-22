@@ -29,7 +29,7 @@ private:
 public:
   Bonfire(const math::Vec2 &position, bool lit, const TextureAtlas &atlas);
 
-  static void spawn(Room &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
   void onDetach() override;

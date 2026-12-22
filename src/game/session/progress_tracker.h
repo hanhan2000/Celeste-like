@@ -10,6 +10,7 @@ namespace celeste::game {
 
 class Save;
 class SaveManager;
+class MapService;
 
 // 玩法会话的进度规则：把玩法事件落成 SaveProgress 变更，并决定何时写盘
 class ProgressTracker {
@@ -21,12 +22,14 @@ public:
 
 private:
   SaveManager *saves = nullptr;
+  MapService *maps = nullptr;
   std::vector<event::EventManager::Subscription> subscriptions;
 
   Save *activeSave() const;
 
 public:
-  ProgressTracker(SaveManager *saves, event::EventManager &events);
+  ProgressTracker(SaveManager *saves, event::EventManager &events,
+                  MapService *maps = nullptr);
   ~ProgressTracker();
 
   ProgressTracker(const ProgressTracker &) = delete;

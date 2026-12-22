@@ -8,6 +8,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/player_frame.h"
+#include "game/asset/texture_atlas.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
@@ -247,6 +248,8 @@ void Player::die() {
     return;
 
   this->dead = true;
+  this->clearCameraAnchor();
+  this->carryingGoldenBerry = false;
   this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
   this->controller.setGravityScale(0.0f);
@@ -336,6 +339,12 @@ void Player::onAttach() {
   this->controller.attach(world, *this->body);
 
   AssetScope &assets = scene->getAssets();
+
+  if (TextureAtlas *atlas =
+          assets.load<TextureAtlas>("atlases/Gameplay0/index.json")) {
+    if (const Subtexture *frame = atlas->get("collectables/goldberry/idle00"))
+      this->goldenBerryFrame = *frame;
+  }
 
   this->hair = std::make_unique<PlayerHair>(assets);
 
@@ -909,6 +918,17 @@ void Player::draw(Canvas2D &canvas) {
 
   if (scaleX != 1.0f || scaleY != 1.0f)
     canvas.pop();
+
+  if (this->carryingGoldenBerry && !this->goldenBerryFrame.isEmpty()) {
+    const float side = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+    const float goldenX =
+        pos.getX() + side * 12.0f -
+        this->goldenBerryFrame.getSourceWidth() * 0.5f;
+    const float goldenY =
+        pos.getY() - 14.0f - this->goldenBerryFrame.getSourceHeight() * 0.5f;
+    canvas.draw(this->goldenBerryFrame, goldenX, goldenY, Color::WHITE,
+                depth - 1);
+  }
 }
 
 void Player::setAnimationBool(const std::string &name, bool value) {
@@ -1037,6 +1057,10 @@ bool Player::canUseDash() const {
   return this->dashes > 0 && this->dashCooldownTimer <= 0.0f;
 }
 
+bool Player::isDashing() const {
+  return this->animator.getCurrentState() == "dash";
+}
+
 bool Player::hasDashBuffered() const { return this->dashBufferTimer > 0.0f; }
 
 void Player::consumeDashBuffer() { this->dashBufferTimer = 0.0f; }
@@ -1058,6 +1082,78 @@ void Player::refillDash() {
   this->dashes = this->getAttribute().getMaxDashes();
 }
 
+bool Player::useRefill(bool twoDashes) {
+  const int target = twoDashes ? 2 : this->getAttribute().getMaxDashes();
+  if (this->dashes >= target && this->stamina >= 20.0f)
+    return false;
+
+  this->dashes = target;
+  this->refillStamina();
+  return true;
+}
+
+void Player::superBounce(float fromY) {
+  if (this->dead)
+    return;
+
+  const Vec2 size = this->body->getBoundsSize();
+  this->body->setPosition(
+      {this->body->getPosition().getX(), fromY - size.getY()});
+  this->onTransition();
+  this->dashCooldownTimer = 0.0f;
+  this->dashRefillCooldownTimer = 0.0f;
+  this->setScale({0.5f, 1.5f});
+  this->controller.getVelocity() = {0.0f, -185.0f};
+  this->varJumpTimer = 0.2f;
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+  this->playAnimation("jump");
+}
+
+Vec2 Player::getCameraFocus() const {
+  Vec2 focus = this->getFoot();
+  if (this->cameraAnchorLerp.getX() == 0.0f &&
+      this->cameraAnchorLerp.getY() == 0.0f)
+    return focus;
+
+  const auto lerp = [](float from, float to, float amount) {
+    return from + (to - from) * amount;
+  };
+
+  if (this->cameraAnchorIgnoreX && !this->cameraAnchorIgnoreY)
+    focus.setY(lerp(focus.getY(), this->cameraAnchor.getY(),
+                    this->cameraAnchorLerp.getY()));
+  else if (!this->cameraAnchorIgnoreX && this->cameraAnchorIgnoreY)
+    focus.setX(lerp(focus.getX(), this->cameraAnchor.getX(),
+                    this->cameraAnchorLerp.getX()));
+  else if (this->cameraAnchorLerp.getX() == this->cameraAnchorLerp.getY()) {
+    const float amount = this->cameraAnchorLerp.getX();
+    focus = {lerp(focus.getX(), this->cameraAnchor.getX(), amount),
+             lerp(focus.getY(), this->cameraAnchor.getY(), amount)};
+  } else {
+    focus = {lerp(focus.getX(), this->cameraAnchor.getX(),
+                  this->cameraAnchorLerp.getX()),
+             lerp(focus.getY(), this->cameraAnchor.getY(),
+                  this->cameraAnchorLerp.getY())};
+  }
+
+  return focus;
+}
+
+void Player::setCameraAnchor(const Vec2 &anchor, const Vec2 &lerp,
+                             bool ignoreX, bool ignoreY) {
+  this->cameraAnchor = anchor;
+  this->cameraAnchorLerp = lerp;
+  this->cameraAnchorIgnoreX = ignoreX;
+  this->cameraAnchorIgnoreY = ignoreY;
+}
+
+void Player::clearCameraAnchor() {
+  this->cameraAnchor = {};
+  this->cameraAnchorLerp = {};
+  this->cameraAnchorIgnoreX = false;
+  this->cameraAnchorIgnoreY = false;
+}
+
 void Player::onTransition() {
   this->jumpGraceTimer = 0.0f;
   this->jumpBufferTimer = 0.0f;
@@ -1068,6 +1164,7 @@ void Player::onTransition() {
   this->climbHopDir = 0;
   this->forceMoveDir = 0;
   this->forceMoveTimer = 0.0f;
+  this->clearCameraAnchor();
 
   this->refillDash();
   this->refillStamina();

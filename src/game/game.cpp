@@ -12,6 +12,7 @@
 #include "game/asset/importer/json_portrait_importer.h"
 #include "game/asset/importer/json_textbox_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
+#include "game/map/map_service.h"
 #include "game/render/game_renderers.h"
 #include "game/render/lighting/darkness_feature.h"
 #include "game/save/save_manager.h"
@@ -79,6 +80,7 @@ std::filesystem::path resolveSaveDirectory() {
 Game::Game() : Engine(makeConfig()) {
   this->addService<SaveManager>(resolveSaveDirectory());
   this->addService<AudioDirector>();
+  this->addService<MapService>();
   this->addService<GameRenderers>();
 
   asset::AssetManager &assets = this->getAssetManager();

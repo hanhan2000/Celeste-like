@@ -185,6 +185,7 @@ private:
   bool wallSlideLoopActive = false;
 
   std::unique_ptr<PlayerHair> hair;
+  render::Subtexture goldenBerryFrame;
 
   PlayerFlash flash;
 
@@ -201,6 +202,13 @@ private:
   bool fastJump = false;
   bool dead = false;
   bool frozen = false;
+
+  math::Vec2 cameraAnchor;
+  math::Vec2 cameraAnchorLerp;
+  bool cameraAnchorIgnoreX = false;
+  bool cameraAnchorIgnoreY = false;
+
+  bool carryingGoldenBerry = false;
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
@@ -293,8 +301,11 @@ public:
   }
 
   bool canUseDash() const;
+  bool isDashing() const;
   bool hasDashBuffered() const;
   void consumeDashBuffer();
+  bool useRefill(bool twoDashes);
+  void superBounce(float fromY);
 
   int getDashes() const { return this->dashes; }
 
@@ -302,6 +313,14 @@ public:
   void setDashCooldownTimer(float value);
   void setDashRefillCooldownTimer(float value);
   void refillDash();
+
+  math::Vec2 getCameraFocus() const;
+  void setCameraAnchor(const math::Vec2 &anchor, const math::Vec2 &lerp,
+                       bool ignoreX, bool ignoreY);
+  void clearCameraAnchor();
+
+  bool hasGoldenBerry() const { return this->carryingGoldenBerry; }
+  void setGoldenBerry(bool value) { this->carryingGoldenBerry = value; }
 
   void onTransition();
 

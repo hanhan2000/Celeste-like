@@ -2,11 +2,11 @@
 
 namespace celeste::game {
 
-class Level;
+class Room;
 
 class LevelLoader {
 public:
-  static void spawn(Level &level);
+  static void spawn(Room &room);
 };
 
 } // namespace celeste::game

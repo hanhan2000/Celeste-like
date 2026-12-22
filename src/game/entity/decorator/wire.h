@@ -6,7 +6,7 @@
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 
 class Wire : public Decorator {
 private:
@@ -21,7 +21,7 @@ private:
 public:
   Wire(const math::Vec2 &from, const math::Vec2 &to, bool above);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void update(float dt) override;
 

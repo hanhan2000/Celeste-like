@@ -11,7 +11,7 @@
 #include "game/asset/level_asset.h"
 #include "game/entity/player.h"
 #include "game/event/bird_ending_requested.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
 
 #include <cmath>
@@ -60,22 +60,22 @@ constexpr int CROAK_SOUND_FRAME = 9;
 
 } // namespace
 
-BirdNPC::BirdNPC(Level &level, const Vec2 &position) : level(level) {
+BirdNPC::BirdNPC(Room &room, const Vec2 &position) : room(room) {
   this->getTransform().setPosition(position);
   this->startPosition = position;
   this->delay = START_DELAY;
 }
 
-void BirdNPC::spawn(Level &level, const EntityData &data) {
+void BirdNPC::spawn(Room &room, const EntityData &data) {
   if (data.getString("mode") != "DashingTutorial")
     return;
 
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  BirdNPC &bird = level.spawn<BirdNPC>(level, position);
-  bird.setOrder(level.getRenderOrder() + RENDER_OFFSET);
+  BirdNPC &bird = room.spawn<BirdNPC>(room, position);
+  bird.setOrder(room.getRenderOrder() + RENDER_OFFSET);
 }
 
 void BirdNPC::onAttach() {
@@ -99,7 +99,7 @@ void BirdNPC::onAttach() {
   this->play(BirdAnimation::Idle);
   this->getTransform().setPosition(
       {this->startPosition.getX() + START_OFFSET_X,
-       static_cast<float>(this->level.getAsset().getY())});
+       static_cast<float>(this->room.getAsset().getY())});
 }
 
 void BirdNPC::update(float dt) {
@@ -135,7 +135,7 @@ void BirdNPC::updateFleeing(float dt) {
                           FLEE_ACCELERATION_Y * dt);
   this->setPosition(this->getPosition() + this->fleeVelocity * dt);
 
-  const float levelTop = static_cast<float>(this->level.getAsset().getY());
+  const float levelTop = static_cast<float>(this->room.getAsset().getY());
   if (this->getY() > levelTop)
     return;
 

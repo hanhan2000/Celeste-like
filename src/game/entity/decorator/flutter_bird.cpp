@@ -7,7 +7,7 @@
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
 #include "game/entity/player.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -78,8 +78,8 @@ float signOf(float value) {
 
 } // namespace
 
-FlutterBird::FlutterBird(Level &level, const Vec2 &position)
-    : level(level), start(position), previousPosition(position),
+FlutterBird::FlutterBird(Room &room, const Vec2 &position)
+    : room(room), start(position), previousPosition(position),
       renderPosition(position) {
   this->getTransform().setPosition(position);
 
@@ -92,13 +92,13 @@ FlutterBird::FlutterBird(Level &level, const Vec2 &position)
   this->hopDelay = HOP_MIN_DELAY + this->randomFloat(HOP_DELAY_RANGE);
 }
 
-void FlutterBird::spawn(Level &level, const EntityData &data) {
+void FlutterBird::spawn(Room &room, const EntityData &data) {
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  FlutterBird &bird = level.spawn<FlutterBird>(level, position);
-  bird.setOrder(level.getRenderOrder() + 1);
+  FlutterBird &bird = room.spawn<FlutterBird>(room, position);
+  bird.setOrder(room.getRenderOrder() + 1);
 }
 
 void FlutterBird::onAttach() {
@@ -261,7 +261,7 @@ void FlutterBird::updateFling(float dt) {
   this->getTransform().setPosition(next);
 
   if (next.getY() + FLY_EXIT_MARGIN <=
-      static_cast<float>(this->level.getAsset().getY())) {
+      static_cast<float>(this->room.getAsset().getY())) {
     this->state = State::Gone;
     return;
   }
@@ -276,7 +276,7 @@ void FlutterBird::updateFling(float dt) {
 
 void FlutterBird::alertNearbyBirds() {
   for (FlutterBird *other :
-       this->level.getEntities<FlutterBird>()) {
+       this->room.getEntities<FlutterBird>()) {
     if (other == this || other->state != State::Idle)
       continue;
 

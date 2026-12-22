@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/scene/scene.h"
-#include "game/overworld/chapter_catalog.h"
 #include "game/render/mountain_backdrop.h"
 
 #include <functional>
@@ -24,8 +23,10 @@ namespace celeste::game {
 
 class FileSelectLayer;
 class HiresSnow;
+class MapService;
 class ScreenFade;
 class Snowfall;
+struct ChapterData;
 struct FileSelectSlot;
 
 // 原版 Overworld：标题、主菜单、存档选择、章节选择共用同一个场景与山体相机。
@@ -51,7 +52,7 @@ private:
   };
 
   asset::AssetManager *assets = nullptr;
-  ChapterCatalog chapters;
+  MapService *maps = nullptr;
   MountainBackdrop backdrop;
   std::unique_ptr<effect::ScreenEffects> effects;
   std::unique_ptr<effect::ScreenEffects> foregroundEffects;

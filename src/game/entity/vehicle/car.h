@@ -12,7 +12,7 @@ class PhysicsWorld2D;
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 
 class Car : public entity::PhysicsEntity2D {
 private:
@@ -32,7 +32,7 @@ private:
 public:
   explicit Car(const math::Vec2 &position);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;

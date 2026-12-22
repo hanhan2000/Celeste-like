@@ -11,7 +11,7 @@
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 class NPC00GrannyIdleState;
 class NPC00GrannyLaughState;
 class NPC00GrannyAirQuotesState;
@@ -26,7 +26,7 @@ class NPC00Granny : public entity::Entity2D, public RestorableEntity {
   friend class NPC00GrannyPointCaneState;
 
 private:
-  Level &level;
+  Room &room;
 
   entity::EntityStateMachine<NPC00Granny> stateMachine;
   animation::AnimationPlayer animationPlayer;
@@ -56,9 +56,9 @@ private:
   void updateLaughSound();
 
 public:
-  NPC00Granny(Level &level, math::Vec2 position);
+  NPC00Granny(Room &room, math::Vec2 position);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;

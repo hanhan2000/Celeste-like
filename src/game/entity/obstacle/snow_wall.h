@@ -9,7 +9,7 @@
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 
 class SnowWall : public Obstacle {
 private:
@@ -45,7 +45,7 @@ public:
   SnowWall(const math::Vec2 &start, const math::Vec2 &end, float width,
            float height);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
 

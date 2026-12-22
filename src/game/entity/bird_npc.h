@@ -14,7 +14,7 @@ class Canvas2D;
 
 namespace celeste::game {
 
-class Level;
+class Room;
 class Player;
 struct EntityData;
 
@@ -24,7 +24,7 @@ enum class BirdSound { In, Land, Peck, Squawk, Startle };
 
 class BirdNPC : public entity::Entity2D {
 private:
-  Level &level;
+  Room &room;
 
   animation::AnimationPlayer animationPlayer;
 
@@ -57,9 +57,9 @@ private:
   void updateAnimationCompletion();
 
 public:
-  BirdNPC(Level &level, const math::Vec2 &position);
+  BirdNPC(Room &room, const math::Vec2 &position);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;

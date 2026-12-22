@@ -1,431 +1,356 @@
 #include "game/map/level.h"
 
-#include "engine/asset/asset_scope.h"
-#include "engine/event/event_manager.h"
-#include "engine/physics/world2d.h"
-#include "game/asset/texture_atlas.h"
-#include "game/entity/bird_npc.h"
-#include "game/entity/bridge/bridge.h"
-#include "game/entity/checkpoint.h"
-#include "game/entity/decorator/decorator.h"
-#include "game/entity/npc00_granny.h"
-#include "game/entity/obstacle/obstacle.h"
+#include "engine/core/camera.h"
+#include "engine/scene/scene.h"
+#include "game/asset/map_asset.h"
 #include "game/entity/player.h"
-#include "game/entity/vehicle/car.h"
-#include "game/event/level_activated.h"
-#include "game/map/level_loader.h"
-#include "game/physics_layers.h"
-#include "game/render/render_layer.h"
+#include "game/map/room.h"
 
 #include <algorithm>
-#include <cmath>
-#include <cstdio>
-#include <utility>
+#include <cstddef>
+#include <memory>
 
 namespace celeste::game {
 
-using namespace celeste::core;
 using namespace celeste::math;
+using namespace celeste::core;
 using namespace celeste::physics;
 using namespace celeste::scene;
 
 namespace {
 
-constexpr float CAMERA_OFFSET_X_INTERVAL = 48.0f;
-constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
-constexpr int LEGACY_LEVEL_HEIGHT = 184;
-constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
+constexpr float LEVEL_SWITCH_DURATION = 0.65f;
+constexpr float PLAYER_TRANSITION_SPEED = 60.0f;
+constexpr float FALL_DEATH_MARGIN = 4.0f;
 
-struct WorldCell {
-  bool covered = false;
-  char tile = '0';
-};
+void setActiveRoom(Room *&activeRoom, Room &room) {
+  if (activeRoom == &room)
+    return;
 
-WorldCell findWorldCell(const LevelAsset &asset,
-                        const std::vector<const LevelAsset *> &neighbors,
-                        int worldCol, int worldRow) {
-  const float cellX = static_cast<float>(worldCol) * 8.0f;
-  const float cellY = static_cast<float>(worldRow) * 8.0f;
-  WorldCell result;
+  if (activeRoom != nullptr)
+    activeRoom->deactivate();
 
-  auto check = [&](const LevelAsset &source) {
-    if (cellX < static_cast<float>(source.getX()) ||
-        cellX >= static_cast<float>(source.getX() + source.getWidth()) ||
-        cellY < static_cast<float>(source.getY()) ||
-        cellY >= static_cast<float>(source.getY() + source.getHeight()))
-      return false;
-
-    result.covered = true;
-
-    const int col =
-        static_cast<int>((cellX - static_cast<float>(source.getX())) / 8.0f);
-    const int row =
-        static_cast<int>((cellY - static_cast<float>(source.getY())) / 8.0f);
-    const char tile = source.getCell(col, row);
-    if (tile == '0')
-      return false;
-
-    result.tile = tile;
-    return true;
-  };
-
-  if (check(asset))
-    return result;
-
-  for (const LevelAsset *neighbor : neighbors)
-    if (check(*neighbor))
-      return result;
-
-  return result;
+  activeRoom = &room;
+  activeRoom->activate();
 }
 
-bool isWorldCellSolid(const LevelAsset &asset,
-                      const std::vector<const LevelAsset *> &neighbors,
-                      int worldCol, int worldRow) {
-  const WorldCell cell = findWorldCell(asset, neighbors, worldCol, worldRow);
-
-  // 没被任何房间覆盖的格子是空气，房间边界不在这里建模
-  return cell.covered && cell.tile != '0';
+float moveToward(float from, float to, float step) {
+  if (from < to)
+    return std::min(from + step, to);
+  return std::max(from - step, to);
 }
 
-struct StaticRect {
-  Vec2 topLeft;
-  Vec2 size;
-};
+bool isInTransitionBounds(const Vec2 &position, const Room &room,
+                          const Vec2 &direction) {
+  const LevelAsset &asset = room.getAsset();
+  const float left = static_cast<float>(asset.getX());
+  const float top = static_cast<float>(asset.getY());
+  const float right = left + static_cast<float>(asset.getWidth());
+  const float bottom = top + room.getCameraBoundsHeight();
 
-std::vector<StaticRect>
-buildStaticShapes(const LevelAsset &asset,
-                  const std::vector<const LevelAsset *> &neighbors) {
-  std::vector<StaticRect> shapes;
+  const Vec2 pad =
+      direction.getY() > 0.0f ? direction * 12.0f : direction * 4.0f;
+  const float padLeft = std::max(pad.getX(), 0.0f);
+  const float padRight = std::max(-pad.getX(), 0.0f);
+  const float padTop = std::max(pad.getY(), 0.0f);
+  const float padBottom = std::max(-pad.getY(), 0.0f);
 
-  int left = asset.getX() / 8;
-  int top = asset.getY() / 8;
-  int right = (asset.getX() + asset.getWidth()) / 8;
-  int bottom = (asset.getY() + asset.getHeight()) / 8;
+  return position.getX() >= left + padLeft &&
+         position.getX() < right - padRight &&
+         position.getY() >= top + padTop &&
+         position.getY() < bottom - padBottom;
+}
 
-  for (const LevelAsset *neighbor : neighbors) {
-    if (neighbor == nullptr)
-      continue;
+Vec2 computeTransitionTargetFoot(const Room &room, const Vec2 &foot,
+                                 const Vec2 &direction) {
+  const LevelAsset &asset = room.getAsset();
+  const float bottom =
+      static_cast<float>(asset.getY()) + room.getCameraBoundsHeight();
+  Vec2 target = foot;
 
-    left = std::min(left, neighbor->getX() / 8);
-    top = std::min(top, neighbor->getY() / 8);
-    right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
-    bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
+  if (direction.getX() != 0.0f) {
+    while (target.getY() >= bottom)
+      target.setY(target.getY() - 1.0f);
   }
 
-  for (int row = top; row < bottom; row++) {
-    for (int col = left; col < right; col++) {
-      if (!isWorldCellSolid(asset, neighbors, col, row))
-        continue;
+  while (!isInTransitionBounds(target, room, direction))
+    target += direction;
 
-      shapes.push_back(
-          {{static_cast<float>(col) * 8.0f, static_cast<float>(row) * 8.0f},
-           {8.0f, 8.0f}});
-    }
-  }
-
-  return shapes;
+  return target;
 }
 
 } // namespace
 
-Level::Level(const LevelAsset &asset, Scene &scene)
-    : asset(asset), scene(scene) {
-  this->updateRespawnPoint(
-      {static_cast<float>(this->asset.getX()),
-       static_cast<float>(this->asset.getY() + this->asset.getHeight())});
+Level::Level(const MapAsset &mapAsset, Scene &scene, Camera2D &camera,
+             const std::string &startRoomName)
+    : camera(camera), layout(mapAsset) {
+  this->player = &scene.createEntity<Player>();
 
-  TextureAtlas *atlas =
-      this->scene.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
-  if (atlas == nullptr)
-    return;
+  this->rooms.resize(mapAsset.getLevels().size());
+  for (std::size_t i = 0; i < mapAsset.getLevels().size(); ++i)
+    this->rooms[i] = std::make_unique<Room>(
+        mapAsset.getLevels().at(i), scene);
 
-  if (!this->levelPainter.load(this->scene.getAssets(), this->asset, *atlas))
-    std::fprintf(stderr, "LevelPainter 加载失败\n");
-
-  this->backgroundPainter = std::make_unique<LevelPainterLayer>(
-      this->levelPainter,
-      this->scene
-          .getRenderLayer(static_cast<int>(GameRenderLayer::Gameplay))
-          .getCanvasSpace(),
-      false, 0);
-  this->foregroundPainter = std::make_unique<LevelPainterLayer>(
-      this->levelPainter,
-      this->scene
-          .getRenderLayer(static_cast<int>(GameRenderLayer::Foreground))
-          .getCanvasSpace(),
-      true, 0);
-
-  const float left = static_cast<float>(this->asset.getX());
-  const float top = static_cast<float>(this->asset.getY());
-  const float width = static_cast<float>(this->asset.getWidth());
-  const float height = static_cast<float>(this->asset.getHeight());
-  this->backgroundPainter->setClipRect(left, top, width, height);
-  this->foregroundPainter->setClipRect(left, top, width, height);
-}
-
-void Level::clipEntity(entity::Entity2D &entity) {
-  entity.setClipRect(static_cast<float>(this->asset.getX()),
-                     static_cast<float>(this->asset.getY()),
-                     static_cast<float>(this->asset.getWidth()),
-                     static_cast<float>(this->asset.getHeight()));
-}
-
-void Level::activateEntities() {
-  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
-
-  for (Car *car : this->getEntities<Car>())
-    car->activate(world);
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->attach(world);
-
-  for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
-    checkpoint->onRoomActivated(this->asset.getName());
-
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->activate(world);
-
-  event::EventManager *events =
-      this->scene.getService<event::EventManager>();
-  if (events != nullptr)
-    events->emit(LevelActivatedEvent(*this));
-}
-
-void Level::deactivateEntities() {
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->deactivate();
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->detach();
-
-  for (Car *car : this->getEntities<Car>())
-    car->deactivate();
-}
-
-void Level::activate() {
-  if (this->active)
-    return;
-
-  this->terrainBody.clearColliders();
-  this->terrainBody.setMode(BodyMode::Static);
-  this->terrainBody.getFilter() = CollisionFilter{LayerWorld, 0xFFFFFFFFu};
-  this->terrainBody.setTransform(Transform2D{});
-
-  for (const StaticRect &rect :
-       buildStaticShapes(this->asset, this->terrainNeighbors))
-    this->terrainBody.addBoxColliderFromTopLeft(rect.size, rect.topLeft);
-
-  this->terrainBody.attach(this->scene.getPhysicsSpace().getWorld2D());
-  this->active = true;
-
-  if (this->entitiesLoaded)
-    this->activateEntities();
-}
-
-void Level::deactivate() {
-  if (!this->active)
-    return;
-
-  if (this->entitiesLoaded)
-    this->deactivateEntities();
-
-  this->terrainBody.detach();
-  this->active = false;
-}
-
-void Level::loadEntities() {
-  if (this->entitiesLoaded)
-    return;
-
-  this->entitiesLoaded = true;
-  LevelLoader::spawn(*this);
-}
-
-void Level::unloadEntities() {
-  if (!this->entitiesLoaded)
-    return;
-
-  if (this->active)
-    this->deactivateEntities();
-
-  std::vector<entity::Entity2D *> loaded = std::move(this->entities);
-  this->entities.clear();
-  this->entitiesLoaded = false;
-
-  for (entity::Entity2D *entity : loaded)
-    this->scene.destroyEntity(*entity);
-}
-
-void Level::reload() {
-  this->unloadEntities();
-  this->loadEntities();
-
-  if (this->active)
-    this->activateEntities();
-}
-
-void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
-  this->terrainNeighbors.push_back(&neighbor);
-}
-
-bool Level::isSolid(int col, int row) const {
-  if (col < 0 || row < 0 || col >= this->asset.getCols() ||
-      row >= this->asset.getRows())
-    return false;
-
-  return this->asset.getCell(col, row) != '0';
-}
-
-bool Level::isSolidAt(int worldX, int worldY) const {
-  return isWorldCellSolid(
-      this->asset, this->terrainNeighbors,
-      static_cast<int>(std::floor(static_cast<float>(worldX) / 8.0f)),
-      static_cast<int>(std::floor(static_cast<float>(worldY) / 8.0f)));
-}
-
-SurfaceType Level::getSurfaceAt(const Vec2 &point) const {
-  const WorldCell cell =
-      findWorldCell(this->asset, this->terrainNeighbors,
-                    static_cast<int>(std::floor(point.getX() / 8.0f)),
-                    static_cast<int>(std::floor(point.getY() / 8.0f)));
-
-  if (!cell.covered || cell.tile == '0')
-    return SurfaceType::None;
-
-  return surfaceFromTile(cell.tile);
-}
-
-SurfaceType Level::getStepSurface(const Vec2 &foot, float halfWidth) const {
-  constexpr float STEP_PROBE_DEPTH = 4.0f;
-  const Vec2 points[] = {
-      {foot.getX(), foot.getY() + STEP_PROBE_DEPTH},
-      {foot.getX() - halfWidth, foot.getY() + STEP_PROBE_DEPTH},
-      {foot.getX() + halfWidth, foot.getY() + STEP_PROBE_DEPTH},
-  };
-
-  for (const Vec2 &point : points) {
-    const SurfaceType surface = this->getSurfaceAt(point);
-    if (surface != SurfaceType::None)
-      return surface;
+  for (const auto &room : this->rooms) {
+    for (const LevelAsset *neighbor :
+         this->layout.getNeighbors(room->getAsset()))
+      room->addTerrainNeighbor(*neighbor);
   }
 
-  const std::vector<Bridge *> bridges = this->getEntities<Bridge>();
-  for (const Vec2 &point : points)
-    for (Bridge *bridge : bridges)
-      if (bridge->isDeckAt(point))
-        return SurfaceType::Bridge;
+  for (std::size_t i = 0; i < this->rooms.size(); i++)
+    this->rooms[i]->setRenderOrder(100 + static_cast<int>(i) * 100000);
 
-  return SurfaceType::None;
-}
-
-void Level::update(float dt, Player &player) {
-  if (!this->active)
-    return;
-
-  for (Car *car : this->getEntities<Car>())
-    car->update(dt);
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
-    if (!player.isDead())
-      obstacle->checkTrigger(player);
-    obstacle->update(dt);
+  Room *start = nullptr;
+  if (!this->rooms.empty()) {
+    start = this->rooms.front().get();
   }
 
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->update(dt);
+  if (!startRoomName.empty()) {
+    for (const auto &room : this->rooms) {
+      if (room->getAsset().getName() != startRoomName)
+        continue;
+      start = room.get();
+      break;
+    }
+  }
 
-  for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
-    npc->update(dt);
+  if (start != nullptr) {
+    start->loadEntities();
+    setActiveRoom(this->activeRoom, *start);
+    this->syncPlayerLevelBounds();
+  }
 
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->update(dt);
+  Player &player = *this->player;
+  player.setOrder(100000000);
 
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->update(dt);
+  if (this->activeRoom == nullptr)
+    return;
 
-  this->levelPainter.update(dt);
+  const Vec2 respawn = this->activeRoom->getRespawnPoint();
+  const Vec2 size = player.getBody()->getBoundsSize();
+  player.getBody()->setPosition(
+      {respawn.getX() - size.getX() * .5f, respawn.getY() - size.getY()});
+  player.getBody()->resetInterpolation();
+}
+
+Level::~Level() {
+  if (this->activeRoom != nullptr)
+    this->activeRoom->deactivate();
+
+  for (const auto &room : this->rooms)
+    room->unloadEntities();
+}
+
+void Level::update(float dt) {
+  if (this->levelSwitching) {
+    this->levelSwitchElapsed += dt;
+    return;
+  }
+
+  this->player->update(dt);
 }
 
 void Level::updateVisuals(float dt) {
-  if (!this->active)
+  if (this->activeRoom != nullptr)
+    this->activeRoom->updateVisuals(dt);
+}
+
+Room *Level::findRoom(const LevelAsset &asset) const {
+  for (const auto &room : this->rooms) {
+    if (&room->getAsset() == &asset)
+      return room.get();
+  }
+
+  return nullptr;
+}
+
+void Level::syncPlayerLevelBounds() {
+  if (this->player == nullptr || this->activeRoom == nullptr)
     return;
 
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->updateVisuals(dt);
+  const LevelAsset &asset = this->activeRoom->getAsset();
+  this->player->setLevelBounds(
+      {static_cast<float>(asset.getX()), static_cast<float>(asset.getY())},
+      {static_cast<float>(asset.getX() + asset.getWidth()),
+       static_cast<float>(asset.getY() + asset.getHeight())});
+}
+
+void Level::enforcePlayerBounds(Player &player) {
+  if (this->activeRoom == nullptr || player.isDead())
+    return;
+
+  const LevelAsset &asset = this->activeRoom->getAsset();
+  const Vec2 center = player.getCenter();
+  const bool leftOpen = this->layout.findNeighbor(
+                            asset, MapLayout::Side::Left, center) != nullptr;
+  const bool rightOpen = this->layout.findNeighbor(
+                             asset, MapLayout::Side::Right, center) != nullptr;
+  const bool upOpen = this->layout.findNeighbor(
+                          asset, MapLayout::Side::Up, center) != nullptr;
+
+  const float left = static_cast<float>(asset.getX());
+  const float top = static_cast<float>(asset.getY());
+  const float right = left + static_cast<float>(asset.getWidth());
+
+  Body2D &body = *player.getBody();
+  const AABB2D bounds = body.getBounds();
+  Vec2 position = body.getPosition();
+  Vec2 &velocity = player.getController().getVelocity();
+  bool clamped = false;
+
+  if (!leftOpen && bounds.min.getX() < left) {
+    position.setX(position.getX() + left - bounds.min.getX());
+    if (velocity.getX() < 0.0f)
+      velocity.setX(0.0f);
+    clamped = true;
+  }
+
+  if (!rightOpen && bounds.max.getX() > right) {
+    position.setX(position.getX() - (bounds.max.getX() - right));
+    if (velocity.getX() > 0.0f)
+      velocity.setX(0.0f);
+    clamped = true;
+  }
+
+  if (!upOpen && bounds.min.getY() < top) {
+    position.setY(position.getY() + top - bounds.min.getY());
+    if (velocity.getY() < 0.0f)
+      velocity.setY(0.0f);
+    clamped = true;
+  }
+
+  if (clamped)
+    body.setPosition(position);
+}
+
+void Level::postPhysics(float dt) {
+  Player &player = *this->player;
+
+  if (this->levelSwitching) {
+    Body2D *body = player.getBody();
+    const float step = PLAYER_TRANSITION_SPEED * dt;
+    Vec2 position = body->getPosition();
+    position.setX(moveToward(position.getX(),
+                             this->transitionTargetPosition.getX(), step));
+    position.setY(moveToward(position.getY(),
+                             this->transitionTargetPosition.getY(), step));
+    body->setPosition(position);
+
+    const bool reached =
+        position.getX() == this->transitionTargetPosition.getX() &&
+        position.getY() == this->transitionTargetPosition.getY();
+    if (this->levelSwitchElapsed >= LEVEL_SWITCH_DURATION && reached) {
+      body->setMode(this->savedPlayerMode);
+      this->levelSwitchElapsed = 0.0f;
+      this->levelSwitching = false;
+
+      if (this->previousRoom != nullptr) {
+        this->previousRoom->unloadEntities();
+        this->previousRoom = nullptr;
+      }
+    }
+  } else if (!player.isDead()) {
+    const Vec2 center = player.getCenter();
+    Vec2 direction;
+    const LevelAsset *targetAsset = this->layout.findExitTarget(
+        this->activeRoom->getAsset(), center, direction);
+    Room *target =
+        targetAsset != nullptr ? this->findRoom(*targetAsset) : nullptr;
+
+    if (target != nullptr) {
+      const Vec2 foot = player.getFoot();
+      const Vec2 targetFoot =
+          computeTransitionTargetFoot(*target, foot, direction);
+      const Vec2 footOffset = foot - player.getBody()->getPosition();
+
+      player.onTransition();
+
+      Body2D *body = player.getBody();
+      this->savedPlayerMode = body->getMode();
+      body->setMode(BodyMode::Static);
+
+      target->updateRespawnPoint(foot);
+      target->loadEntities();
+      this->transitionTargetFoot = targetFoot;
+      this->transitionTargetPosition = targetFoot - footOffset;
+      this->previousRoom = this->activeRoom;
+      setActiveRoom(this->activeRoom, *target);
+      this->syncPlayerLevelBounds();
+
+      this->camera.setBounds(
+          static_cast<float>(targetAsset->getX()),
+          static_cast<float>(targetAsset->getY()),
+          static_cast<float>(targetAsset->getWidth()),
+          target->getCameraBoundsHeight());
+      this->camera.transition(this->transitionTargetFoot,
+                              target->getCameraOffset(), LEVEL_SWITCH_DURATION);
+
+      this->levelSwitchElapsed = 0.0f;
+      this->levelSwitching = true;
+    }
+  }
+
+  if (!player.isDead() && !this->levelSwitching) {
+    if (player.getBody()->getBounds().min.getY() >
+        this->activeRoom->getBottom() + FALL_DEATH_MARGIN)
+      player.die();
+
+    this->enforcePlayerBounds(player);
+  }
+
+  this->activeRoom->update(dt, player);
+
+  if (player.isDead())
+    return;
+
+  player.lastUpdate(dt);
 }
 
 void Level::present(float alpha) {
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->present(alpha);
+  Player &player = *this->player;
 
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->present(alpha);
+  player.present(alpha);
+  this->activeRoom->present(alpha);
 }
 
-void Level::setVisible(bool visible) {
-  if (this->backgroundPainter != nullptr)
-    this->backgroundPainter->setVisible(visible);
-  if (this->foregroundPainter != nullptr)
-    this->foregroundPainter->setVisible(visible);
+void Level::updateVisibility(const Vec2 &viewPosition, const Vec2 &viewSize) {
+  const float viewLeft = viewPosition.getX();
+  const float viewTop = viewPosition.getY();
+  const float viewRight = viewLeft + viewSize.getX();
+  const float viewBottom = viewTop + viewSize.getY();
 
-  for (entity::Entity2D *entity : this->entities)
-    entity->setVisible(visible);
-}
-
-void Level::setRenderOrder(int order) {
-  this->renderOrder = order;
-  if (this->backgroundPainter != nullptr)
-    this->backgroundPainter->setOrder(order);
-  if (this->foregroundPainter != nullptr)
-    this->foregroundPainter->setOrder(order);
-}
-
-const LevelAsset &Level::getAsset() const { return this->asset; }
-
-Vec2 Level::getSpawnPoint(const Vec2 &from) const {
-  const std::vector<Vec2> &spawns = this->asset.getSpawns();
-  if (spawns.empty())
-    return from;
-
-  Vec2 closest = spawns.front();
-  const Vec2 firstDelta = closest - from;
-  float bestDistance = firstDelta.getX() * firstDelta.getX() +
-                       firstDelta.getY() * firstDelta.getY();
-
-  for (const Vec2 &spawn : spawns) {
-    const Vec2 delta = spawn - from;
-    const float distance =
-        delta.getX() * delta.getX() + delta.getY() * delta.getY();
-
-    if (distance >= bestDistance)
+  for (const auto &room : this->rooms) {
+    if (!room)
       continue;
 
-    closest = spawn;
-    bestDistance = distance;
+    const LevelAsset &asset = room->getAsset();
+    const float left = static_cast<float>(asset.getX());
+    const float top = static_cast<float>(asset.getY());
+    const float right = left + static_cast<float>(asset.getWidth());
+    const float bottom = top + static_cast<float>(asset.getHeight());
+
+    const bool visible = !(right <= viewLeft || left >= viewRight ||
+                           bottom <= viewTop || top >= viewBottom);
+    room->setVisible(visible);
+  }
+}
+
+bool Level::isSwitchingLevel() const { return this->levelSwitching; }
+
+void Level::reloadCurrentRoom() {
+  if (this->previousRoom != nullptr) {
+    this->previousRoom->unloadEntities();
+    this->previousRoom = nullptr;
   }
 
-  return closest;
+  if (this->activeRoom != nullptr)
+    this->activeRoom->reload();
 }
 
-void Level::updateRespawnPoint(const Vec2 &from) {
-  this->respawnPoint = this->getSpawnPoint(from);
-}
+Player &Level::getPlayer() { return *this->player; }
 
-float Level::getBottom() const {
-  return static_cast<float>(this->asset.getY() + this->asset.getHeight());
-}
+Room &Level::getCurrentRoom() { return *this->activeRoom; }
 
-Vec2 Level::getCameraOffset() const {
-  return {this->asset.getCameraOffsetX() * CAMERA_OFFSET_X_INTERVAL,
-          this->asset.getCameraOffsetY() * CAMERA_OFFSET_Y_INTERVAL};
-}
-
-float Level::getCameraBoundsHeight() const {
-  const int height = this->asset.getHeight();
-  if (height == LEGACY_LEVEL_HEIGHT)
-    return static_cast<float>(NORMALIZED_LEVEL_HEIGHT);
-  return static_cast<float>(height);
-}
+const Room &Level::getCurrentRoom() const { return *this->activeRoom; }
 
 } // namespace celeste::game

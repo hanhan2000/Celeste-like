@@ -13,6 +13,8 @@
 #include "game/effect/screen_fade.h"
 #include "game/effect/snowfall.h"
 #include "game/effect/title_overlay.h"
+#include "game/map/map_service.h"
+#include "game/overworld/chapter_catalog.h"
 #include "game/overworld/chapter_select_layer.h"
 #include "game/save/save.h"
 #include "game/save/save_data.h"
@@ -25,7 +27,6 @@
 #include "game/scene/ui_config.h"
 
 #include <cstdio>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <utility>
@@ -54,12 +55,6 @@ constexpr float UI_SFX_VOLUME = 1.0f;
 const MountainPose TITLE_CAMERA{math::Vec3{0.0f, 12.0f, 24.0f},
                                 math::Vec3{0.0f, 7.0f, 0.0f}};
 
-std::string getAreaDisplayName(const std::string &mapKey) {
-  if (mapKey == DEFAULT_MAP_ID)
-    return "序幕";
-  return mapKey;
-}
-
 } // namespace
 
 OverworldScene::OverworldScene(StartStage startStage)
@@ -73,7 +68,8 @@ bool OverworldScene::onLoad(SceneContext &context) {
     return false;
 
   this->assets = assets;
-  if (!this->chapters.load(*assets))
+  this->maps = this->getService<MapService>();
+  if (this->maps == nullptr)
     return false;
   if (!FileSelectLayer::preload(context.getAssets()))
     return false;
@@ -151,7 +147,7 @@ void OverworldScene::onEnter() {
   if (this->stage != Stage::ChapterSelect)
     return;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (this->initialIndex >= 0 &&
       static_cast<std::size_t>(this->initialIndex) < list.size()) {
     const ChapterData &chapter =
@@ -200,7 +196,7 @@ void OverworldScene::onUpdate(const core::FrameInfo &frame) {
     if (this->newGameTimer < NEW_GAME_IDLE_WAIT)
       return;
 
-    const std::vector<ChapterData> &list = this->chapters.getChapters();
+    const std::vector<ChapterData> &list = this->maps->getChapters();
     if (list.empty())
       return;
 
@@ -234,10 +230,10 @@ int OverworldScene::findInitialIndex() {
   if (save != nullptr)
     mapKey = save->getProgress().getCurrentAreaKey();
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
-  int index = this->chapters.indexOfMapKey(mapKey);
+  const std::vector<ChapterData> &list = this->maps->getChapters();
+  int index = this->maps->indexOfMapKey(mapKey);
   if (index < 0)
-    index = this->chapters.indexOfMapKey(DEFAULT_MAP_ID);
+    index = this->maps->indexOfMapKey(DEFAULT_MAP_ID);
   if (index < 0)
     index = 0;
   if (list.empty() || index >= static_cast<int>(list.size()))
@@ -257,17 +253,11 @@ int OverworldScene::findInitialIndex() {
 }
 
 bool OverworldScene::isMapAvailable(const std::string &mapKey) const {
-  if (this->assets == nullptr || mapKey.empty())
-    return false;
-
-  const std::filesystem::path mapPath =
-      std::filesystem::path(this->assets->getRoot()) / "map" /
-      (mapKey + ".bin");
-  return std::filesystem::exists(mapPath);
+  return this->maps != nullptr && this->maps->isAvailable(mapKey);
 }
 
 bool OverworldScene::isAreaUnlocked(int areaId) {
-  const ChapterData *chapter = this->chapters.findById(areaId);
+  const ChapterData *chapter = this->maps->findById(areaId);
   if (chapter == nullptr)
     return false;
   if (!this->isMapAvailable(chapter->mapKey))
@@ -277,7 +267,19 @@ bool OverworldScene::isAreaUnlocked(int areaId) {
   Save *save = saves != nullptr ? saves->getActive() : nullptr;
   if (save == nullptr)
     return false;
-  return save->getProgress().isAreaUnlocked(chapter->mapKey);
+  if (save->getProgress().isAreaUnlocked(chapter->mapKey))
+    return true;
+
+  const std::vector<ChapterData> &list = this->maps->getChapters();
+  const int index = this->maps->indexOfMapKey(chapter->mapKey);
+  if (index <= 0 ||
+      !save->getProgress()
+           .getAreaProgress(list.at(static_cast<std::size_t>(index - 1)).mapKey)
+           .completed)
+    return false;
+
+  save->getProgress().unlockArea(chapter->mapKey);
+  return true;
 }
 
 bool OverworldScene::isFirstChapterCompleted() {
@@ -286,7 +288,7 @@ bool OverworldScene::isFirstChapterCompleted() {
   if (save == nullptr)
     return false;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (list.empty())
     return false;
 
@@ -317,7 +319,7 @@ std::unique_ptr<SceneLayer> OverworldScene::createFileSelectLayer() {
 
   return std::make_unique<FileSelectLayer>(FileSelectCallbacks{
       .loadSlot =
-          [saves](int index) {
+          [this, saves](int index) {
             FileSelectSlot slot;
             if (saves == nullptr)
               return slot;
@@ -333,7 +335,7 @@ std::unique_ptr<SceneLayer> OverworldScene::createFileSelectLayer() {
 
             slot.status = FileSelectSlot::Status::Ready;
             slot.playerName = result.playerName;
-            slot.areaName = getAreaDisplayName(result.areaKey);
+            slot.areaName = this->maps->getAreaName(result.areaKey);
             slot.deaths = result.totalDeaths;
             slot.playTimeSeconds = result.totalPlayTimeSeconds;
             slot.assistMode = result.assistMode;
@@ -361,7 +363,7 @@ std::unique_ptr<SceneLayer> OverworldScene::createChapterLayer() {
   };
   callbacks.getStats = [this](int index) {
     ChapterPanelStats stats;
-    const std::vector<ChapterData> &list = this->chapters.getChapters();
+    const std::vector<ChapterData> &list = this->maps->getChapters();
     if (index < 0 || static_cast<std::size_t>(index) >= list.size())
       return stats;
 
@@ -378,7 +380,7 @@ std::unique_ptr<SceneLayer> OverworldScene::createChapterLayer() {
     return stats;
   };
   callbacks.markerScreenPosition = [this](int index, float &x, float &y) {
-    const std::vector<ChapterData> &list = this->chapters.getChapters();
+    const std::vector<ChapterData> &list = this->maps->getChapters();
     if (index < 0 || static_cast<std::size_t>(index) >= list.size())
       return false;
     return this->backdrop.projectToScreen(
@@ -399,7 +401,7 @@ std::unique_ptr<SceneLayer> OverworldScene::createChapterLayer() {
   };
   callbacks.playSound = [this](const char *path) { this->playUiSound(path); };
 
-  return std::make_unique<ChapterSelectLayer>(this->chapters.getChapters(),
+  return std::make_unique<ChapterSelectLayer>(this->maps->getChapters(),
                                               std::move(callbacks),
                                               this->initialIndex);
 }
@@ -523,7 +525,7 @@ bool OverworldScene::startGame(int slot, const FileSelectSlot &selection) {
 }
 
 bool OverworldScene::beginChapterSelect() {
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (list.empty())
     return false;
 
@@ -544,7 +546,7 @@ bool OverworldScene::beginChapterSelect() {
 }
 
 bool OverworldScene::beginNewGame() {
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   SaveManager *saves = this->getService<SaveManager>();
   Save *save = saves != nullptr ? saves->getActive() : nullptr;
   if (list.empty() || save == nullptr)
@@ -568,7 +570,7 @@ void OverworldScene::onAreaSelected(int index) {
   if (this->transitioning)
     return;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (index < 0 || static_cast<std::size_t>(index) >= list.size())
     return;
   const ChapterData &chapter = list[static_cast<std::size_t>(index)];
@@ -580,7 +582,7 @@ void OverworldScene::onPanelOpened(int index) {
   if (this->transitioning)
     return;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (index < 0 || static_cast<std::size_t>(index) >= list.size())
     return;
   this->backdrop.easeTo(list[static_cast<std::size_t>(index)].select);
@@ -590,7 +592,7 @@ void OverworldScene::onPanelClosed(int index) {
   if (this->transitioning)
     return;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (index < 0 || static_cast<std::size_t>(index) >= list.size())
     return;
   this->backdrop.easeTo(list[static_cast<std::size_t>(index)].idle);
@@ -600,7 +602,7 @@ bool OverworldScene::enterChapter(int index) {
   if (this->transitioning)
     return false;
 
-  const std::vector<ChapterData> &list = this->chapters.getChapters();
+  const std::vector<ChapterData> &list = this->maps->getChapters();
   if (index < 0 || static_cast<std::size_t>(index) >= list.size())
     return false;
 

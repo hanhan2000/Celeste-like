@@ -10,14 +10,14 @@
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 class Player;
 
 class FlutterBird : public Decorator {
 private:
   enum class State { Idle, Delayed, Takeoff, Fling, Gone };
 
-  Level &level;
+  Room &room;
 
   animation::AnimationPlayer animationPlayer;
   animation::Animation *flyAnimation = nullptr;
@@ -65,9 +65,9 @@ private:
   void flyAway(int direction, float delay);
 
 public:
-  FlutterBird(Level &level, const math::Vec2 &position);
+  FlutterBird(Room &room, const math::Vec2 &position);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
 
