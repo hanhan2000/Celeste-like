@@ -13,6 +13,10 @@ void AnimationStateMachine::addTransition(AnimationTransition transition) {
 }
 
 void AnimationStateMachine::setInitialState(const std::string &name) {
+  this->playState(name);
+}
+
+void AnimationStateMachine::playState(const std::string &name) {
   const auto it = this->states.find(name);
 
   if (it == this->states.end())

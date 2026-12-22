@@ -272,6 +272,7 @@ public:
   void setAnimationBool(const std::string &name, bool value);
   void setAnimationFloat(const std::string &name, float value);
   void setAnimationTrigger(const std::string &name);
+  void playAnimation(const std::string &name);
 
   bool isBlocked(const math::Vec2 &direction) const;
   bool isBlocked(const math::Vec2 &direction, float distance) const;

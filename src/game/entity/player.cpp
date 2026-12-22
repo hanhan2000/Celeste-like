@@ -336,6 +336,7 @@ void Player::onAttach() {
   this->hair = std::make_unique<PlayerHair>(assets);
 
   Animation *idle = assets.load<Animation>("animation/player/idle.json");
+  Animation *tired = assets.load<Animation>("animation/player/tired.json");
   Animation *lookup = assets.load<Animation>("animation/player/lookup.json");
   Animation *run = assets.load<Animation>("animation/player/runFast.json");
   Animation *push = assets.load<Animation>("animation/player/push.json");
@@ -356,6 +357,7 @@ void Player::onAttach() {
   Animation *duck = assets.load<Animation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
+  this->animator.addState({"tired", tired});
   this->animator.addState({"lookup", lookup});
   this->animator.addState({"run", run});
   this->animator.addState({"push", push});
@@ -916,6 +918,10 @@ void Player::setAnimationFloat(const std::string &name, float value) {
 
 void Player::setAnimationTrigger(const std::string &name) {
   this->animator.setTrigger(name);
+}
+
+void Player::playAnimation(const std::string &name) {
+  this->animator.playState(name);
 }
 
 bool Player::isBlocked(const Vec2 &direction) const {

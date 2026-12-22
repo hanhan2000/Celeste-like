@@ -1,0 +1,40 @@
+{
+  "id": "tired",
+  "loop": true,
+  "origin": [16, 32],
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [67, 472, 13, 9],
+      "offset": [-8, -23],
+      "size": [32, 32],
+      "hair": { "offset": [0, 1], "frame": 0 },
+      "in": 0.0,
+      "out": 0.18
+    },
+    {
+      "rect": [9, 586, 13, 8],
+      "offset": [-8, -24],
+      "size": [32, 32],
+      "hair": { "offset": [0, 2], "frame": 0 },
+      "in": 0.18,
+      "out": 0.36
+    },
+    {
+      "rect": [75, 453, 13, 9],
+      "offset": [-8, -23],
+      "size": [32, 32],
+      "hair": { "offset": [0, 1], "frame": 0 },
+      "in": 0.36,
+      "out": 0.54
+    },
+    {
+      "rect": [305, 11, 13, 10],
+      "offset": [-8, -22],
+      "size": [32, 32],
+      "hair": { "offset": [0, 0], "frame": 0 },
+      "in": 0.54,
+      "out": 0.72
+    }
+  ]
+}

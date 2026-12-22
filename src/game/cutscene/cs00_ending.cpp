@@ -154,6 +154,7 @@ script::Task Cs00Ending::run() {
 script::Task Cs00Ending::runEndingSequence() {
   this->player.setFrozen(true);
   this->player.setDirection(Direction::RIGHT);
+  this->player.playAnimation("tired");
 
   co_await script::wait(ENDING_WAIT_BEFORE_MUSIC);
 
@@ -324,8 +325,10 @@ void Cs00Ending::onEnd(bool skipped) {
   this->player.getInput().setRight(false);
   this->player.getInput().setUp(false);
 
-  if (!this->player.isDead())
+  if (!this->player.isDead()) {
     this->player.setFrozen(false);
+    this->player.playAnimation("idle");
+  }
 }
 
 } // namespace celeste::game
