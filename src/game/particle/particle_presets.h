@@ -20,6 +20,7 @@ private:
   ParticleType refillShatterTwo;
   ParticleType refillGlowTwo;
   ParticleType refillRegenTwo;
+  ParticleType crumble;
 
 public:
   bool load(const TextureAtlas &atlas);
@@ -38,6 +39,7 @@ public:
   }
   const ParticleType &getRefillGlowTwo() const { return this->refillGlowTwo; }
   const ParticleType &getRefillRegenTwo() const { return this->refillRegenTwo; }
+  const ParticleType &getCrumble() const { return this->crumble; }
 };
 
 } // namespace celeste::game

@@ -53,6 +53,9 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   this->landDust.lifeMax = 0.8f;
   this->landDust.acceleration = Vec2{0.0f, -30.0f};
 
+  this->crumble = this->fallDustB;
+  this->crumble.color = Color::fromHex(0x847E87);
+
   this->dashA = ParticleType{};
   this->dashA.frames = {*particle};
   this->dashA.color = Color::fromHex(0x44B7FF);

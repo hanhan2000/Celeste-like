@@ -3,6 +3,7 @@
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
 #include "game/event/bridge_support_break.h"
+#include "game/event/crumble_block_dust.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/entity_land.h"
 #include "game/event/player_wall_slide.h"
@@ -50,6 +51,8 @@ constexpr float REFILL_SHATTER_SPREAD = 4.0f;
 constexpr int REFILL_REGEN_COUNT = 16;
 constexpr int REFILL_SHATTER_COUNT = 5;
 
+constexpr float CRUMBLE_DUST_SPREAD = 3.0f;
+
 } // namespace
 
 ParticleListener::ParticleListener(ParticleManager &particles,
@@ -87,6 +90,28 @@ void ParticleListener::subscribe(EventManager &events) {
       [this](const RefillParticleEvent &event) {
         this->onRefillParticle(event);
       }));
+  this->subscriptions.push_back(events.subscribe<CrumbleBlockDustEvent>(
+      [this](const CrumbleBlockDustEvent &event) {
+        this->onCrumbleBlockDust(event);
+      }));
+}
+
+void ParticleListener::onCrumbleBlockDust(
+    const CrumbleBlockDustEvent &event) {
+  const float direction = std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spread(-CRUMBLE_DUST_SPREAD,
+                                               CRUMBLE_DUST_SPREAD);
+
+  for (const Vec2 &base : event.getPositions()) {
+    for (int i = 0; i < 2; i++) {
+      const Vec2 position{base.getX() + spread(this->random),
+                          base.getY() + spread(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::FrontParticles),
+          SpriteParticle::create(this->presets.getCrumble(), position,
+                                 direction, this->random));
+    }
+  }
 }
 
 void ParticleListener::onStrawberryWingsBurst(

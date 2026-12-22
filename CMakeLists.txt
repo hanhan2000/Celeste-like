@@ -414,6 +414,7 @@ add_executable(Celeste-like
   src/game/event/bridge_collapse.h
   src/game/event/bridge_collapse_end.h
   src/game/event/bridge_support_break.h
+  src/game/event/crumble_block_dust.h
   src/game/event/entity_land.h
   src/game/event/granny_laugh.h
   src/game/event/checkpoint_activated.h
