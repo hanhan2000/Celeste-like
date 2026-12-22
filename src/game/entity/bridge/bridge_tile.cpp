@@ -100,6 +100,16 @@ void BridgeTile::attach(PhysicsWorld2D &world) { this->body.attach(world); }
 
 void BridgeTile::detach() { this->body.detach(); }
 
+bool BridgeTile::isDeckAt(const Vec2 &point) const {
+  if (this->state == State::Falling || this->state == State::Gone)
+    return false;
+
+  const float x = point.getX() - this->position.getX();
+  const float y = point.getY() - this->position.getY();
+  return x >= 0.0f && x < this->width && y >= 0.0f &&
+         y < COLLIDER_HEIGHT;
+}
+
 void BridgeTile::fall(float delay) {
   if (this->state != State::Idle)
     return;

@@ -60,6 +60,8 @@ public:
 
   void stopCollapseLoop();
 
+  bool isDeckAt(const math::Vec2 &point) const;
+
   void update(float dt) override;
 
   void draw(render::Canvas2D &canvas) override;

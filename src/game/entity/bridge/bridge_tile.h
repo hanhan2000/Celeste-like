@@ -60,6 +60,8 @@ public:
 
   bool isSupport() const { return this->width == 16.0f; }
 
+  bool isDeckAt(const math::Vec2 &point) const;
+
   const math::Vec2 &getPosition() const { return this->position; }
 
   void draw(render::Canvas2D &canvas, int depth) const;

@@ -43,6 +43,7 @@ private:
   struct SurfaceSoundBank {
     std::vector<audio::AudioClip *> dirt;
     std::vector<audio::AudioClip *> snow;
+    std::vector<audio::AudioClip *> bridge;
   };
 
   audio::AudioManager &audio;

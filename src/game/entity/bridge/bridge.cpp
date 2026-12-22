@@ -143,6 +143,14 @@ void Bridge::stopCollapseLoop() {
   events->emit(BridgeCollapseEndEvent(*this));
 }
 
+bool Bridge::isDeckAt(const Vec2 &point) const {
+  for (const auto &tile : this->tiles)
+    if (tile->isDeckAt(point))
+      return true;
+
+  return false;
+}
+
 void Bridge::updateCollapse(float dt) {
   const float playerX = this->player->getCenter().getX();
   if (!this->started) {

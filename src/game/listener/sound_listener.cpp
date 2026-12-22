@@ -122,6 +122,15 @@ constexpr const char *FOOTSTEP_SNOW_PATHS[] = {
     "audio/sfx/player/footstep_snow_06.ogg",
     "audio/sfx/player/footstep_snow_07.ogg",
 };
+constexpr const char *FOOTSTEP_BRIDGE_PATHS[] = {
+    "audio/sfx/player/footstep_bridge_01.ogg",
+    "audio/sfx/player/footstep_bridge_02.ogg",
+    "audio/sfx/player/footstep_bridge_03.ogg",
+    "audio/sfx/player/footstep_bridge_04.ogg",
+    "audio/sfx/player/footstep_bridge_05.ogg",
+    "audio/sfx/player/footstep_bridge_06.ogg",
+    "audio/sfx/player/footstep_bridge_07.ogg",
+};
 constexpr const char *DUCK_PATHS[] = {
     "audio/sfx/player/duck_01.ogg",
     "audio/sfx/player/duck_02.ogg",
@@ -179,6 +188,7 @@ SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
 
   this->loadClips(assets, FOOTSTEP_DIRT_PATHS, this->footstepSounds.dirt);
   this->loadClips(assets, FOOTSTEP_SNOW_PATHS, this->footstepSounds.snow);
+  this->loadClips(assets, FOOTSTEP_BRIDGE_PATHS, this->footstepSounds.bridge);
   this->loadClips(assets, GRAB_DIRT_PATHS, this->grabSounds.dirt);
   this->loadClips(assets, GRAB_SNOW_PATHS, this->grabSounds.snow);
   this->loadClips(assets, HANDHOLD_DIRT_PATHS, this->handholdSounds.dirt);
@@ -424,6 +434,8 @@ SoundListener::getSurfaceClips(const SurfaceSoundBank &bank,
     return &bank.dirt;
   case SurfaceType::Snow:
     return &bank.snow;
+  case SurfaceType::Bridge:
+    return &bank.bridge;
   default:
     return nullptr;
   }

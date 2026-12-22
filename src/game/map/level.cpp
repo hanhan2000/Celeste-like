@@ -291,17 +291,25 @@ SurfaceType Level::getSurfaceAt(const Vec2 &point) const {
 
 SurfaceType Level::getStepSurface(const Vec2 &foot, float halfWidth) const {
   constexpr float STEP_PROBE_DEPTH = 4.0f;
-  const float y = foot.getY() + STEP_PROBE_DEPTH;
+  const Vec2 points[] = {
+      {foot.getX(), foot.getY() + STEP_PROBE_DEPTH},
+      {foot.getX() - halfWidth, foot.getY() + STEP_PROBE_DEPTH},
+      {foot.getX() + halfWidth, foot.getY() + STEP_PROBE_DEPTH},
+  };
 
-  SurfaceType surface = this->getSurfaceAt({foot.getX(), y});
-  if (surface != SurfaceType::None)
-    return surface;
+  for (const Vec2 &point : points) {
+    const SurfaceType surface = this->getSurfaceAt(point);
+    if (surface != SurfaceType::None)
+      return surface;
+  }
 
-  surface = this->getSurfaceAt({foot.getX() - halfWidth, y});
-  if (surface != SurfaceType::None)
-    return surface;
+  const std::vector<Bridge *> bridges = this->getEntities<Bridge>();
+  for (const Vec2 &point : points)
+    for (Bridge *bridge : bridges)
+      if (bridge->isDeckAt(point))
+        return SurfaceType::Bridge;
 
-  return this->getSurfaceAt({foot.getX() + halfWidth, y});
+  return SurfaceType::None;
 }
 
 void Level::update(float dt, Player &player) {
