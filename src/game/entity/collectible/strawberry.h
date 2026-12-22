@@ -66,6 +66,9 @@ private:
   bool isCollectFinished() const;
   int flapStep() const;
   int animationStep() const;
+  void updatePulse();
+  void pulse();
+  bool overlapsSolid() const;
   const render::Subtexture *wingFrame(int step) const;
   float bobOffset() const;
   const render::Subtexture *currentFrame() const;

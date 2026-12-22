@@ -31,6 +31,7 @@
 #include "game/listener/player_death_transition_listener.h"
 #include "game/listener/player_transition_listener.h"
 #include "game/listener/sound_listener.h"
+#include "game/listener/strawberry_pulse_listener.h"
 #include "game/map/room.h"
 #include "game/map/level.h"
 #include "game/map/map_service.h"
@@ -94,6 +95,7 @@ GameScene::~GameScene() {
   this->playerDeathEffectListener.reset();
   this->playerDashTrailListener.reset();
   this->playerDashScreenListener.reset();
+  this->strawberryPulseListener.reset();
   this->level.reset();
   this->clearEntities();
 }
@@ -238,6 +240,8 @@ bool GameScene::onLoad(SceneContext &context) {
 
   this->screenEffects = std::make_unique<effect::ScreenEffects>(
       this->getUiLayer().getCanvasSpace());
+  this->strawberryPulseListener = std::make_unique<StrawberryPulseListener>();
+  this->strawberryPulseListener->subscribe(*events);
   this->screenFade =
       std::make_unique<ScreenFade>(this->getUiLayer().getCanvasSpace());
 
@@ -427,6 +431,8 @@ void GameScene::onPostFixedUpdate(double dt) {
 
     if (this->playerDashScreenListener != nullptr)
       this->playerDashScreenListener->update(static_cast<float>(dt));
+    if (this->strawberryPulseListener != nullptr)
+      this->strawberryPulseListener->update(static_cast<float>(dt));
 
     if (this->cameraOverride.has_value()) {
       this->camera.setPosition(*this->cameraOverride);
@@ -503,22 +509,26 @@ void GameScene::present(const FrameInfo &frame) {
   view.view2D.position = renderCamera;
   view.view2D.size = this->camera.getViewSize();
 
-  if (this->playerDashScreenListener != nullptr) {
-    bool filled = false;
-    for (render::RenderGroup &group : view.groups) {
-      if (filled)
-        break;
+  render::ViewLayer *gameplayLayer = nullptr;
+  for (render::RenderGroup &group : view.groups) {
+    if (gameplayLayer != nullptr)
+      break;
 
-      for (render::ViewLayer &layer : group.layers) {
-        if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
-          continue;
+    for (render::ViewLayer &layer : group.layers) {
+      if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
+        continue;
 
-        this->playerDashScreenListener->fillBursts(
-            layer.postProcess.distortionBursts);
-        filled = true;
-        break;
-      }
+      gameplayLayer = &layer;
+      break;
     }
+  }
+  if (gameplayLayer != nullptr) {
+    if (this->playerDashScreenListener != nullptr)
+      this->playerDashScreenListener->fillBursts(
+          gameplayLayer->postProcess.distortionBursts);
+    if (this->strawberryPulseListener != nullptr)
+      this->strawberryPulseListener->appendBursts(
+          gameplayLayer->postProcess.distortionBursts);
   }
 
   CameraZoom *zoom = this->getService<CameraZoom>();

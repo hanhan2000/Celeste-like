@@ -7,6 +7,7 @@
 #include "game/entity/player.h"
 #include "game/event/room_transition.h"
 #include "game/map/room.h"
+#include "game/render/depth.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -133,7 +134,7 @@ Level::Level(const MapAsset &mapAsset, Scene &scene, Camera2D &camera,
   }
 
   Player &player = *this->player;
-  player.setOrder(100000000);
+  player.setOrder(PlayerRenderOrder);
 
   if (this->activeRoom == nullptr)
     return;

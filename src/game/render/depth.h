@@ -2,6 +2,9 @@
 
 namespace celeste::game {
 
+constexpr int PlayerRenderOrder = 100000000;
+constexpr int FrontOfPlayerRenderOrder = PlayerRenderOrder + 1;
+
 enum class GameDepth : int {
   BackdropBackground = 20000,
   MapBackgroundTerrain = 10000,

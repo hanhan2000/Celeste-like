@@ -3,6 +3,10 @@
 #include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
 #include "engine/physics/body2d.h"
+#include "engine/physics/physics_space.h"
+#include "engine/physics/queries.h"
+#include "engine/physics/shape2d.h"
+#include "engine/physics/world2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
@@ -11,8 +15,10 @@
 #include "game/entity/player.h"
 #include "game/event/strawberry_collected.h"
 #include "game/event/player_dash.h"
+#include "game/event/strawberry_pulse.h"
 #include "game/event/strawberry_wings_burst.h"
 #include "game/map/room.h"
+#include "game/physics_layers.h"
 #include "game/render/depth.h"
 #include "game/save/save.h"
 #include "game/save/save_manager.h"
@@ -43,6 +49,8 @@ constexpr const char *STRAWBERRY_LAUGH_SOUND =
     "audio/sfx/general/strawberry_laugh.ogg";
 constexpr const char *STRAWBERRY_FLYAWAY_SOUND =
     "audio/sfx/general/strawberry_flyaway.ogg";
+constexpr const char *STRAWBERRY_PULSE_SOUND =
+    "audio/sfx/general/strawberry_pulse.ogg";
 constexpr const char *STRAWBERRY_WINGFLAP_SOUNDS[] = {
     "audio/sfx/general/strawberry_wingflap_01.ogg",
     "audio/sfx/general/strawberry_wingflap_02.ogg",
@@ -76,6 +84,9 @@ constexpr float WIGGLE_SCALE = 0.35f;
 constexpr float ROTATE_WIGGLE_DURATION = 0.5f;
 constexpr float ROTATE_WIGGLE_FREQUENCY = 4.0f;
 constexpr float ROTATE_WIGGLE_ANGLE = 30.0f * 0.017453292f;
+constexpr float PULSE_ALPHA_NORMAL = 0.2f;
+constexpr float PULSE_ALPHA_SOLID = 0.1f;
+constexpr float STRAWBERRY_HITBOX_HALF_SIZE = 7.0f;
 constexpr float LIGHT_START_RADIUS = 16.0f;
 constexpr float LIGHT_END_RADIUS = 24.0f;
 constexpr float LIGHT_PULSE_START = 6.0f;
@@ -172,7 +183,7 @@ void Strawberry::spawn(Room &room, const EntityData &data) {
   Strawberry &strawberry = room.spawn<Strawberry>(
       room, position, data.getInt("id", -1), winged, golden, carryGolden,
       *atlas);
-  strawberry.setOrder(room.getRenderOrder() + 8000);
+  strawberry.setOrder(FrontOfPlayerRenderOrder);
 }
 
 void Strawberry::onAttach() {
@@ -232,6 +243,54 @@ const Subtexture *Strawberry::wingFrame(int step) const {
   if (step < 26)
     return &this->wingFrames[step - 18];
   return &this->wingFrames[9];
+}
+
+void Strawberry::updatePulse() {
+  if (this->winged && this->wingsLost && !this->wingsBurstDone)
+    return;
+
+  const int step = this->animationStep();
+  const bool hasWings = this->winged && !this->wingsLost;
+  const int pulseStep = hasWings       ? FLAP_PULSE_STEP
+                        : this->golden ? GOLD_IDLE_PULSE_STEP
+                                       : IDLE_PULSE_STEP;
+  if (step != this->lastPulseStep && step == pulseStep)
+    this->pulse();
+  this->lastPulseStep = step;
+}
+
+bool Strawberry::overlapsSolid() const {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return false;
+
+  const physics::BoxShape2D box{
+      Vec2{STRAWBERRY_HITBOX_HALF_SIZE, STRAWBERRY_HITBOX_HALF_SIZE}};
+  const core::Transform2D transform{this->position};
+  physics::QueryFilter2D filter;
+  filter.mask = LayerWorld | LayerObstacle;
+  return !scene->getPhysicsSpace()
+              .getWorld2D()
+              .overlap(box, transform, filter)
+              .empty();
+}
+
+void Strawberry::pulse() {
+  this->pulseTimer = LIGHT_PULSE_TIME;
+
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  playSfx(*scene, STRAWBERRY_PULSE_SOUND);
+
+  event::EventManager *events = scene->getService<event::EventManager>();
+  if (events == nullptr)
+    return;
+
+  const float alpha =
+      this->overlapsSolid() ? PULSE_ALPHA_SOLID : PULSE_ALPHA_NORMAL;
+  events->emit(StrawberryPulseEvent(this->position, alpha));
 }
 
 bool Strawberry::isCollectFinished() const {
@@ -301,6 +360,8 @@ void Strawberry::update(float dt) {
     return;
   }
 
+  this->updatePulse();
+
   if (this->following) {
     this->updateFollowing(dt);
     return;
@@ -313,12 +374,6 @@ void Strawberry::update(float dt) {
 
   const int step = this->animationStep();
   const bool hasWings = this->winged && !this->wingsLost;
-  const int pulseStep = hasWings       ? FLAP_PULSE_STEP
-                        : this->golden ? GOLD_IDLE_PULSE_STEP
-                                       : IDLE_PULSE_STEP;
-  if (step != this->lastPulseStep && step == pulseStep)
-    this->pulseTimer = LIGHT_PULSE_TIME;
-  this->lastPulseStep = step;
 
   if (hasWings) {
     if (step != this->lastFlapStep &&

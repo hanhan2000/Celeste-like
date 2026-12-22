@@ -402,6 +402,7 @@ add_executable(Celeste-like
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
   src/game/event/strawberry_wings_burst.h
+  src/game/event/strawberry_pulse.h
   src/game/event/refill_particle.h
   src/game/event/player_jump.h
   src/game/event/player_duck.h
@@ -430,6 +431,8 @@ add_executable(Celeste-like
   src/game/listener/player_dash_trail_listener.h
   src/game/listener/player_dash_screen_listener.cpp
   src/game/listener/player_dash_screen_listener.h
+  src/game/listener/strawberry_pulse_listener.cpp
+  src/game/listener/strawberry_pulse_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
@@ -551,6 +554,8 @@ add_executable(Celeste-like
   src/game/effect/player_dash_trail.h
   src/game/effect/player_dash_wave.cpp
   src/game/effect/player_dash_wave.h
+  src/game/effect/displacement_bursts.cpp
+  src/game/effect/displacement_bursts.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 

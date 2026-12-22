@@ -32,6 +32,7 @@ class ParticleListener;
 class ParticleCanvasItem;
 class ProgressTracker;
 class SoundListener;
+class StrawberryPulseListener;
 class PlayerDeathEffectListener;
 class PlayerDashTrailListener;
 class PlayerDashScreenListener;
@@ -55,6 +56,7 @@ private:
   std::unique_ptr<ParticleListener> particleListener;
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<SoundListener> soundListener;
+  std::unique_ptr<StrawberryPulseListener> strawberryPulseListener;
   std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
   std::unique_ptr<PlayerDashTrailListener> playerDashTrailListener;
   std::unique_ptr<PlayerDashScreenListener> playerDashScreenListener;
