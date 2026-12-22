@@ -48,6 +48,17 @@ constexpr float WING_FLAP_SPEED = 20.0f;
 constexpr float WING_FLAP_ACCEL = 170.0f;
 constexpr float WING_FLAP_BOOST = -50.0f;
 constexpr float WING_HOVER_RANGE = 5.0f;
+constexpr float LIGHT_START_RADIUS = 16.0f;
+constexpr float LIGHT_END_RADIUS = 24.0f;
+constexpr float LIGHT_PULSE_START = 6.0f;
+constexpr float LIGHT_PULSE_END = 12.0f;
+constexpr float LIGHT_PULSE_TIME = 0.5f;
+constexpr float BLOOM_RADIUS = 12.0f;
+constexpr float BLOOM_ALPHA = 1.0f;
+constexpr float BLOOM_GOLDEN_ALPHA = 0.5f;
+constexpr int IDLE_PULSE_STEP = 35;
+constexpr int GOLD_IDLE_PULSE_STEP = 30;
+constexpr int FLAP_PULSE_STEP = 25;
 
 } // namespace
 
@@ -139,6 +150,25 @@ int Strawberry::flapStep() const {
   return static_cast<int>(this->time / FLAP_FRAME_DELAY) % FLAP_STEP_COUNT;
 }
 
+int Strawberry::animationStep() const {
+  if (this->winged)
+    return this->flapStep();
+  if (this->golden)
+    return static_cast<int>(this->time / GOLD_IDLE_FRAME_DELAY) % 32;
+  return static_cast<int>(this->time / IDLE_FRAME_DELAY) % 36;
+}
+
+bool Strawberry::isCollectFinished() const {
+  return this->collected &&
+         this->collectTime >= COLLECT_FRAME_DELAY * COLLECT_FRAME_COUNT;
+}
+
+float Strawberry::bobOffset() const {
+  if (this->winged || this->collected)
+    return 0.0f;
+  return std::sin(this->time * 4.0f) * 2.0f;
+}
+
 const Subtexture *Strawberry::currentFrame() const {
   if (this->collected) {
     if (this->bodyFrames.size() < 12)
@@ -152,7 +182,7 @@ const Subtexture *Strawberry::currentFrame() const {
   if (this->winged) {
     if (this->wingFrames.size() < 10)
       return nullptr;
-    const int step = this->flapStep();
+    const int step = this->animationStep();
     if (step < 9)
       return &this->wingFrames[step];
     if (step < 18)
@@ -165,26 +195,33 @@ const Subtexture *Strawberry::currentFrame() const {
   if (this->bodyFrames.size() < 12)
     return nullptr;
 
+  const int step = this->animationStep();
   if (this->golden) {
-    const int step =
-        static_cast<int>(this->time / GOLD_IDLE_FRAME_DELAY) % 32;
     return &this->bodyFrames[step < 24 ? step % 6 : step - 24];
   }
 
-  const int step = static_cast<int>(this->time / IDLE_FRAME_DELAY) % 36;
   return &this->bodyFrames[step < 28 ? step % 7 : step - 28];
 }
 
 void Strawberry::update(float dt) {
   this->time += dt;
+  if (this->pulseTimer > 0.0f)
+    this->pulseTimer = std::max(this->pulseTimer - dt, 0.0f);
 
   if (this->collected) {
     this->collectTime += dt;
     return;
   }
 
+  const int step = this->animationStep();
+  const int pulseStep = this->winged   ? FLAP_PULSE_STEP
+                        : this->golden ? GOLD_IDLE_PULSE_STEP
+                                       : IDLE_PULSE_STEP;
+  if (step != this->lastPulseStep && step == pulseStep)
+    this->pulseTimer = LIGHT_PULSE_TIME;
+  this->lastPulseStep = step;
+
   if (this->winged) {
-    const int step = this->flapStep();
     if (step != this->lastFlapStep &&
         (step == 4 || step == 13 || step == 22))
       this->flapSpeed = WING_FLAP_BOOST;
@@ -240,9 +277,33 @@ void Strawberry::collect(Player &player) {
   }
 }
 
+bool Strawberry::getLight(LightSource &light) const {
+  if (this->isCollectFinished())
+    return false;
+
+  const float pulse = this->pulseTimer / LIGHT_PULSE_TIME;
+  light.position = {this->position.getX(),
+                    this->position.getY() + this->bobOffset()};
+  light.color = Color::WHITE;
+  light.intensity = 1.0f;
+  light.startRadius = LIGHT_START_RADIUS + LIGHT_PULSE_START * pulse;
+  light.endRadius = LIGHT_END_RADIUS + LIGHT_PULSE_END * pulse;
+  return true;
+}
+
+bool Strawberry::getBloom(BloomSource &bloom) const {
+  if (this->isCollectFinished())
+    return false;
+
+  bloom.position = {this->position.getX(),
+                    this->position.getY() + this->bobOffset()};
+  bloom.alpha = this->golden ? BLOOM_GOLDEN_ALPHA : BLOOM_ALPHA;
+  bloom.radius = BLOOM_RADIUS;
+  return true;
+}
+
 void Strawberry::draw(Canvas2D &canvas) {
-  if (this->collected &&
-      this->collectTime >= COLLECT_FRAME_DELAY * COLLECT_FRAME_COUNT)
+  if (this->isCollectFinished())
     return;
 
   const Subtexture *frame = this->currentFrame();
@@ -251,12 +312,9 @@ void Strawberry::draw(Canvas2D &canvas) {
 
   const float sourceWidth = frame->getSourceWidth();
   const float sourceHeight = frame->getSourceHeight();
-  const float bob = !this->winged && !this->collected
-                        ? std::sin(this->time * 4.0f) * 2.0f
-                        : 0.0f;
   canvas.draw(*frame,
               this->position.getX() - sourceWidth * 0.5f,
-              this->position.getY() + bob - sourceHeight * 0.5f,
+              this->position.getY() + this->bobOffset() - sourceHeight * 0.5f,
               Color::WHITE, static_cast<int>(GameDepth::Player) + 1);
 }
 

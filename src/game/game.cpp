@@ -14,7 +14,7 @@
 #include "game/asset/importer/json_texture_atlas_importer.h"
 #include "game/map/map_service.h"
 #include "game/render/game_renderers.h"
-#include "game/render/lighting/darkness_feature.h"
+#include "game/render/lighting/lighting_feature.h"
 #include "game/save/save_manager.h"
 #include "game/overworld/overworld_scene.h"
 
@@ -100,7 +100,7 @@ void Game::onStartup() {
   ViewRendererDesc worldRenderer;
   worldRenderer.features.push_back(ViewRendererFeatureDesc{
       .stage = RenderFeatureStage::AfterScene,
-      .factory = [] { return std::make_unique<DarknessFeature>(); },
+      .factory = [] { return std::make_unique<LightingFeature>(); },
   });
 
   GameRenderers *renderers = this->getService<GameRenderers>();

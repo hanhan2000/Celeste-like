@@ -442,8 +442,9 @@ add_executable(Celeste-like
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
   src/game/render/game_renderers.h
-  src/game/render/lighting/darkness_feature.cpp
-  src/game/render/lighting/darkness_feature.h
+  src/game/render/lighting/bloom_source.h
+  src/game/render/lighting/lighting_feature.cpp
+  src/game/render/lighting/lighting_feature.h
   src/game/render/lighting/light_source.h
   src/game/render/lighting/lighting_data.h
   src/game/render/render_layer.h
@@ -586,4 +587,5 @@ target_compile_definitions(Celeste-like PRIVATE
 target_link_libraries(Celeste-like PRIVATE
   engine
   nlohmann_json::nlohmann_json
+  stb::stb
 )

@@ -37,6 +37,7 @@
 #include "game/particle/particle_presets.h"
 #include "game/render/camera_zoom.h"
 #include "game/render/game_renderers.h"
+#include "game/render/lighting/bloom_source.h"
 #include "game/render/lighting/light_source.h"
 #include "game/render/lighting/lighting_data.h"
 #include "game/render/render_layer.h"
@@ -535,11 +536,19 @@ void GameScene::present(const FrameInfo &frame) {
         lights.push_back(light);
     }
 
+    std::vector<BloomSource> blooms;
+    for (BloomEmitter *emitter : this->getEntities<BloomEmitter>()) {
+      BloomSource bloom;
+      if (emitter->getBloom(bloom))
+        blooms.push_back(bloom);
+    }
+
     auto lighting = std::make_shared<LightingData>();
     lighting->darkness = this->level->getCurrentRoom().getAsset().isDark()
                              ? DARK_ROOM_ALPHA
                              : BASE_LIGHTING_ALPHA;
     lighting->lights = std::move(lights);
+    lighting->blooms = std::move(blooms);
 
     for (render::ViewLayer &layer : view.groups.front().layers) {
       if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
