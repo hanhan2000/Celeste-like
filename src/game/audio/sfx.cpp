@@ -9,22 +9,23 @@ namespace celeste::game {
 
 using namespace celeste::audio;
 
-void playSfx(scene::Scene &scene, const char *path, float volume) {
+audio::AudioHandle playSfx(scene::Scene &scene, const char *path,
+                           float volume) {
   if (path == nullptr)
-    return;
+    return INVALID_AUDIO_HANDLE;
 
   AudioManager *audio = scene.getService<AudioManager>();
   if (audio == nullptr)
-    return;
+    return INVALID_AUDIO_HANDLE;
 
   AudioClip *clip = scene.getAssets().load<AudioClip>(path);
   if (clip == nullptr)
-    return;
+    return INVALID_AUDIO_HANDLE;
 
-  audio->play(*clip, AudioPlayOptions{
-                         .volume = volume,
-                         .group = AudioGroup::Gameplay,
-                     });
+  return audio->play(*clip, AudioPlayOptions{
+                                 .volume = volume,
+                                 .group = AudioGroup::Gameplay,
+                             });
 }
 
 } // namespace celeste::game

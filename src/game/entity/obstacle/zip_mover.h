@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/audio/audio_types.h"
 #include "engine/render/texture.h"
 #include "game/entity/obstacle/solid_block.h"
 
@@ -37,6 +38,10 @@ private:
   math::Vec2 shakeOffset;
   int lightFrame = 1;
 
+  audio::AudioHandle touchSound = audio::INVALID_AUDIO_HANDLE;
+  audio::AudioHandle impactSound = audio::INVALID_AUDIO_HANDLE;
+  audio::AudioHandle returnSound = audio::INVALID_AUDIO_HANDLE;
+
   std::array<render::Subtexture, 9> edges;
   std::vector<render::Subtexture> cogs;
   render::Subtexture pathCog;
@@ -50,6 +55,9 @@ private:
   bool hasPlayerClimbingSide(const Player &player) const;
   void startShaking(float duration);
   void updateShake(float dt);
+  audio::AudioHandle playSound(const char *path) const;
+  void stopSound(audio::AudioHandle &handle);
+  void stopSounds();
   void drawPathCogs(render::Canvas2D &canvas, const math::Vec2 &offset,
                     bool shadow, int depth) const;
   void drawInnerCogs(render::Canvas2D &canvas,
@@ -62,6 +70,7 @@ public:
   static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
+  void onDetach() override;
 
   void checkTrigger(Player &player) override;
 

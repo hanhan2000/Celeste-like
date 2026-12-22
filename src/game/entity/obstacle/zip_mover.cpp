@@ -1,6 +1,7 @@
 #include "game/entity/obstacle/zip_mover.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/audio/audio_manager.h"
 #include "engine/physics/body2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
@@ -128,6 +129,34 @@ void ZipMover::onAttach() {
 
 void ZipMover::checkTrigger(Player &player) { this->player = &player; }
 
+void ZipMover::onDetach() { this->stopSounds(); }
+
+audio::AudioHandle ZipMover::playSound(const char *path) const {
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return audio::INVALID_AUDIO_HANDLE;
+  return playSfx(*scene, path);
+}
+
+void ZipMover::stopSound(audio::AudioHandle &handle) {
+  if (handle == audio::INVALID_AUDIO_HANDLE)
+    return;
+
+  Scene *scene = this->getScene();
+  audio::AudioManager *audio =
+      scene != nullptr ? scene->getService<audio::AudioManager>() : nullptr;
+  if (audio != nullptr)
+    audio->stop(handle);
+
+  handle = audio::INVALID_AUDIO_HANDLE;
+}
+
+void ZipMover::stopSounds() {
+  this->stopSound(this->touchSound);
+  this->stopSound(this->impactSound);
+  this->stopSound(this->returnSound);
+}
+
 bool ZipMover::hasReached(const Vec2 &destination) const {
   return (destination - this->body->getPosition()).length() <=
          ARRIVAL_TOLERANCE;
@@ -178,12 +207,6 @@ void ZipMover::updateShake(float dt) {
 void ZipMover::update(float dt) {
   this->updateShake(dt);
 
-  const auto playSound = [this](const char *path) {
-    Scene *scene = this->getScene();
-    if (scene != nullptr)
-      playSfx(*scene, path);
-  };
-
   switch (this->state) {
   case State::Idle:
     this->body->getVelocity() = {};
@@ -195,7 +218,7 @@ void ZipMover::update(float dt) {
     this->state = State::TriggerShaking;
     this->waitTimer = WINDUP_SECONDS;
     this->startShaking(WINDUP_SECONDS);
-    playSound(ZIP_TOUCH_SOUND);
+    this->touchSound = this->playSound(ZIP_TOUCH_SOUND);
     break;
   case State::TriggerShaking:
     this->body->getVelocity() = {};
@@ -216,7 +239,7 @@ void ZipMover::update(float dt) {
       this->state = State::WaitingAtTarget;
       this->waitTimer = WAIT_SECONDS;
       this->startShaking(ARRIVAL_SHAKE_SECONDS);
-      playSound(ZIP_IMPACT_SOUND);
+      this->impactSound = this->playSound(ZIP_IMPACT_SOUND);
       break;
     }
 
@@ -239,7 +262,7 @@ void ZipMover::update(float dt) {
     this->progress = 0.0f;
     this->percent = 1.0f;
     this->lightFrame = 2;
-    playSound(ZIP_RETURN_SOUND);
+    this->returnSound = this->playSound(ZIP_RETURN_SOUND);
     break;
   case State::MovingToStart: {
     if (this->hasReached(this->startPosition)) {
