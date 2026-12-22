@@ -69,6 +69,8 @@ public:
 
   static void spawn(Room &room, const EntityData &data);
 
+  math::Vec2 getShakeOffset() const override { return this->shakeOffset; }
+
   void onAttach() override;
   void onDetach() override;
 

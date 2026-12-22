@@ -6,6 +6,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/player.h"
+#include "game/entity/obstacle/platform.h"
 #include "game/map/room.h"
 #include "game/render/depth.h"
 
@@ -41,7 +42,8 @@ const char *directionName(Spikes::Direction direction) {
 
 Spikes::Spikes(const Vec2 &position, float size, Direction direction,
                const TextureAtlas &atlas)
-    : direction(direction), position(position), size(size) {
+    : direction(direction), position(position), renderPosition(position),
+      size(size) {
   const std::string prefix =
       std::string("danger/spikes/default_") + directionName(direction);
 
@@ -87,10 +89,9 @@ void Spikes::spawn(Room &room, const EntityData &data) {
   spikes.setOrder(room.getRenderOrder() + 9000);
 }
 
-bool Spikes::hits(const Player &player) const {
-  const AABB2D bounds = player.getBody()->getBounds();
-  float left = this->position.getX();
-  float top = this->position.getY();
+AABB2D Spikes::getBoundsAt(const Vec2 &position) const {
+  float left = position.getX();
+  float top = position.getY();
   float right = left + this->size;
   float bottom = top;
 
@@ -112,19 +113,90 @@ bool Spikes::hits(const Player &player) const {
     break;
   }
 
-  return bounds.min.getX() < right && bounds.max.getX() > left &&
-         bounds.min.getY() < bottom && bounds.max.getY() > top;
+  return AABB2D{{left, top}, {right, bottom}};
+}
+
+Vec2 Spikes::currentPosition() const {
+  if (this->platform == nullptr)
+    return this->position;
+
+  return this->platform->getSolidBody()->getPosition() + this->platformOffset;
+}
+
+bool Spikes::riding(const Platform &platform) const {
+  const Body2D *body = platform.getSolidBody();
+  if (body == nullptr)
+    return false;
+
+  Vec2 offset{};
+  switch (this->direction) {
+  case Direction::Up:
+    offset = {0.0f, 1.0f};
+    break;
+  case Direction::Down:
+    offset = {0.0f, -1.0f};
+    break;
+  case Direction::Left:
+    offset = {1.0f, 0.0f};
+    break;
+  case Direction::Right:
+    offset = {-1.0f, 0.0f};
+    break;
+  }
+
+  AABB2D probe = this->getBoundsAt(this->position);
+  probe.min += offset;
+  probe.max += offset;
+  return probe.overlaps(body->getBounds());
+}
+
+bool Spikes::isActive() const {
+  if (this->platform == nullptr)
+    return true;
+
+  return this->platform->getSolidBody()->isEnabled();
+}
+
+void Spikes::attachToPlatform(Room &room) {
+  if (this->platform != nullptr)
+    return;
+
+  for (const Platform *candidate : room.getEntities<Platform>()) {
+    if (!this->riding(*candidate))
+      continue;
+
+    this->platform = candidate;
+    this->platformOffset =
+        this->position - candidate->getSolidBody()->getPosition();
+    return;
+  }
+}
+
+bool Spikes::hits(const Player &player) const {
+  return player.getBody()->getBounds().overlaps(
+      this->getBoundsAt(this->currentPosition()));
 }
 
 void Spikes::checkTrigger(Player &player) {
-  if (player.isDead() || !this->hits(player))
+  if (player.isDead() || !this->isActive() || !this->hits(player))
     return;
 
   player.die();
 }
 
+void Spikes::present(float alpha) {
+  if (this->platform == nullptr) {
+    this->renderPosition = this->position;
+    return;
+  }
+
+  this->renderPosition =
+      this->platform->getSolidBody()->getRenderPosition(alpha) +
+      this->platformOffset + this->platform->getShakeOffset();
+}
+
 void Spikes::draw(Canvas2D &canvas) {
-  if (this->frames.empty())
+  if (this->frames.empty() || !this->isActive())
     return;
 
   const Subtexture &frame = this->frames.front();
@@ -133,8 +205,8 @@ void Spikes::draw(Canvas2D &canvas) {
   const int count = std::max(1, static_cast<int>(this->size / 8.0f));
 
   for (int i = 0; i < count; ++i) {
-    float x = this->position.getX();
-    float y = this->position.getY();
+    float x = this->renderPosition.getX();
+    float y = this->renderPosition.getY();
 
     switch (this->direction) {
     case Direction::Up:

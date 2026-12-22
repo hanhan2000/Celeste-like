@@ -100,6 +100,9 @@ void LevelLoader::spawn(Room &room) {
     it->second(room, data);
   }
 
+  for (Spikes *spikes : room.getEntities<Spikes>())
+    spikes->attachToPlatform(room);
+
   for (const TriggerData &data : room.getAsset().getTriggers()) {
     std::unique_ptr<Trigger> trigger = createTrigger(room, data);
     if (trigger != nullptr)

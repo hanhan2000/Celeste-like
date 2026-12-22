@@ -29,6 +29,8 @@ SolidBlock::SolidBlock(const Vec2 &position, float width, float height,
   this->body->addBoxColliderFromTopLeft({width, height});
 }
 
+const Body2D *SolidBlock::getSolidBody() const { return this->body.get(); }
+
 void SolidBlock::setTileType(const std::string &value) {
   this->tileType = value.empty() ? '3' : value.front();
 }

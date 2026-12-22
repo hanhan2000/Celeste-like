@@ -77,6 +77,10 @@ void SnowWall::onAttach() {
                                       static_cast<int>(size.getY() / 8.0f));
 }
 
+const Body2D *SnowWall::getSolidBody() const { return this->body.get(); }
+
+Vec2 SnowWall::getShakeOffset() const { return this->shakeOffset; }
+
 bool SnowWall::playerInTrigger(const Body2D &body) const {
   const AABB2D bounds = body.getBounds();
 

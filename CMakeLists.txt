@@ -368,6 +368,7 @@ add_executable(Celeste-like
   src/game/entity/obstacle/dash_block.h
   src/game/entity/obstacle/falling_block.cpp
   src/game/entity/obstacle/falling_block.h
+  src/game/entity/obstacle/platform.h
   src/game/entity/obstacle/refill.cpp
   src/game/entity/obstacle/refill.h
   src/game/entity/obstacle/snow_wall.cpp
