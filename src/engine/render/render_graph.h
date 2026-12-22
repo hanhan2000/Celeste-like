@@ -6,7 +6,7 @@
 #include "engine/rhi/types.h"
 
 #include <cstdint>
-#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -18,6 +18,7 @@ class RenderDevice;
 namespace celeste::render {
 
 class RenderPassContext;
+class RenderPass;
 
 class RenderGraph {
 public:
@@ -59,7 +60,6 @@ public:
     PassBuilder &write(
         TextureHandle texture,
         rhi::ResourceState state = rhi::ResourceState::RenderTarget);
-    PassBuilder &execute(std::function<void(RenderPassContext &)> execute);
   };
 
 private:
@@ -75,7 +75,7 @@ private:
     std::string name;
     std::vector<Use> uses;
     std::vector<std::uint32_t> dependencies;
-    std::function<void(RenderPassContext &)> execute;
+    std::unique_ptr<RenderPass> renderPass;
     bool culled = false;
   };
 
@@ -124,6 +124,12 @@ private:
   RenderTargetRef &resolve(TextureHandle handle);
 
 public:
+  RenderGraph() = default;
+  ~RenderGraph();
+
+  RenderGraph(const RenderGraph &) = delete;
+  RenderGraph &operator=(const RenderGraph &) = delete;
+
   void beginFrame(rhi::RenderDevice &device, RenderTargetPool &pool,
                   std::uint64_t frameSerial);
 
@@ -131,7 +137,8 @@ public:
                               const TextureDesc &desc);
   TextureHandle createTexture(const TextureDesc &desc);
 
-  PassBuilder addPass(std::string_view name);
+  void addPass(std::string_view name,
+               std::unique_ptr<RenderPass> renderPass);
 
   void compile();
   void execute(rhi::CommandList &commandList,
@@ -155,6 +162,15 @@ public:
   rhi::CommandList &getCommandList() const { return *this->commandList; }
   const RenderFramePacket &getFramePacket() const { return *this->framePacket; }
   RenderTargetRef &getTarget(RenderGraph::TextureHandle handle) const;
+};
+
+class RenderPass {
+public:
+  virtual ~RenderPass() = default;
+
+  // 在 declare 中声明本 pass 的 read/write；pass 对象由 RenderGraph 持有。
+  virtual void declare(RenderGraph::PassBuilder &builder) = 0;
+  virtual void execute(RenderPassContext &context) = 0;
 };
 
 } // namespace celeste::render

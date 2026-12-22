@@ -1,5 +1,6 @@
 #include "engine/render/render_service.h"
 
+#include "engine/render/default_view_renderer.h"
 #include "engine/render/render_command.h"
 #include "engine/render/render_thread.h"
 #include "engine/service/service_host.h"
@@ -106,6 +107,51 @@ MaterialResourceId RenderService::createMaterial(MaterialResourceDesc desc) {
       .desc = std::move(desc),
   });
   return id;
+}
+
+ViewRendererId RenderService::registerViewRenderer(
+    std::string name, ViewRendererDesc desc) {
+  ViewRendererFactory factory = [desc = std::move(desc)]() {
+    return std::make_unique<DefaultViewRenderer>(desc);
+  };
+  return this->registerViewRenderer(std::move(name), std::move(factory));
+}
+
+ViewRendererId RenderService::registerViewRenderer(
+    std::string name, ViewRendererFactory factory) {
+  if (this->renderThread == nullptr)
+    return {};
+
+  const ViewRendererId id{this->nextViewRendererId.fetch_add(1)};
+  this->renderThread->post(RegisterViewRendererCommand{
+      .id = id,
+      .name = std::move(name),
+      .factory = std::move(factory),
+  });
+  return id;
+}
+
+RenderPipelineId RenderService::registerRenderPipeline(
+    std::string name, RenderPipelineFactory factory) {
+  if (this->renderThread == nullptr)
+    return {};
+
+  const RenderPipelineId id{this->nextRenderPipelineId.fetch_add(1)};
+  this->renderThread->post(RegisterRenderPipelineCommand{
+      .id = id,
+      .name = std::move(name),
+      .factory = std::move(factory),
+  });
+  return id;
+}
+
+void RenderService::setRenderPipeline(RenderPipelineId pipeline) {
+  if (this->renderThread == nullptr)
+    return;
+
+  this->renderThread->post(SetRenderPipelineCommand{
+      .pipeline = pipeline,
+  });
 }
 
 void RenderService::releaseMaterial(MaterialResourceId resource) {

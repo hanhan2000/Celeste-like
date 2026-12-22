@@ -25,6 +25,16 @@ bool readString(const Json &object, const char *key, std::string &value) {
   return true;
 }
 
+bool readBool(const Json &object, const char *key, bool &value) {
+  if (!object.contains(key))
+    return true;
+  if (!object.at(key).is_boolean())
+    return false;
+
+  value = object.at(key).get<bool>();
+  return true;
+}
+
 bool readStringSet(const Json &object, const char *key,
                    std::set<std::string> &values) {
   if (!object.contains(key))
@@ -143,6 +153,14 @@ bool readV2(const Json &root, SaveData &save) {
   return true;
 }
 
+bool readV3(const Json &root, SaveData &save) {
+  if (!readV2(root, save))
+    return false;
+
+  return readBool(root, "assistMode", save.assistMode) &&
+         readBool(root, "variantMode", save.variantMode);
+}
+
 void normalizeSave(SaveData &save) {
   if (save.lastArea.empty())
     save.lastArea = DEFAULT_MAP_ID;
@@ -168,6 +186,8 @@ std::string encodeSave(const SaveData &save) {
   Json root;
   root["schemaVersion"] = SAVE_SCHEMA_VERSION;
   root["playerName"] = save.playerName;
+  root["assistMode"] = save.assistMode;
+  root["variantMode"] = save.variantMode;
   root["lastArea"] = save.lastArea;
 
   root["unlockedMaps"] = Json::array();
@@ -219,6 +239,8 @@ SaveDecodeStatus decodeSave(std::string_view text, SaveData &save) {
       ok = readV1(root, parsed);
     else if (schema == 2)
       ok = readV2(root, parsed);
+    else if (schema == 3)
+      ok = readV3(root, parsed);
     else
       return SaveDecodeStatus::Malformed;
 

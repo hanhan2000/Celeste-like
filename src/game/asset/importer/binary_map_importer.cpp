@@ -1,6 +1,7 @@
 #include "game/asset/importer/binary_map_importer.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -9,6 +10,7 @@
 #include <ios>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -512,12 +514,203 @@ static std::vector<EntityData> readEntities(const Element *node) {
   return entities;
 }
 
+static bool equalsIgnoreCase(std::string_view value,
+                             std::string_view expected) {
+  if (value.size() != expected.size())
+    return false;
+
+  for (size_t i = 0; i < value.size(); ++i)
+    if (std::tolower(static_cast<unsigned char>(value[i])) !=
+        std::tolower(static_cast<unsigned char>(expected[i])))
+      return false;
+
+  return true;
+}
+
+static bool matchesLevelPattern(std::string_view pattern,
+                                std::string_view name) {
+  size_t patternIndex = 0;
+  size_t nameIndex = 0;
+  size_t starIndex = std::string_view::npos;
+  size_t matchIndex = 0;
+
+  while (nameIndex < name.size()) {
+    if (patternIndex < pattern.size() &&
+        pattern[patternIndex] == name[nameIndex]) {
+      ++patternIndex;
+      ++nameIndex;
+    } else if (patternIndex < pattern.size() &&
+               pattern[patternIndex] == '*') {
+      starIndex = patternIndex++;
+      matchIndex = nameIndex;
+    } else if (starIndex != std::string_view::npos) {
+      patternIndex = starIndex + 1;
+      nameIndex = ++matchIndex;
+    } else
+      return false;
+  }
+
+  while (patternIndex < pattern.size() && pattern[patternIndex] == '*')
+    ++patternIndex;
+
+  return patternIndex == pattern.size();
+}
+
+static std::vector<std::string> splitText(const std::string &text,
+                                          char separator) {
+  std::vector<std::string> result;
+  size_t start = 0;
+
+  while (true) {
+    const size_t end = text.find(separator, start);
+    if (end == std::string::npos) {
+      result.push_back(text.substr(start));
+      break;
+    }
+
+    result.push_back(text.substr(start, end - start));
+    start = end + 1;
+  }
+
+  return result;
+}
+
+static std::vector<std::string>
+parseLevelList(const std::string &list, const std::vector<LevelAsset> &levels) {
+  std::vector<std::string> result;
+
+  for (const std::string &pattern : splitText(list, ',')) {
+    if (pattern.find('*') == std::string::npos) {
+      result.push_back(pattern);
+      continue;
+    }
+
+    for (const LevelAsset &level : levels)
+      if (matchesLevelPattern(pattern, level.getName()))
+        result.push_back(level.getName());
+  }
+
+  return result;
+}
+
+static bool parseFadePosition(std::string text, float &out) {
+  float sign = 1.0f;
+  if (!text.empty() && text.front() == 'n') {
+    sign = -1.0f;
+    text.erase(text.begin());
+  }
+
+  try {
+    if (text.empty())
+      return false;
+    out = sign * static_cast<float>(std::stoi(text));
+  } catch (...) {
+    return false;
+  }
+
+  return true;
+}
+
+static bool parseFadeAmount(const std::string &text, float &out) {
+  try {
+    out = std::stof(text);
+  } catch (...) {
+    return false;
+  }
+
+  return true;
+}
+
+static std::vector<BackdropFadeSegment> parseFadeX(const std::string &text) {
+  std::vector<BackdropFadeSegment> segments;
+
+  for (const std::string &entry : splitText(text, ':')) {
+    const std::vector<std::string> rangeAndFade = splitText(entry, ',');
+    if (rangeAndFade.size() != 2)
+      continue;
+
+    const std::vector<std::string> positions =
+        splitText(rangeAndFade[0], '-');
+    const std::vector<std::string> fades = splitText(rangeAndFade[1], '-');
+    if (positions.size() != 2 || fades.size() != 2)
+      continue;
+
+    BackdropFadeSegment segment;
+    if (!parseFadePosition(positions[0], segment.positionFrom) ||
+        !parseFadePosition(positions[1], segment.positionTo) ||
+        !parseFadeAmount(fades[0], segment.from) ||
+        !parseFadeAmount(fades[1], segment.to))
+      continue;
+
+    segments.push_back(segment);
+  }
+
+  return segments;
+}
+
+static const Element *attributeOwner(const Element &node, const Element *above,
+                                     const std::string &key) {
+  if (node.has(key))
+    return &node;
+  if (above != nullptr && above->has(key))
+    return above;
+
+  return nullptr;
+}
+
+static bool isSnowNode(const Element &node) {
+  return equalsIgnoreCase(node.name, "snowbg") ||
+         equalsIgnoreCase(node.name, "snowfg");
+}
+
+static StyleLayerData readSnowBackdrop(const Element &node,
+                                       const Element *above,
+                                       const std::vector<LevelAsset> &levels) {
+  StyleLayerData layer;
+  layer.type = StyleLayerType::Snow;
+  BackdropSettings &settings = layer.settings;
+
+  if (const Element *owner = attributeOwner(node, above, "only"))
+    settings.onlyIn = parseLevelList(owner->getString("only"), levels);
+  if (const Element *owner = attributeOwner(node, above, "exclude"))
+    settings.excludeFrom = parseLevelList(owner->getString("exclude"), levels);
+  if (const Element *owner = attributeOwner(node, above, "flag"))
+    settings.onlyIfFlag = owner->getString("flag");
+  if (const Element *owner = attributeOwner(node, above, "notflag"))
+    settings.onlyIfNotFlag = owner->getString("notflag");
+  if (const Element *owner = attributeOwner(node, above, "always"))
+    settings.alsoIfFlag = owner->getString("always");
+  if (const Element *owner = attributeOwner(node, above, "dreaming"))
+    settings.dreaming = owner->getBool("dreaming");
+  if (const Element *owner = attributeOwner(node, above, "instantIn"))
+    settings.instantIn = owner->getBool("instantIn");
+  if (const Element *owner = attributeOwner(node, above, "instantOut"))
+    settings.instantOut = owner->getBool("instantOut");
+  if (const Element *owner = attributeOwner(node, above, "fadex"))
+    settings.fadeX = parseFadeX(owner->getString("fadex"));
+
+  return layer;
+}
+
 static void readStyleLayers(const Element *section,
-                            std::vector<StyleLayerData> &layers) {
+                            std::vector<StyleLayerData> &layers,
+                            const std::vector<LevelAsset> &levels) {
   if (section == nullptr)
     return;
 
   for (const auto &node : section->children) {
+    if (equalsIgnoreCase(node.name, "apply")) {
+      for (const auto &child : node.children)
+        if (isSnowNode(child))
+          layers.push_back(readSnowBackdrop(child, &node, levels));
+      continue;
+    }
+
+    if (isSnowNode(node)) {
+      layers.push_back(readSnowBackdrop(node, nullptr, levels));
+      continue;
+    }
+
     if (node.name != "parallax")
       continue;
     if (!node.getString("blendmode").empty())
@@ -570,6 +763,7 @@ bool BinaryMapImporter::import(asset::AssetManager &, const std::string &path,
     level.setHeight(node.getInt("height"));
     level.setCameraOffsetX(node.getFloat("cameraOffsetX"));
     level.setCameraOffsetY(node.getFloat("cameraOffsetY"));
+    level.setDark(node.getBool("dark"));
 
     level.setCols(level.getWidth() / 8);
     level.setRows(level.getHeight() / 8);
@@ -606,8 +800,8 @@ bool BinaryMapImporter::import(asset::AssetManager &, const std::string &path,
   std::vector<StyleLayerData> styleForegrounds;
   const Element *styleNode = root.find("Style");
   if (styleNode != nullptr) {
-    readStyleLayers(styleNode->find("Backgrounds"), styleBackgrounds);
-    readStyleLayers(styleNode->find("Foregrounds"), styleForegrounds);
+    readStyleLayers(styleNode->find("Backgrounds"), styleBackgrounds, levels);
+    readStyleLayers(styleNode->find("Foregrounds"), styleForegrounds, levels);
   }
 
   return mapAsset.create(std::move(levels), std::move(styleBackgrounds),

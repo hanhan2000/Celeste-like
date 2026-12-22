@@ -29,6 +29,7 @@ private:
   std::unique_ptr<SceneInstance> current;
   std::unique_ptr<SceneInstance> pending;
   bool preparing = false;
+  bool paused = false;
 
   std::unique_ptr<SceneInstance> createInstance(const SceneFactory &factory);
   void destroyInstance(std::unique_ptr<SceneInstance> instance);
@@ -49,7 +50,13 @@ public:
 
   void commit();
 
-  void step(double dt);
+  void updateFixed(double fixedDt);
+
+  void updateFrame(const core::FrameInfo &frame);
+
+  void setPaused(bool value);
+
+  bool isPaused() const;
 
   void buildFrame(const core::FrameInfo &frame,
                   render::RenderFramePacket &packet);

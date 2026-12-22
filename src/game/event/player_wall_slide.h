@@ -20,4 +20,14 @@ public:
   int getWallDir() const { return this->wallDir; }
 };
 
+class PlayerWallSlideSoundEvent : public event::Event {
+private:
+  bool active = false;
+
+public:
+  explicit PlayerWallSlideSoundEvent(bool active) : active(active) {}
+
+  bool isActive() const { return this->active; }
+};
+
 } // namespace celeste::game

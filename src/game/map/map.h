@@ -30,6 +30,10 @@ private:
 
   physics::BodyMode savedPlayerMode = physics::BodyMode::Dynamic;
 
+  void enforcePlayerBounds(Player &player);
+
+  void syncPlayerLevelBounds();
+
 public:
   Map(const MapAsset &mapAsset, scene::Scene &scene,
       const std::string &startLevel = {});
@@ -37,6 +41,8 @@ public:
   ~Map();
 
   void update(float dt);
+
+  void updateVisuals(float dt);
 
   void postPhysics(float dt);
 

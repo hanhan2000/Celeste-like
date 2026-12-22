@@ -1,15 +1,17 @@
 #pragma once
 
 #include "engine/animation/animation_machine.h"
-#include "engine/render/texture.h"
 #include "engine/entity/physics_entity.h"
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
 #include "engine/physics/character2d.h"
-#include "engine/render/color.h"
 #include "engine/render/canvas2d.h"
+#include "engine/render/color.h"
+#include "engine/render/light2d.h"
+#include "engine/render/texture.h"
 #include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
+#include "game/entity/player_snapshot.h"
 
 #include <memory>
 #include <string>
@@ -31,12 +33,16 @@ namespace celeste::game {
 class PlayerFrame;
 
 class PlayerHair {
-private:
-  static constexpr int NODE_COUNT = 4;
-
-  static constexpr render::Color NORMAL_COLOR = render::Color::fromHex(0xAC3232);
+public:
+  static constexpr render::Color NORMAL_COLOR =
+      render::Color::fromHex(0xAC3232);
   static constexpr render::Color USED_COLOR = render::Color::fromHex(0x44B7FF);
-  static constexpr render::Color TWO_DASH_COLOR = render::Color::fromHex(0xFF6DEF);
+
+private:
+  static constexpr int NODE_COUNT = PlayerSnapshot::HAIR_NODE_COUNT;
+
+  static constexpr render::Color TWO_DASH_COLOR =
+      render::Color::fromHex(0xFF6DEF);
   static constexpr render::Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
 
   static constexpr float FLASH_TIME = .05f;
@@ -67,6 +73,8 @@ public:
   void updateColor(float dt, int dashes, int maxDashes);
 
   void present(float alpha, const math::Vec2 &head, bool facingRight);
+
+  void capture(PlayerSnapshot &snapshot) const;
 
   void draw(render::Canvas2D &canvas, int depth, float horizontalScale) const;
 };
@@ -156,6 +164,7 @@ private:
   static constexpr float DUCK_BODY_HEIGHT = 6.0f;
   static constexpr float UNDUCK_CHECK_INSET = .01f;
   static constexpr float SCALE_RECOVERY = 1.75f;
+  static constexpr float CLIMB_BOUNDS_CHECK_DIST = 2.0f;
 
   physics::PhysicsWorld2D *physics = nullptr;
 
@@ -173,16 +182,25 @@ private:
 
   const PlayerFrame *previousFrame = nullptr;
 
+  bool wallSlideLoopActive = false;
+
   std::unique_ptr<PlayerHair> hair;
 
   PlayerFlash flash;
+
+  render::PointLight2D light;
 
   math::Vec2 renderPosition;
 
   math::Vec2 scale{1.0f, 1.0f};
 
+  math::Vec2 levelBoundsMin;
+  math::Vec2 levelBoundsMax;
+  bool hasLevelBounds = false;
+
   bool fastJump = false;
   bool dead = false;
+  bool frozen = false;
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
@@ -210,9 +228,15 @@ private:
 
   void updateAnimationParameters();
 
-  void updateFootsteps(const PlayerFrame &frame);
+  void updateFrameSounds(const PlayerFrame &frame);
+
+  void updateWallSlideSound();
 
   bool isBlockedAtOffset(const math::Vec2 &offset) const;
+
+  // 被移动实体挤压且推不动时由物理系统回调；当前直接死亡
+  bool onPushBlocked(const math::Vec2 &displacement,
+                     const physics::Body2D &pusher);
 
 public:
   ~Player() override {}
@@ -227,6 +251,11 @@ public:
   void bind(input::InputContext &inputContext);
 
   bool isDead() const { return this->dead; }
+  bool isFrozen() const { return this->frozen; }
+
+  render::PointLight2D &getLight() { return this->light; }
+
+  void setFrozen(bool value);
 
   void die();
   void respawn(const math::Vec2 &foot);
@@ -235,6 +264,8 @@ public:
   void lastUpdate(float dt);
 
   void present(float alpha);
+
+  PlayerSnapshot captureSnapshot() const;
 
   void draw(render::Canvas2D &canvas) override;
 
@@ -245,6 +276,10 @@ public:
   bool isBlocked(const math::Vec2 &direction) const;
   bool isBlocked(const math::Vec2 &direction, float distance) const;
   bool isSolidAt(const math::Vec2 &point) const;
+
+  void setLevelBounds(const math::Vec2 &min, const math::Vec2 &max);
+
+  bool isWithinClimbBounds(int direction) const;
 
   bool isDucking() const { return this->ducking; }
   void setDucking(bool value);
@@ -313,6 +348,9 @@ public:
   PlayerInput &getInput();
 
   math::Vec2 getCenter() const;
+
+  // 玩家朝向一侧的墙面采样点，用于解析抓墙、爬墙音效的地表
+  math::Vec2 getWallPoint() const;
 
   math::Vec2 getFoot() const;
 

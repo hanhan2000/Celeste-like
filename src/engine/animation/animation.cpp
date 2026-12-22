@@ -4,9 +4,9 @@
 
 namespace celeste::animation {
 
-const Frame *Animation::getFrame(float time) const {
+int Animation::getFrameIndex(float time) const {
   if (this->frames.empty())
-    return nullptr;
+    return -1;
 
   if (time < 0.0f)
     time = 0.0f;
@@ -17,8 +17,13 @@ const Frame *Animation::getFrame(float time) const {
         return value < frame->getIn();
       });
 
-  const int index =
-      std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
+  return std::max(0, static_cast<int>(it - this->frames.begin()) - 1);
+}
+
+const Frame *Animation::getFrame(float time) const {
+  const int index = this->getFrameIndex(time);
+  if (index < 0)
+    return nullptr;
 
   return this->frames[static_cast<size_t>(index)].get();
 }

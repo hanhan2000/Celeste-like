@@ -14,24 +14,24 @@ class Scene;
 namespace celeste::game {
 
 class DialogueLayer;
-using DialogueTriggerHandler = std::function<script::Task(int)>;
+using DialogueTriggerHandler =
+    std::function<script::Task(const std::string &)>;
 
 class Dialogue : public service::Service {
 private:
   scene::Scene &scene;
-  std::string catalogPath;
   DialogueLayer *active = nullptr;
 
   DialogueLayer *open(DialogueScript script, DialogueTriggerHandler onTrigger);
 
 public:
-  Dialogue(scene::Scene &scene, std::string catalogPath);
+  explicit Dialogue(scene::Scene &scene);
   ~Dialogue() override = default;
 
   Dialogue(const Dialogue &) = delete;
   Dialogue &operator=(const Dialogue &) = delete;
 
-  script::Task say(const std::string &key,
+  script::Task say(const std::string &catalogPath, const std::string &key,
                    DialogueTriggerHandler onTrigger = {});
   void close();
 };

@@ -1,8 +1,10 @@
 #pragma once
 
 #include "engine/render/render_frame.h"
+#include "engine/render/render_pipeline.h"
 #include "engine/render/render_resource_types.h"
 #include "engine/render/mesh_data.h"
+#include "engine/render/view_renderer.h"
 #include "engine/rhi/types.h"
 
 #include <variant>
@@ -42,6 +44,22 @@ struct DestroyMaterialCommand {
   MaterialResourceId id;
 };
 
+struct RegisterViewRendererCommand {
+  ViewRendererId id;
+  std::string name;
+  ViewRendererFactory factory;
+};
+
+struct RegisterRenderPipelineCommand {
+  RenderPipelineId id;
+  std::string name;
+  RenderPipelineFactory factory;
+};
+
+struct SetRenderPipelineCommand {
+  RenderPipelineId pipeline;
+};
+
 struct RenderFrameCommand {
   RenderFramePacket packet;
 };
@@ -59,6 +77,9 @@ using RenderCommand = std::variant<
     DestroyMeshCommand,
     CreateMaterialCommand,
     DestroyMaterialCommand,
+    RegisterViewRendererCommand,
+    RegisterRenderPipelineCommand,
+    SetRenderPipelineCommand,
     RenderFrameCommand,
     ResizeSwapChainCommand>;
 

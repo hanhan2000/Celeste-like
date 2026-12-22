@@ -85,6 +85,11 @@ void HiresSnow::setParticleTarget(float target) {
   this->particleTarget = std::clamp(target, 0.0f, 1.0f);
 }
 
+void HiresSnow::setAlpha(float alpha) {
+  this->particleAlpha = std::clamp(alpha, 0.0f, 1.0f);
+  this->particleTarget = this->particleAlpha;
+}
+
 void HiresSnow::update(double dt) {
   const float seconds = static_cast<float>(dt);
 

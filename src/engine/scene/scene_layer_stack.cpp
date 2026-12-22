@@ -9,6 +9,7 @@
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer_context.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace celeste::scene {
@@ -42,11 +43,13 @@ struct SceneLayerStack::PendingOperation {
   enum class Kind {
     Push,
     Replace,
+    Remove,
     Pop,
   };
 
   Kind kind = Kind::Pop;
   std::unique_ptr<LayerInstance> instance;
+  SceneLayer *target = nullptr;
 };
 
 SceneLayerStack::SceneLayerStack(Scene &scene, SceneContext &context)
@@ -155,6 +158,25 @@ bool SceneLayerStack::pop() {
   return true;
 }
 
+bool SceneLayerStack::remove(SceneLayer *layer) {
+  if (this->pending != nullptr || layer == nullptr)
+    return false;
+
+  const auto it = std::find_if(
+      this->layers.begin(), this->layers.end(),
+      [layer](const std::unique_ptr<LayerInstance> &instance) {
+        return instance != nullptr && instance->layer.get() == layer;
+      });
+  if (it == this->layers.end())
+    return false;
+
+  auto operation = std::make_unique<PendingOperation>();
+  operation->kind = PendingOperation::Kind::Remove;
+  operation->target = layer;
+  this->pending = std::move(operation);
+  return true;
+}
+
 void SceneLayerStack::commit() {
   if (this->pending == nullptr)
     return;
@@ -168,17 +190,47 @@ void SceneLayerStack::commit() {
     this->removeTop();
     this->activate(std::move(operation->instance));
     break;
+  case PendingOperation::Kind::Remove: {
+    const auto it = std::find_if(
+        this->layers.begin(), this->layers.end(),
+        [&operation](const std::unique_ptr<LayerInstance> &instance) {
+          return instance != nullptr &&
+                 instance->layer.get() == operation->target;
+        });
+    if (it == this->layers.end())
+      break;
+
+    std::unique_ptr<LayerInstance> instance = std::move(*it);
+    this->inputRouter.removeContext(*instance->input);
+    instance->layer->onExit();
+    this->layers.erase(it);
+    break;
+  }
   case PendingOperation::Kind::Pop:
     this->removeTop();
     break;
   }
 }
 
-void SceneLayerStack::update(double dt) {
+void SceneLayerStack::update(double dt, bool paused,
+                             ProcessMode inheritedMode) {
   this->commit();
 
-  if (!this->layers.empty())
-    this->layers.back()->layer->update(dt);
+  for (std::size_t i = 0; i < this->layers.size(); i++) {
+    const auto &instance = this->layers[i];
+    if (instance == nullptr || instance->layer == nullptr)
+      continue;
+    const bool top = i + 1 == this->layers.size();
+    if (!top && !instance->layer->isExiting())
+      continue;
+
+    const ProcessMode mode = resolveProcessMode(
+        instance->layer->getProcessMode(), inheritedMode);
+    if (!allowsProcess(mode, paused))
+      continue;
+
+    instance->layer->update(dt);
+  }
 
   this->commit();
 }

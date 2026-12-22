@@ -42,6 +42,7 @@ public:
 
   void setVolume(AudioHandle handle, float volume) override;
   void setPitch(AudioHandle handle, float pitch) override;
+  void setLowPass(AudioHandle handle, float cutoffHz) override;
   void setLooping(AudioHandle handle, bool loop) override;
 
   bool isPlaying(AudioHandle handle) const override;

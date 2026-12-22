@@ -1,0 +1,23 @@
+{
+  "default": {
+    "texture": "ui/textbox/default.png",
+    "frameWidth": 1688,
+    "frameHeight": 272,
+    "offsetX": 0,
+    "offsetY": 0
+  },
+  "granny": {
+    "texture": "ui/textbox/granny.png",
+    "frameWidth": 1800,
+    "frameHeight": 402,
+    "offsetX": -36,
+    "offsetY": -42
+  },
+  "madeline": {
+    "texture": "ui/textbox/madeline.png",
+    "frameWidth": 1800,
+    "frameHeight": 402,
+    "offsetX": -30,
+    "offsetY": -30
+  }
+}

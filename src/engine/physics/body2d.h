@@ -3,6 +3,7 @@
 #include "engine/physics/collider2d.h"
 
 #include <deque>
+#include <functional>
 
 namespace celeste::physics {
 
@@ -13,6 +14,10 @@ class Body2D {
   friend class Collider2D;
   friend class PhysicsWorld2D;
   friend class CharacterController2D;
+
+public:
+  using PushBlockedHandler =
+      std::function<bool(const math::Vec2 &displacement, const Body2D &pusher)>;
 
 private:
   PhysicsWorld2D *world = nullptr;
@@ -36,6 +41,9 @@ private:
   float inverseMass = 1.0f;
 
   bool fixedRotation = false;
+  bool pusher = false;
+  bool pushable = false;
+  PushBlockedHandler pushBlockedHandler;
 
   CollisionFilter filter;
   std::deque<Collider2D> colliders;
@@ -76,6 +84,8 @@ public:
   math::Vec2 getRenderPosition(float alpha) const;
   float getRenderRotation(float alpha) const;
 
+  void resetInterpolation();
+
   const math::Vec2 &getVelocity() const { return this->velocity; }
   math::Vec2 &getVelocity() { return this->velocity; }
   void setVelocity(const math::Vec2 &velocity);
@@ -99,6 +109,22 @@ public:
 
   void setFixedRotation(bool fixed) { this->fixedRotation = fixed; }
   bool isFixedRotation() const { return this->fixedRotation; }
+
+  // 主动推开挡路物体的运动学体
+  void setPusher(bool value) { this->pusher = value; }
+  bool isPusher() const { return this->pusher; }
+
+  // 允许被 pusher 推动的物体
+  void setPushable(bool value) { this->pushable = value; }
+  bool isPushable() const { return this->pushable; }
+
+  // pusher 推不动时调用；返回 true 表示已消除阻挡
+  void setPushBlockedHandler(PushBlockedHandler handler);
+  bool hasPushBlockedHandler() const {
+    return this->pushBlockedHandler != nullptr;
+  }
+  bool handlePushBlocked(const math::Vec2 &displacement,
+                         const Body2D &pusher);
 
   CollisionFilter &getFilter() { return this->filter; }
   const CollisionFilter &getFilter() const { return this->filter; }

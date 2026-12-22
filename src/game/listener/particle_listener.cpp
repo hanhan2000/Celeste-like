@@ -2,6 +2,7 @@
 
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
+#include "game/event/bridge_support_break.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/entity_land.h"
 #include "game/event/player_wall_slide.h"
@@ -33,6 +34,9 @@ constexpr float WALL_SLIDE_DUST_SPREAD = 4.0f;
 
 constexpr float SNOW_WALL_DUST_SPREAD = 4.0f;
 
+constexpr float BRIDGE_DUST_SPREAD = 4.0f;
+constexpr int BRIDGE_DUST_COUNT = 8;
+
 } // namespace
 
 ParticleListener::ParticleListener(ParticleManager &particles,
@@ -57,6 +61,10 @@ void ParticleListener::subscribe(EventManager &events) {
   this->subscriptions.push_back(events.subscribe<SnowWallLandEvent>(
       [this](const SnowWallLandEvent &event) {
         this->onSnowWallLand(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<BridgeSupportBreakEvent>(
+      [this](const BridgeSupportBreakEvent &event) {
+        this->onBridgeSupportBreak(event);
       }));
 }
 
@@ -164,6 +172,26 @@ void ParticleListener::onSnowWallLand(const SnowWallLandEvent &event) {
                         SpriteParticle::create(this->presets.getLandDust(),
                                                landPosition, landDirection,
                                                this->random));
+  }
+}
+
+void ParticleListener::onBridgeSupportBreak(
+    const BridgeSupportBreakEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  constexpr float DUST_OFFSETS[] = {16.0f, 28.0f, 40.0f};
+  std::uniform_real_distribution<float> spread(-BRIDGE_DUST_SPREAD,
+                                               BRIDGE_DUST_SPREAD);
+
+  for (float offset : DUST_OFFSETS) {
+    for (int i = 0; i < BRIDGE_DUST_COUNT; i++) {
+      const Vec2 dustPosition{position.getX() + 8.0f + spread(this->random),
+                              position.getY() + offset};
+      this->particles.add(
+          static_cast<int>(GameDepth::ForegroundParticles),
+          SpriteParticle::create(this->presets.getDust(), dustPosition,
+                                 direction, this->random));
+    }
   }
 }
 

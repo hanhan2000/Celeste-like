@@ -187,7 +187,7 @@ void FlutterBird::updateIdle(float dt, const Player *player) {
     return;
   }
 
-  if (player != nullptr) {
+  if (player != nullptr && !player->isDead()) {
     const Vec2 foot = player->getFoot();
     const float offsetX = foot.getX() - this->getX();
     const float offsetY = foot.getY() - this->getY();

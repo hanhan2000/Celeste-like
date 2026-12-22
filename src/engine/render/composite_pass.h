@@ -35,7 +35,7 @@ public:
   void record(rhi::CommandList &commandList,
               const RenderTargetRef &finalTarget,
               const RenderTargetRef *scene3D,
-              const RenderTargetRef &canvas2D,
+              const RenderTargetRef *canvas2D,
               const RenderTargetRef *glow,
               const math::Vec3 &background,
               const PostProcessConfig &postProcess) const;

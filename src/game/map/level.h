@@ -2,11 +2,13 @@
 
 #include "engine/entity/entity2d.h"
 #include "engine/physics/body2d.h"
+#include "engine/render/light2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/map/surface.h"
 #include "game/scene/level_painter.h"
 
+#include <memory>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -22,12 +24,16 @@ private:
   scene::Scene &scene;
 
   LevelPainter levelPainter;
+  std::unique_ptr<LevelPainterLayer> backgroundPainter;
+  std::unique_ptr<LevelPainterLayer> foregroundPainter;
 
   std::vector<const LevelAsset *> terrainNeighbors;
 
   std::vector<entity::Entity2D *> entities;
 
   physics::Body2D terrainBody;
+
+  render::LightOccluder2D lightOccluder;
 
   math::Vec2 respawnPoint;
 
@@ -80,6 +86,8 @@ public:
   void addTerrainNeighbor(const LevelAsset &neighbor);
 
   void update(float dt, Player &player);
+
+  void updateVisuals(float dt);
 
   void present(float alpha);
 

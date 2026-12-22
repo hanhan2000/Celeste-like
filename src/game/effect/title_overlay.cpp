@@ -5,6 +5,7 @@
 #include "engine/render/canvas2d.h"
 #include "engine/render/texture.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace celeste::game {
@@ -41,6 +42,10 @@ bool TitleOverlay::open(AssetScope &assets) {
   return true;
 }
 
+void TitleOverlay::setAlpha(float value) {
+  this->alpha = std::clamp(value, 0.0f, 1.0f);
+}
+
 void TitleOverlay::update(double dt) {
   this->timer += static_cast<float>(dt);
 }
@@ -55,8 +60,12 @@ void TitleOverlay::draw(Canvas2D &canvas) {
   const float u0 = -offsetX / SCREEN_WIDTH;
   const float v0 = -offsetY / SCREEN_HEIGHT;
 
-  const Color overlayColor{OVERLAY_ALPHA, OVERLAY_ALPHA, OVERLAY_ALPHA,
-                           OVERLAY_ALPHA};
+  const float overlayAlpha = OVERLAY_ALPHA * this->alpha;
+  if (overlayAlpha <= 0.0f)
+    return;
+
+  const Color overlayColor{overlayAlpha, overlayAlpha, overlayAlpha,
+                           overlayAlpha};
   canvas.drawRegion(*this->overlay, 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, u0,
                     v0, u0 + 1.0f, v0 + 1.0f, overlayColor, 0);
 }

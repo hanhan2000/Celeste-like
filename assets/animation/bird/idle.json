@@ -1,0 +1,29 @@
+{
+  "id": "idle",
+  "loop": true,
+  "origin": [
+    16,
+    24
+  ],
+  "source": "atlases/Gameplay0/sheet.png",
+  "frames": [
+    {
+      "rect": [
+        347,
+        541,
+        15,
+        13
+      ],
+      "size": [
+        32,
+        24
+      ],
+      "offset": [
+        -8,
+        -11
+      ],
+      "in": 0.0,
+      "out": 1.0
+    }
+  ]
+}

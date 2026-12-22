@@ -15,7 +15,7 @@ class AssetScope;
 
 namespace celeste::game {
 
-class LevelPainter : public render::CanvasItem {
+class LevelPainter {
 private:
   struct Scenery {
     int cols = 0;
@@ -65,6 +65,20 @@ public:
             const TextureAtlas &atlas);
 
   void update(double dt);
+
+  void drawBackground(render::Canvas2D &canvas) const;
+  void drawForeground(render::Canvas2D &canvas) const;
+};
+
+// 把同一个 LevelPainter 的背景/前景内容分别挂到不同渲染层。
+class LevelPainterLayer final : public render::CanvasItem {
+private:
+  LevelPainter &painter;
+  bool foreground = false;
+
+public:
+  LevelPainterLayer(LevelPainter &painter, render::CanvasSpace &space,
+                    bool foreground, int order);
 
   void draw(render::Canvas2D &canvas) override;
 };

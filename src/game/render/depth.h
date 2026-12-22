@@ -24,7 +24,9 @@ enum class GameDepth : int {
   Pavement = -10001,
   MapForegroundDecals = -10500,
   SnowWall = -10501,
+  Bridge = -10502,
   ForegroundParticles = -50000,
+  PlayerDeathEffect = -1000000,
   BackdropForeground = -1000000,
 };
 

@@ -12,13 +12,25 @@ namespace celeste::game {
 
 enum class DialogueAnchor { Top, Middle, Bottom };
 
+enum class PortraitSide { Left, Right };
+
+struct DialoguePortrait {
+  std::string sprite;
+  std::string animation = "normal";
+  PortraitSide side = PortraitSide::Left;
+  bool flip = false;
+  bool upsideDown = false;
+  bool pop = false;
+};
+
 struct DialogueLine {
   std::string speaker;
+  DialoguePortrait portrait;
   std::string text;
 };
 
 struct DialogueTrigger {
-  int index = 0;
+  std::string id;
   bool silent = false;
 };
 

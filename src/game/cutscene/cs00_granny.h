@@ -1,7 +1,8 @@
 #pragma once
 
-#include "engine/cutscene/cutscene.h"
-#include "engine/script/task.h"
+#include "engine/script/script.h"
+
+#include <string>
 
 namespace celeste::game {
 
@@ -10,12 +11,12 @@ class Dialogue;
 class NPC00Granny;
 class Player;
 
-class Cs00Granny : public cutscene::Cutscene {
+class Cs00Granny final : public script::Script {
 private:
   Player &player;
   NPC00Granny &granny;
   Dialogue &dialogue;
-  CameraZoom &zoom;
+  CameraZoom &camera;
 
   script::Task meet();
   script::Task runAlong();
@@ -23,12 +24,12 @@ private:
   script::Task laugh();
   script::Task stopLaughing();
   script::Task ominousZoom();
-  script::Task panToMaddy();
-  script::Task trigger(int index);
+  script::Task panToMadeline();
+  script::Task runTrigger(const std::string &triggerId);
 
 public:
   Cs00Granny(Player &player, NPC00Granny &granny, Dialogue &dialogue,
-             CameraZoom &zoom);
+             CameraZoom &camera);
 
   script::Task run() override;
   void onEnd(bool skipped) override;

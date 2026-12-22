@@ -3,12 +3,39 @@
 #include "engine/asset/asset.h"
 #include "game/asset/level_asset.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace celeste::game {
 
+struct BackdropFadeSegment {
+  float positionFrom = 0.0f;
+  float positionTo = 0.0f;
+  float from = 1.0f;
+  float to = 1.0f;
+};
+
+struct BackdropSettings {
+  std::string onlyIfFlag;
+  std::string onlyIfNotFlag;
+  std::string alsoIfFlag;
+  std::optional<bool> dreaming;
+  std::optional<std::vector<std::string>> onlyIn;
+  std::optional<std::vector<std::string>> excludeFrom;
+  bool instantIn = true;
+  bool instantOut = false;
+  std::vector<BackdropFadeSegment> fadeX;
+};
+
+enum class StyleLayerType {
+  Parallax,
+  Snow,
+};
+
 struct StyleLayerData {
+  StyleLayerType type = StyleLayerType::Parallax;
+
   std::string texture;
 
   float x = 0.0f;
@@ -19,6 +46,8 @@ struct StyleLayerData {
 
   bool loopX = false;
   bool loopY = false;
+
+  BackdropSettings settings;
 };
 
 class MapAsset : public asset::Asset {

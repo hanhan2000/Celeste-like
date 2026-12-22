@@ -40,6 +40,8 @@ public:
 
   const math::Vec3 &getPosition() const { return this->position; }
 
+  const math::Vec3 &getTarget() const { return this->target; }
+
   math::Vec3 getForward() const {
     return (this->target - this->position).normalized();
   }

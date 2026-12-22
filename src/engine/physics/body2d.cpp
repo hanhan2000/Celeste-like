@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace celeste::physics {
 
@@ -24,6 +25,7 @@ void Body2D::attach(PhysicsWorld2D &world) {
   this->detach();
   this->world = &world;
   world.addBody(this);
+  this->resetInterpolation();
 }
 
 void Body2D::detach() {
@@ -60,6 +62,18 @@ void Body2D::setRotation(float rotation) {
   this->markDirty();
 }
 
+void Body2D::setPushBlockedHandler(PushBlockedHandler handler) {
+  this->pushBlockedHandler = std::move(handler);
+}
+
+bool Body2D::handlePushBlocked(const Vec2 &displacement,
+                               const Body2D &pusher) {
+  if (this->pushBlockedHandler == nullptr)
+    return false;
+
+  return this->pushBlockedHandler(displacement, pusher);
+}
+
 Vec2 Body2D::getRenderPosition(float alpha) const {
   const Vec2 &previous = this->previousTransform.getPosition();
   const Vec2 &current = this->transform.getPosition();
@@ -70,6 +84,10 @@ float Body2D::getRenderRotation(float alpha) const {
   const float previous = this->previousTransform.getRotation();
   const float current = this->transform.getRotation();
   return previous + (current - previous) * alpha;
+}
+
+void Body2D::resetInterpolation() {
+  this->previousTransform = this->transform;
 }
 
 void Body2D::setVelocity(const Vec2 &velocity) {

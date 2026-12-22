@@ -1,6 +1,7 @@
 #include "engine/core/camera.h"
 #include "engine/math/vec.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace celeste::core {
@@ -26,11 +27,24 @@ void Camera2D::setBounds(float x, float y, float width, float height) {
 
 const Vec2 &Camera2D::getPosition() const { return this->position; }
 
+Vec2 Camera2D::getRenderPosition(float alpha) const {
+  const float t = std::clamp(alpha, 0.0f, 1.0f);
+  return this->previousPosition +
+         (this->position - this->previousPosition) * t;
+}
+
 const Vec2 &Camera2D::getViewSize() const { return this->viewSize; }
 
 void Camera2D::snapTo(const Vec2 &focus, const Vec2 &offset) {
   this->cameraTransition.stop();
   this->position = this->getFollowPosition(focus, offset);
+  this->previousPosition = this->position;
+}
+
+void Camera2D::setPosition(const Vec2 &position) {
+  this->cameraTransition.stop();
+  this->position = position;
+  this->previousPosition = position;
 }
 
 Vec2 Camera2D::getFollowPosition(const Vec2 &focus,
@@ -64,6 +78,8 @@ void Camera2D::transition(const Vec2 &focus, const Vec2 &offset,
 
 void Camera2D::update(float frameDelta, const Vec2 &focus,
                       const Vec2 &offset) {
+  this->previousPosition = this->position;
+
   if (!this->cameraTransition.isActive()) {
     const Vec2 target = this->getFollowPosition(focus, offset);
     const float factor =

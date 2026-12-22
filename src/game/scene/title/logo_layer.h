@@ -23,11 +23,13 @@ private:
     Hidden,
     Entering,
     Visible,
+    Leaving,
   };
 
   State state = State::Hidden;
   float stateTime = 0.0f;
   float time = 0.0f;
+  float bgFade = 1.0f;
 
   TextureAtlas *atlas = nullptr;
 
@@ -39,6 +41,7 @@ private:
   std::function<void()> enterHandler;
   std::function<void()> confirmHandler;
   std::function<void(const char *)> soundHandler;
+  std::function<void()> leaveHandler;
   bool animateEnter = true;
 
   void handleConfirm();
@@ -49,6 +52,7 @@ public:
   LogoLayer(std::function<void()> enterHandler,
             std::function<void()> confirmHandler,
             std::function<void(const char *)> soundHandler,
+            std::function<void()> leaveFinishedHandler,
             bool animateEnter = true);
   ~LogoLayer() override;
 

@@ -7,9 +7,16 @@
 
 namespace celeste::game {
 
-inline constexpr int SAVE_SCHEMA_VERSION = 2;
+inline constexpr int SAVE_SCHEMA_VERSION = 3;
 inline constexpr int SAVE_SLOT_COUNT = 3;
 inline constexpr const char *DEFAULT_MAP_ID = "0-Intro";
+inline constexpr const char *DEFAULT_PLAYER_NAME = "Madeline";
+
+struct NewSaveSettings {
+  std::string playerName = DEFAULT_PLAYER_NAME;
+  bool assistMode = false;
+  bool variantMode = false;
+};
 
 struct MapStats {
   bool completed = false;
@@ -26,7 +33,9 @@ struct SaveSession {
 };
 
 struct SaveData {
-  std::string playerName = "Madeline";
+  std::string playerName = DEFAULT_PLAYER_NAME;
+  bool assistMode = false;
+  bool variantMode = false;
   std::string lastArea = DEFAULT_MAP_ID;
   std::set<std::string> unlockedMaps{DEFAULT_MAP_ID};
   std::map<std::string, MapStats> maps{{DEFAULT_MAP_ID, {}}};

@@ -6,6 +6,7 @@ enum class SurfaceType {
   None,
   Dirt,
   Snow,
+  Bridge,
 };
 
 SurfaceType surfaceFromTile(char tile);

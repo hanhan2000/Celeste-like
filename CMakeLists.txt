@@ -65,6 +65,10 @@ add_library(engine STATIC
   src/engine/render/renderer2d.h
   src/engine/render/renderer3d.cpp
   src/engine/render/renderer3d.h
+  src/engine/render/camera_effect.cpp
+  src/engine/render/camera_effect.h
+  src/engine/render/camera_shake.cpp
+  src/engine/render/camera_shake.h
   src/engine/render/render_service.cpp
   src/engine/render/render_resource_id.h
   src/engine/render/render_constants.h
@@ -72,6 +76,13 @@ add_library(engine STATIC
   src/engine/render/render_resource_api.h
   src/engine/render/canvas_display_list.h
   src/engine/render/render_frame.h
+  src/engine/render/render_layer.h
+  src/engine/render/screen_distortion_pass.cpp
+  src/engine/render/screen_distortion_pass.h
+  src/engine/render/light2d_pass.cpp
+  src/engine/render/light2d_pass.h
+  src/engine/render/layer_composite_pass.cpp
+  src/engine/render/layer_composite_pass.h
   src/engine/render/canvas_space.cpp
   src/engine/render/canvas_space.h
   src/engine/render/render_world.cpp
@@ -81,6 +92,20 @@ add_library(engine STATIC
   src/engine/render/canvas_extractor.h
   src/engine/render/render_graph.cpp
   src/engine/render/render_graph.h
+  src/engine/render/render_extension.h
+  src/engine/render/render_resources.h
+  src/engine/render/render_feature.h
+  src/engine/render/render_pipeline.h
+  src/engine/render/view_raster.cpp
+  src/engine/render/view_raster.h
+  src/engine/render/view_renderer.cpp
+  src/engine/render/view_renderer.h
+  src/engine/render/fullscreen_effect.cpp
+  src/engine/render/fullscreen_effect.h
+  src/engine/render/fullscreen_effect_runner.cpp
+  src/engine/render/fullscreen_effect_runner.h
+  src/engine/render/importer/json_fullscreen_effect_importer.cpp
+  src/engine/render/importer/json_fullscreen_effect_importer.h
   src/engine/render/render_target_pool.cpp
   src/engine/render/render_target_pool.h
   src/engine/render/render_resource_manager.cpp
@@ -92,6 +117,10 @@ add_library(engine STATIC
   src/engine/render/render_thread.h
   src/engine/render/frame_renderer.cpp
   src/engine/render/frame_renderer.h
+  src/engine/render/default_pipeline.cpp
+  src/engine/render/default_pipeline.h
+  src/engine/render/default_view_renderer.cpp
+  src/engine/render/default_view_renderer.h
   src/engine/render/render_service.h
     src/engine/render/canvas2d.cpp
   src/engine/render/canvas2d.h
@@ -109,14 +138,18 @@ add_library(engine STATIC
   src/engine/render/post_process.h
   src/engine/render/blur_pass.cpp
   src/engine/render/blur_pass.h
-      src/engine/render/lighting.cpp
+  src/engine/render/lighting.cpp
   src/engine/render/lighting.h
+  src/engine/render/light2d.cpp
+  src/engine/render/light2d.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
   src/engine/render/mesh_data.h
   src/engine/render/material.cpp
   src/engine/render/material.h
   src/engine/render/material_desc.h
+  src/engine/render/canvas_material.cpp
+  src/engine/render/canvas_material.h
   src/engine/render/mesh_instance.cpp
   src/engine/render/mesh_instance.h
   src/engine/render/texture.cpp
@@ -127,6 +160,8 @@ add_library(engine STATIC
   src/engine/render/importer/json_bitmap_font_importer.h
   src/engine/render/importer/json_material_importer.cpp
   src/engine/render/importer/json_material_importer.h
+  src/engine/render/importer/json_canvas_material_importer.cpp
+  src/engine/render/importer/json_canvas_material_importer.h
   src/engine/render/importer/obj_mesh_importer.cpp
   src/engine/render/importer/obj_mesh_importer.h
   src/engine/render/importer/png_texture_importer.cpp
@@ -242,14 +277,10 @@ add_library(engine STATIC
   src/engine/scene/scene_manager.h
 
   src/engine/script/task.h
-  src/engine/script/script_asset.h
-  src/engine/script/commands.h
-  src/engine/script/script_runner.h
+  src/engine/script/script.h
 
-  src/engine/cutscene/cutscene.h
   src/engine/cutscene/cutscene_player.cpp
   src/engine/cutscene/cutscene_player.h
-  src/engine/cutscene/script_cutscene.h
 )
 
 target_include_directories(engine PUBLIC
@@ -293,10 +324,17 @@ add_executable(Celeste-like
   src/game/entity/player.cpp
   src/game/entity/player.h
   src/game/entity/player_attribute.h
+  src/game/entity/player_snapshot.h
   src/game/entity/player_state.cpp
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
+  src/game/entity/bird_npc.cpp
+  src/game/entity/bird_npc.h
+  src/game/entity/bridge/bridge.cpp
+  src/game/entity/bridge/bridge.h
+  src/game/entity/bridge/bridge_tile.cpp
+  src/game/entity/bridge/bridge_tile.h
   src/game/entity/decorator/decorator.h
   src/game/entity/decorator/flutter_bird.cpp
   src/game/entity/decorator/flutter_bird.h
@@ -327,11 +365,18 @@ add_executable(Celeste-like
   src/game/event/snow_wall_fall.h
   src/game/event/snow_wall_land.h
   src/game/event/snow_wall_shake.h
+  src/game/event/bridge_collapse.h
+  src/game/event/bridge_collapse_end.h
+  src/game/event/bridge_support_break.h
   src/game/event/entity_land.h
   src/game/event/granny_laugh.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
+  src/game/listener/player_dash_trail_listener.cpp
+  src/game/listener/player_dash_trail_listener.h
+  src/game/listener/player_dash_screen_listener.cpp
+  src/game/listener/player_dash_screen_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
@@ -339,11 +384,18 @@ add_executable(Celeste-like
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
+  src/game/audio/audio_director.cpp
+  src/game/audio/audio_director.h
+  src/game/audio/audio_tracks.h
+  src/game/audio/master_output.cpp
+  src/game/audio/master_output.h
+
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
+  src/game/render/render_layer.h
   src/game/render/depth.h
-  src/game/render/mountain_camera.cpp
-  src/game/render/mountain_camera.h
+  src/game/render/mountain_backdrop.cpp
+  src/game/render/mountain_backdrop.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_presets.cpp
@@ -357,8 +409,10 @@ add_executable(Celeste-like
   src/game/asset/importer/binary_map_importer.h
   src/game/asset/importer/json_dialogue_importer.cpp
   src/game/asset/importer/json_dialogue_importer.h
-  src/game/asset/importer/json_script_importer.cpp
-  src/game/asset/importer/json_script_importer.h
+  src/game/asset/importer/json_portrait_importer.cpp
+  src/game/asset/importer/json_portrait_importer.h
+  src/game/asset/importer/json_textbox_importer.cpp
+  src/game/asset/importer/json_textbox_importer.h
   src/game/asset/importer/json_animation_importer.cpp
   src/game/asset/importer/json_animation_importer.h
   src/game/asset/importer/json_texture_atlas_importer.cpp
@@ -370,6 +424,8 @@ add_executable(Celeste-like
   src/game/asset/animation.cpp
   src/game/asset/animation.h
   src/game/asset/dialogue_asset.h
+  src/game/asset/portrait_asset.h
+  src/game/asset/textbox_asset.h
   src/game/asset/player_frame.h
   src/game/asset/texture_atlas.cpp
   src/game/asset/texture_atlas.h
@@ -378,9 +434,17 @@ add_executable(Celeste-like
   src/game/dialogue/dialogue.h
   src/game/dialogue/dialogue_layer.cpp
   src/game/dialogue/dialogue_layer.h
+  src/game/dialogue/portrait_player.cpp
+  src/game/dialogue/portrait_player.h
 
+  src/game/cutscene/bird_tutorial_layer.cpp
+  src/game/cutscene/bird_tutorial_layer.h
+  src/game/cutscene/cs00_ending.cpp
+  src/game/cutscene/cs00_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
+  src/game/cutscene/prologue_ending_layer.cpp
+  src/game/cutscene/prologue_ending_layer.h
 
   src/game/map/level.cpp
   src/game/map/level.h
@@ -393,6 +457,9 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
+  src/game/effect/backdrop_context.h
+  src/game/effect/snow_backdrop.cpp
+  src/game/effect/snow_backdrop.h
   src/game/effect/snowfall.cpp
   src/game/effect/snowfall.h
   src/game/effect/title_overlay.cpp
@@ -403,6 +470,10 @@ add_executable(Celeste-like
   src/game/effect/curtain_effect.h
   src/game/effect/player_death_effect.cpp
   src/game/effect/player_death_effect.h
+  src/game/effect/player_dash_trail.cpp
+  src/game/effect/player_dash_trail.h
+  src/game/effect/player_dash_wave.cpp
+  src/game/effect/player_dash_wave.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 
@@ -414,19 +485,31 @@ add_executable(Celeste-like
   src/game/scene/level_transition.h
   src/game/scene/particle_canvas_item.cpp
   src/game/scene/particle_canvas_item.h
+  src/game/scene/pause_menu_layer.cpp
+  src/game/scene/pause_menu_layer.h
   src/game/scene/scene.cpp
   src/game/scene/scene.h
   src/game/scene/ui_config.h
+  src/game/scene/ui_draw.h
+  src/game/scene/intro/intro_vignette_scene.cpp
+  src/game/scene/intro/intro_vignette_scene.h
+  src/game/scene/title/assist_mode_panel.cpp
+  src/game/scene/title/assist_mode_panel.h
   src/game/scene/title/logo_layer.cpp
   src/game/scene/title/logo_layer.h
   src/game/scene/title/file_select_layer.cpp
   src/game/scene/title/file_select_layer.h
   src/game/scene/title/menu_layer.cpp
   src/game/scene/title/menu_layer.h
-  src/game/scene/title/title_backdrop.cpp
-  src/game/scene/title/title_backdrop.h
-  src/game/scene/title/title_scene.cpp
-  src/game/scene/title/title_scene.h
+  src/game/scene/title/name_entry_panel.cpp
+  src/game/scene/title/name_entry_panel.h
+
+  src/game/overworld/chapter_catalog.cpp
+  src/game/overworld/chapter_catalog.h
+  src/game/overworld/chapter_select_layer.cpp
+  src/game/overworld/chapter_select_layer.h
+  src/game/overworld/overworld_scene.cpp
+  src/game/overworld/overworld_scene.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

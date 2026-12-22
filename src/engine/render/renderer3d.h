@@ -78,7 +78,8 @@ public:
   bool create(rhi::RenderDevice &device, const std::string &assetRoot);
   void destroy();
 
-  bool prepareFrame(const ViewPacket &view, const WorldPacket &world,
+  bool prepareFrame(const ViewPacket &view, const RenderGroupPacket &group,
+                    const WorldPacket &world,
                     const RenderResourceManager &resources,
                     std::uint32_t frameSlot, FrameData &out) const;
 

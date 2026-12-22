@@ -3,6 +3,8 @@
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
+#include "game/entity/bird_npc.h"
+#include "game/entity/bridge/bridge.h"
 #include "game/entity/checkpoint.h"
 #include "game/entity/decorator/decorator.h"
 #include "game/entity/npc00_granny.h"
@@ -11,6 +13,7 @@
 #include "game/entity/vehicle/car.h"
 #include "game/map/level_loader.h"
 #include "game/physics_layers.h"
+#include "game/render/render_layer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,6 +33,30 @@ constexpr float CAMERA_OFFSET_X_INTERVAL = 48.0f;
 constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
+
+void appendOccluderEdges(const LevelAsset &asset,
+                         std::vector<render::LightOccluderEdge> &edges) {
+  for (int row = 0; row < asset.getRows(); row++) {
+    for (int col = 0; col < asset.getCols(); col++) {
+      if (asset.getCell(col, row) == '0')
+        continue;
+
+      const float left = static_cast<float>(asset.getX() + col * 8);
+      const float top = static_cast<float>(asset.getY() + row * 8);
+      const float right = left + 8.0f;
+      const float bottom = top + 8.0f;
+
+      if (row == 0 || asset.getCell(col, row - 1) == '0')
+        edges.push_back({{left, top}, {right, top}});
+      if (row == asset.getRows() - 1 || asset.getCell(col, row + 1) == '0')
+        edges.push_back({{left, bottom}, {right, bottom}});
+      if (col == 0 || asset.getCell(col - 1, row) == '0')
+        edges.push_back({{left, top}, {left, bottom}});
+      if (col == asset.getCols() - 1 || asset.getCell(col + 1, row) == '0')
+        edges.push_back({{right, top}, {right, bottom}});
+    }
+  }
+}
 
 struct WorldCell {
   bool covered = false;
@@ -78,10 +105,9 @@ bool isWorldCellSolid(const LevelAsset &asset,
                       const std::vector<const LevelAsset *> &neighbors,
                       int worldCol, int worldRow) {
   const WorldCell cell = findWorldCell(asset, neighbors, worldCol, worldRow);
-  if (!cell.covered)
-    return true;
 
-  return cell.tile != '0';
+  // 没被任何房间覆盖的格子是空气，房间边界不在这里建模
+  return cell.covered && cell.tile != '0';
 }
 
 struct StaticRect {
@@ -108,10 +134,6 @@ buildStaticShapes(const LevelAsset &asset,
     right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
     bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
   }
-
-  left -= 1;
-  top -= 1;
-  right += 1;
 
   for (int row = top; row < bottom; row++) {
     for (int col = left; col < right; col++) {
@@ -143,12 +165,31 @@ Level::Level(const LevelAsset &asset, Scene &scene)
   if (!this->levelPainter.load(this->scene.getAssets(), this->asset, *atlas))
     std::fprintf(stderr, "LevelPainter 加载失败\n");
 
-  this->levelPainter.attach(this->scene.getCanvasSpace());
-  this->levelPainter.setClipRect(
-      static_cast<float>(this->asset.getX()),
-      static_cast<float>(this->asset.getY()),
-      static_cast<float>(this->asset.getWidth()),
-      static_cast<float>(this->asset.getHeight()));
+  this->backgroundPainter = std::make_unique<LevelPainterLayer>(
+      this->levelPainter,
+      this->scene
+          .getRenderLayer(static_cast<int>(GameRenderLayer::Gameplay))
+          .getCanvasSpace(),
+      false, 0);
+  this->foregroundPainter = std::make_unique<LevelPainterLayer>(
+      this->levelPainter,
+      this->scene
+          .getRenderLayer(static_cast<int>(GameRenderLayer::Foreground))
+          .getCanvasSpace(),
+      true, 0);
+
+  const float left = static_cast<float>(this->asset.getX());
+  const float top = static_cast<float>(this->asset.getY());
+  const float width = static_cast<float>(this->asset.getWidth());
+  const float height = static_cast<float>(this->asset.getHeight());
+  this->backgroundPainter->setClipRect(left, top, width, height);
+  this->foregroundPainter->setClipRect(left, top, width, height);
+
+  std::vector<render::LightOccluderEdge> occluderEdges;
+  appendOccluderEdges(this->asset, occluderEdges);
+  this->lightOccluder.setEdges(std::move(occluderEdges));
+  this->lightOccluder.attach(this->scene.getCanvasSpace());
+  this->lightOccluder.setVisible(false);
 }
 
 void Level::clipEntity(entity::Entity2D &entity) {
@@ -169,9 +210,15 @@ void Level::activateEntities() {
 
   for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
     checkpoint->onRoomActivated(this->asset.getName());
+
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->activate(world);
 }
 
 void Level::deactivateEntities() {
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->deactivate();
+
   for (Obstacle *obstacle : this->getEntities<Obstacle>())
     obstacle->getBody()->detach();
 
@@ -248,7 +295,7 @@ void Level::addTerrainNeighbor(const LevelAsset &neighbor) {
 bool Level::isSolid(int col, int row) const {
   if (col < 0 || row < 0 || col >= this->asset.getCols() ||
       row >= this->asset.getRows())
-    return true;
+    return false;
 
   return this->asset.getCell(col, row) != '0';
 }
@@ -274,17 +321,25 @@ SurfaceType Level::getSurfaceAt(const Vec2 &point) const {
 
 SurfaceType Level::getStepSurface(const Vec2 &foot, float halfWidth) const {
   constexpr float STEP_PROBE_DEPTH = 4.0f;
-  const float y = foot.getY() + STEP_PROBE_DEPTH;
+  const Vec2 points[] = {
+      {foot.getX(), foot.getY() + STEP_PROBE_DEPTH},
+      {foot.getX() - halfWidth, foot.getY() + STEP_PROBE_DEPTH},
+      {foot.getX() + halfWidth, foot.getY() + STEP_PROBE_DEPTH},
+  };
 
-  SurfaceType surface = this->getSurfaceAt({foot.getX(), y});
-  if (surface != SurfaceType::None)
-    return surface;
+  for (const Vec2 &point : points) {
+    const SurfaceType surface = this->getSurfaceAt(point);
+    if (surface != SurfaceType::None)
+      return surface;
+  }
 
-  surface = this->getSurfaceAt({foot.getX() - halfWidth, y});
-  if (surface != SurfaceType::None)
-    return surface;
+  const std::vector<Bridge *> bridges = this->getEntities<Bridge>();
+  for (const Vec2 &point : points)
+    for (Bridge *bridge : bridges)
+      if (bridge->isDeckAt(point))
+        return SurfaceType::Bridge;
 
-  return this->getSurfaceAt({foot.getX() + halfWidth, y});
+  return SurfaceType::None;
 }
 
 void Level::update(float dt, Player &player) {
@@ -295,7 +350,8 @@ void Level::update(float dt, Player &player) {
     car->update(dt);
 
   for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
-    obstacle->checkTrigger(player);
+    if (!player.isDead())
+      obstacle->checkTrigger(player);
     obstacle->update(dt);
   }
 
@@ -305,7 +361,21 @@ void Level::update(float dt, Player &player) {
   for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
     npc->update(dt);
 
+  for (BirdNPC *bird : this->getEntities<BirdNPC>())
+    bird->update(dt);
+
+  for (Bridge *bridge : this->getEntities<Bridge>())
+    bridge->update(dt);
+
   this->levelPainter.update(dt);
+}
+
+void Level::updateVisuals(float dt) {
+  if (!this->active)
+    return;
+
+  for (BirdNPC *bird : this->getEntities<BirdNPC>())
+    bird->updateVisuals(dt);
 }
 
 void Level::present(float alpha) {
@@ -317,7 +387,11 @@ void Level::present(float alpha) {
 }
 
 void Level::setVisible(bool visible) {
-  this->levelPainter.setVisible(visible);
+  if (this->backgroundPainter != nullptr)
+    this->backgroundPainter->setVisible(visible);
+  if (this->foregroundPainter != nullptr)
+    this->foregroundPainter->setVisible(visible);
+  this->lightOccluder.setVisible(visible);
 
   for (entity::Entity2D *entity : this->entities)
     entity->setVisible(visible);
@@ -325,7 +399,10 @@ void Level::setVisible(bool visible) {
 
 void Level::setRenderOrder(int order) {
   this->renderOrder = order;
-  this->levelPainter.setOrder(order);
+  if (this->backgroundPainter != nullptr)
+    this->backgroundPainter->setOrder(order);
+  if (this->foregroundPainter != nullptr)
+    this->foregroundPainter->setOrder(order);
 }
 
 const LevelAsset &Level::getAsset() const { return this->asset; }

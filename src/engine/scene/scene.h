@@ -7,7 +7,9 @@
 #include "engine/physics/physics_space.h"
 #include "engine/render/canvas_layer.h"
 #include "engine/render/render_frame.h"
+#include "engine/render/render_layer.h"
 #include "engine/render/render_world.h"
+#include "engine/scene/process_mode.h"
 #include "engine/scene/scene_context.h"
 #include "engine/scene/scene_layer_stack.h"
 #include "engine/service/service_host.h"
@@ -34,6 +36,8 @@ private:
   service::ServiceHost services;
 
   render::RenderWorld renderWorld;
+  std::vector<std::unique_ptr<render::RenderLayer>> renderLayers;
+  int defaultRenderLayer = 0;
   render::CanvasLayer uiLayer;
   std::vector<render::WorldView> views;
 
@@ -44,6 +48,9 @@ private:
   std::unique_ptr<SceneLayerStack> layers;
   std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
   cutscene::CutscenePlayer &getCutscenePlayer();
+  ProcessMode processMode = ProcessMode::Pausable;
+
+  ProcessMode resolveProcessMode(ProcessMode mode) const;
 
   bool prepare(SceneContext &context) {
     this->context = &context;
@@ -102,11 +109,15 @@ public:
 
   virtual void onUnload() {}
 
-  void step(double dt);
+  // 每渲染帧的执行顺序：固定模拟 0..N 次 -> 帧更新 -> 渲染
+  void updateFixed(double fixedDt);
+  void updateFrame(const core::FrameInfo &frame);
 
-  virtual void onUpdate(double dt) = 0;
+  virtual void onFixedUpdate(double) {}
 
-  virtual void postPhysics(double) {}
+  virtual void onPostFixedUpdate(double) {}
+
+  virtual void onUpdate(const core::FrameInfo &) {}
 
   virtual void present(const core::FrameInfo &frame) = 0;
 
@@ -122,12 +133,15 @@ public:
     return this->renderWorld;
   }
 
-  render::CanvasSpace &getCanvasSpace() {
-    return this->renderWorld.getCanvasSpace();
-  }
-  const render::CanvasSpace &getCanvasSpace() const {
-    return this->renderWorld.getCanvasSpace();
-  }
+  int addRenderLayer();
+
+  render::RenderLayer &getRenderLayer(int index);
+  const render::RenderLayer &getRenderLayer(int index) const;
+
+  void setDefaultRenderLayer(int index);
+
+  render::CanvasSpace &getCanvasSpace();
+  const render::CanvasSpace &getCanvasSpace() const;
 
   render::CanvasLayer &getUiLayer() { return this->uiLayer; }
   const render::CanvasLayer &getUiLayer() const { return this->uiLayer; }
@@ -142,11 +156,15 @@ public:
 
   SceneLayerStack &getLayers();
 
-  bool playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene);
+  bool playCutscene(std::unique_ptr<script::Script> script);
 
   void skipCutscene();
 
   bool isCutscenePlaying() const;
+
+  void setProcessMode(ProcessMode mode) { this->processMode = mode; }
+
+  ProcessMode getProcessMode() const { return this->processMode; }
 
   asset::AssetScope &getAssets() const { return this->context->getAssets(); }
 

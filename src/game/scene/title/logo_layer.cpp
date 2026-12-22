@@ -24,7 +24,12 @@ using namespace celeste::scene;
 namespace {
 
 constexpr float LOGO_ENTER_DURATION = 0.6f;
+constexpr float LOGO_LEAVE_DURATION = 0.6f;
 constexpr float LOGO_TEXT_OFFSET_Y = 200.0f;
+constexpr float BG_FADE_SPEED = 2.0f;
+constexpr float SCREEN_WIDTH = 1920.0f;
+constexpr float SCREEN_HEIGHT = 1080.0f;
+constexpr int BG_DEPTH = 100;
 
 constexpr float VERSION_X = 80.0f;
 constexpr float VERSION_BOTTOM_Y = 1000.0f;
@@ -46,10 +51,13 @@ const Color VERSION_COLOR = Color::fromHex(0x483D8B);
 LogoLayer::LogoLayer(std::function<void()> enterHandler,
                        std::function<void()> confirmHandler,
                        std::function<void(const char *)> soundHandler,
+                       std::function<void()> leaveFinishedHandler,
                        bool animateEnter)
     : enterHandler(std::move(enterHandler)),
       confirmHandler(std::move(confirmHandler)),
-      soundHandler(std::move(soundHandler)), animateEnter(animateEnter) {}
+      soundHandler(std::move(soundHandler)),
+      leaveHandler(std::move(leaveFinishedHandler)),
+      animateEnter(animateEnter) {}
 
 LogoLayer::~LogoLayer() = default;
 
@@ -80,6 +88,7 @@ bool LogoLayer::onLoad(SceneLayerContext &context) {
 void LogoLayer::onEnter() {
   this->state = this->animateEnter ? State::Entering : State::Visible;
   this->stateTime = 0.0f;
+  this->bgFade = this->animateEnter ? 0.0f : 1.0f;
 
   if (this->enterHandler != nullptr)
     this->enterHandler();
@@ -92,8 +101,12 @@ void LogoLayer::handleConfirm() {
   if (this->soundHandler != nullptr)
     this->soundHandler(TITLE_FIRST_INPUT_SOUND_PATH);
 
+  // 原版 OuiTitleScreen.Leave：确认后镜头立刻进入绕山旋转，随后标志淡出、黑底渐显。
   if (this->confirmHandler != nullptr)
     this->confirmHandler();
+
+  this->state = State::Leaving;
+  this->stateTime = 0.0f;
 }
 
 void LogoLayer::update(double dt) {
@@ -102,14 +115,36 @@ void LogoLayer::update(double dt) {
 
   if (this->state == State::Entering) {
     this->stateTime += seconds;
+    this->bgFade = std::min(1.0f, this->bgFade + BG_FADE_SPEED * seconds);
     if (this->stateTime >= LOGO_ENTER_DURATION)
       this->state = State::Visible;
+  } else if (this->state == State::Leaving) {
+    this->stateTime += seconds;
+    if (this->stateTime < LOGO_LEAVE_DURATION) {
+      this->bgFade = std::min(1.0f, this->bgFade + BG_FADE_SPEED * seconds);
+      return;
+    }
+
+    // 原版 OuiTitleScreen.Leave：标志淡出后才由 FadeBgTo(0) 露出山体。
+    this->bgFade = std::max(0.0f, this->bgFade - BG_FADE_SPEED * seconds);
+    if (this->bgFade <= 0.0f) {
+      this->state = State::Hidden;
+      auto handler = std::move(this->leaveHandler);
+      if (handler != nullptr)
+        handler();
+    }
+  } else if (this->state == State::Visible) {
+    this->bgFade = std::min(1.0f, this->bgFade + BG_FADE_SPEED * seconds);
   }
 }
 
 void LogoLayer::draw(Canvas2D &canvas) const {
   if (this->state == State::Hidden)
     return;
+
+  if (this->bgFade > 0.0f)
+    canvas.drawRect(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT,
+                    Color::fromHex(0x000000, this->bgFade), BG_DEPTH);
 
   float alpha = 1.0f;
   float textOffsetY = 0.0f;
@@ -120,6 +155,11 @@ void LogoLayer::draw(Canvas2D &canvas) const {
     alpha = progress;
     textOffsetY =
         LOGO_TEXT_OFFSET_Y * (1.0f - Easing::cubicInOut(progress));
+  } else if (this->state == State::Leaving) {
+    const float progress =
+        std::min(1.0f, this->stateTime / LOGO_LEAVE_DURATION);
+    alpha = 1.0f - progress;
+    textOffsetY = LOGO_TEXT_OFFSET_Y * Easing::cubicInOut(progress);
   }
 
   if (alpha <= 0.0f)

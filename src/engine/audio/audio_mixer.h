@@ -32,6 +32,7 @@ public:
 
   void setVolume(AudioHandle handle, float volume);
   void setPitch(AudioHandle handle, float pitch);
+  void setLowPass(AudioHandle handle, float cutoffHz);
   void setLooping(AudioHandle handle, bool loop);
 
   bool isPlaying(AudioHandle handle) const;

@@ -2,10 +2,13 @@
 
 #include "engine/animation/wiggler.h"
 #include "engine/scene/scene_layer.h"
+#include "game/scene/title/assist_mode_panel.h"
+#include "game/scene/title/name_entry_panel.h"
 
 #include <array>
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace celeste::asset {
 class AssetScope;
@@ -37,17 +40,22 @@ struct FileSelectSlot {
   std::string areaName;
   int deaths = 0;
   double playTimeSeconds = 0.0;
+  bool assistMode = false;
+  bool variantMode = false;
+};
+
+struct FileSelectCallbacks {
+  std::function<FileSelectSlot(int)> loadSlot;
+  std::function<bool(int, const FileSelectSlot &)> startHandler;
+  std::function<bool(int)> deleteHandler;
+  std::function<void()> cancelHandler;
+  std::function<void(const char *)> soundHandler;
+  std::function<bool()> isVariantUnlocked;
 };
 
 class FileSelectLayer : public scene::SceneLayer {
 public:
   static constexpr int SLOT_COUNT = 3;
-
-  using SlotLoader = std::function<FileSelectSlot(int)>;
-  using StartHandler = std::function<void(int, bool)>;
-  using DeleteHandler = std::function<bool(int)>;
-  using CancelHandler = std::function<void()>;
-  using SoundHandler = std::function<void(const char *)>;
 
   static bool preload(asset::AssetScope &assets);
 
@@ -56,6 +64,28 @@ private:
     Entering,
     Idle,
     Leaving,
+  };
+
+  enum class Overlay {
+    None,
+    Delete,
+    Rename,
+    Assist,
+  };
+
+  enum class SlotAction {
+    Continue,
+    NewGame,
+    Rename,
+    Assist,
+    Variant,
+    Delete,
+  };
+
+  struct Button {
+    SlotAction action = SlotAction::Continue;
+    std::string label;
+    float scale = 1.0f;
   };
 
   struct SlotVisual {
@@ -88,10 +118,11 @@ private:
 
   std::array<FileSelectSlot, SLOT_COUNT> slots;
   std::array<SlotVisual, SLOT_COUNT> visuals;
+  std::vector<Button> buttons;
   int slotIndex = 0;
   bool slotSelected = false;
   bool hasSlots = false;
-  bool deleting = false;
+  Overlay overlay = Overlay::None;
   bool startingGame = false;
   int buttonIndex = 0;
   int deleteIndex = 1;
@@ -105,6 +136,8 @@ private:
   bool selectionFlashAlternate = false;
 
   animation::Wiggler wiggler;
+  NameEntryPanel nameEntry;
+  AssistModePanel assistPanel;
 
   render::BitmapFont *font = nullptr;
   render::BitmapFont *buttonFont = nullptr;
@@ -113,21 +146,23 @@ private:
   const render::Subtexture *cardSprite = nullptr;
   const render::Subtexture *ticketSprite = nullptr;
   const render::Subtexture *portraitOverlaySprite = nullptr;
+  const render::Subtexture *assistSprite = nullptr;
+  const render::Subtexture *variantsSprite = nullptr;
   const render::Subtexture *skullSprite = nullptr;
   const render::Subtexture *xSprite = nullptr;
 
-  SlotLoader loadSlot;
-  StartHandler startHandler;
-  DeleteHandler deleteHandler;
-  CancelHandler cancelHandler;
-  SoundHandler soundHandler;
+  FileSelectCallbacks callbacks;
+  std::function<void()> leaveHandler;
 
   void playSound(const char *path) const;
   bool canAcceptInput() const;
   bool isSlotAnimating(int index) const;
+  bool isVariantUnlocked() const;
 
   void handleUp();
   void handleDown();
+  void handleLeft();
+  void handleRight();
   void handleConfirm();
   void handleCancel();
 
@@ -135,17 +170,18 @@ private:
   void animateSelected(int index, float target);
   void selectSlot(bool resetButton);
   void unselectSlot();
+  void rebuildButtons();
+  void activateButton(SlotAction action);
   void startSelectedSlot();
+  void startRenaming();
+  void startAssistMode();
+  void toggleVariant();
   void startDeleting();
   void confirmDelete();
   void returnToMenu();
 
   void updateVisuals(float dt);
   void updateAnimation(float dt);
-
-  int getButtonCount() const;
-  const char *getButtonLabel(int index) const;
-  float getButtonScale(int index) const;
 
   void drawSlot(render::Canvas2D &canvas, int index) const;
   void drawTicket(render::Canvas2D &canvas, const FileSelectSlot &slot,
@@ -158,16 +194,24 @@ private:
   void drawDeleteConfirmation(render::Canvas2D &canvas) const;
 
 public:
-  FileSelectLayer(SlotLoader loadSlot, StartHandler startHandler,
-                  DeleteHandler deleteHandler, CancelHandler cancelHandler,
-                  SoundHandler soundHandler);
+  enum class LeaveDirection {
+    Left,
+    Right,
+  };
+
+  explicit FileSelectLayer(FileSelectCallbacks callbacks);
   ~FileSelectLayer() override;
+
+  // 滑出全部存档槽位（0.25s，槽位间 0.02s 错开），结束后触发 onFinished。
+  void leave(LeaveDirection direction, std::function<void()> onFinished);
 
   bool onLoad(scene::SceneLayerContext &context) override;
 
   void onEnter() override;
 
   void update(double dt) override;
+
+  bool isExiting() const override { return this->state == State::Leaving; }
 
   void draw(render::Canvas2D &canvas) const override;
 };

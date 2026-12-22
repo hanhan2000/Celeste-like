@@ -12,6 +12,7 @@ class ParticleManager;
 namespace celeste::game {
 
 class EntityLandEvent;
+class BridgeSupportBreakEvent;
 class ParticlePresets;
 class PlayerDashParticleEvent;
 class PlayerWallSlideEvent;
@@ -36,6 +37,8 @@ private:
   void onSnowWallFall(const SnowWallFallEvent &event);
 
   void onSnowWallLand(const SnowWallLandEvent &event);
+
+  void onBridgeSupportBreak(const BridgeSupportBreakEvent &event);
 
 public:
   ParticleListener(particle::ParticleManager &particles, ParticlePresets &presets,

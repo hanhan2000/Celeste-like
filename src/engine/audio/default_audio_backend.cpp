@@ -166,6 +166,10 @@ void DefaultAudioBackend::setPitch(AudioHandle handle, float pitch) {
   this->impl->mixer.setPitch(handle, pitch);
 }
 
+void DefaultAudioBackend::setLowPass(AudioHandle handle, float cutoffHz) {
+  this->impl->mixer.setLowPass(handle, cutoffHz);
+}
+
 void DefaultAudioBackend::setLooping(AudioHandle handle, bool loop) {
   this->impl->mixer.setLooping(handle, loop);
 }

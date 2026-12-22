@@ -11,9 +11,11 @@
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
+#include "game/event/player_climb.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_footstep.h"
 #include "game/event/player_respawn.h"
+#include "game/event/player_wall_slide.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 
@@ -140,6 +142,14 @@ void PlayerHair::present(float alpha, const Vec2 &head, bool facingRight) {
   }
 }
 
+void PlayerHair::capture(PlayerSnapshot &snapshot) const {
+  snapshot.hairFacingRight = this->facingRight;
+  snapshot.hairTexture = this->hairTexture;
+  snapshot.bangsTexture = this->bangsTexture;
+  for (int i = 0; i < PlayerHair::NODE_COUNT; i++)
+    snapshot.hairNodes[i] = this->nodes[i];
+}
+
 void PlayerHair::draw(Canvas2D &canvas, int depth,
                       float horizontalScale) const {
   if (!this->initialized)
@@ -197,9 +207,22 @@ Player::Player() {
   this->body->getFilter() =
       CollisionFilter{LayerPlayer, LayerWorld | LayerObstacle};
   this->body->setPosition({this->getX(), this->getY()});
+  this->body->setPushable(true);
+  this->body->setPushBlockedHandler(
+      [this](const Vec2 &displacement, const Body2D &pusher) {
+        return this->onPushBlocked(displacement, pusher);
+      });
   this->controller.setMaxFallSpeed(this->getAttribute().getMaxFallSpeed());
 
   this->renderPosition = this->body->getPosition();
+
+  this->light.setColor(Color::WHITE);
+  this->light.setIntensity(0.0f);
+  this->light.setStartRadius(32.0f);
+  this->light.setEndRadius(64.0f);
+  this->light.setBlendMode(LightBlendMode::Add);
+  this->light.setCastShadows(true);
+  this->light.setShadowMode(LightShadowMode::Soft);
 
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
@@ -219,6 +242,7 @@ void Player::die() {
     return;
 
   this->dead = true;
+  this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
   this->controller.setGravityScale(0.0f);
   this->body->setEnabled(false);
@@ -232,11 +256,17 @@ void Player::die() {
     events->emit(PlayerDeadEvent(*this, this->getCenter()));
 }
 
+bool Player::onPushBlocked(const Vec2 &, const Body2D &) {
+  this->die();
+  return true;
+}
+
 void Player::respawn(const Vec2 &foot) {
   if (!this->dead || this->physics == nullptr)
     return;
 
   this->dead = false;
+  this->frozen = false;
   this->setDucking(false);
   this->setVisible(true);
 
@@ -262,6 +292,7 @@ void Player::respawn(const Vec2 &foot) {
   this->body->setEnabled(true);
   this->body->setPosition(
       {foot.getX() - size.getX() * .5f, foot.getY() - size.getY()});
+  this->body->resetInterpolation();
   this->controller.attach(*this->physics, *this->body);
 
   this->renderPosition = this->body->getPosition();
@@ -279,6 +310,17 @@ void Player::respawn(const Vec2 &foot) {
     events->emit(PlayerRespawnEvent(*this));
 }
 
+void Player::setFrozen(bool value) {
+  if (this->frozen == value)
+    return;
+
+  this->frozen = value;
+  if (value)
+    this->stateMachine.change(*this, std::make_unique<PlayerFrozenState>());
+  else
+    this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+}
+
 void Player::onAttach() {
   Scene *scene = this->getScene();
   if (scene == nullptr)
@@ -287,6 +329,7 @@ void Player::onAttach() {
   PhysicsWorld2D &world = scene->getPhysicsSpace().getWorld2D();
   this->physics = &world;
   this->controller.attach(world, *this->body);
+  this->light.attach(scene->getCanvasSpace());
 
   AssetScope &assets = scene->getAssets();
 
@@ -707,8 +750,10 @@ void Player::lastUpdate(float dt) {
                         frame->getHairOffsetY()};
 
     this->hair->update(dt, head, facing > 0.0f);
-    this->updateFootsteps(*frame);
+    this->updateFrameSounds(*frame);
   }
+
+  this->updateWallSlideSound();
 
   const float landingSpeed = this->controller.getLandingSpeed();
   if (landingSpeed <= 0.0f)
@@ -725,7 +770,7 @@ void Player::lastUpdate(float dt) {
   events->emit(EntityLandEvent(*this, this->getFoot(), landingSpeed));
 }
 
-void Player::updateFootsteps(const PlayerFrame &frame) {
+void Player::updateFrameSounds(const PlayerFrame &frame) {
   if (&frame == this->previousFrame)
     return;
 
@@ -735,8 +780,9 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
   const int index = frame.getIndex();
   const bool stepFrame = (state == "run" && (index == 0 || index == 6)) ||
                          (state == "push" && (index == 8 || index == 15));
+  const bool handholdFrame = state == "climbUp" && index == 5;
 
-  if (!stepFrame || !this->controller.isGrounded())
+  if (!stepFrame && !handholdFrame)
     return;
 
   Scene *scene = this->getScene();
@@ -745,14 +791,45 @@ void Player::updateFootsteps(const PlayerFrame &frame) {
   if (events == nullptr)
     return;
 
+  if (handholdFrame) {
+    events->emit(
+        PlayerClimbEvent(PlayerClimbType::Handhold, this->getWallPoint()));
+    return;
+  }
+
+  if (!this->controller.isGrounded())
+    return;
+
   const float halfWidth = this->body->getBoundsSize().getX() * 0.5f;
   events->emit(PlayerFootstepEvent(this->getFoot(), halfWidth));
+}
+
+void Player::updateWallSlideSound() {
+  const bool active = this->animator.getCurrentState() == "wallSlide" &&
+                      this->controller.getVelocity().getY() > 0.0f;
+  if (active == this->wallSlideLoopActive)
+    return;
+
+  this->wallSlideLoopActive = active;
+
+  Scene *scene = this->getScene();
+  EventManager *events =
+      scene != nullptr ? scene->getService<EventManager>() : nullptr;
+  if (events == nullptr)
+    return;
+
+  events->emit(PlayerWallSlideSoundEvent(active));
 }
 
 void Player::present(float alpha) {
   const AABB2D bounds = this->body->getBounds();
   this->renderPosition = this->body->getRenderPosition(alpha) +
                          (bounds.min - this->body->getPosition());
+
+  this->light.setPosition(
+      this->getRenderFoot() +
+      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f});
+  this->light.setVisible(this->isVisible());
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
@@ -768,6 +845,25 @@ void Player::present(float alpha) {
                       9.0f * this->scale.getY() + frame->getHairOffsetY()};
 
   this->hair->present(alpha, head, facing > 0.0f);
+}
+
+PlayerSnapshot Player::captureSnapshot() const {
+  PlayerSnapshot snapshot;
+
+  const AABB2D bounds = this->body->getBounds();
+  snapshot.position = bounds.min;
+  snapshot.bodySize = this->body->getBoundsSize();
+  snapshot.scale = this->scale;
+  snapshot.facing = this->direction == Direction::LEFT ? -1 : 1;
+
+  const Frame *base = this->animator.getCurrentFrame();
+  if (base != nullptr)
+    snapshot.frame = static_cast<const PlayerFrame *>(base)->getSubtexture();
+
+  if (this->hair != nullptr)
+    this->hair->capture(snapshot);
+
+  return snapshot;
 }
 
 void Player::draw(Canvas2D &canvas) {
@@ -871,6 +967,24 @@ bool Player::isSolidAt(const Vec2 &point) const {
     return false;
 
   return this->physics->isSolidAt(point);
+}
+
+void Player::setLevelBounds(const Vec2 &min, const Vec2 &max) {
+  this->levelBoundsMin = min;
+  this->levelBoundsMax = max;
+  this->hasLevelBounds = true;
+}
+
+bool Player::isWithinClimbBounds(int direction) const {
+  if (!this->hasLevelBounds)
+    return true;
+
+  const AABB2D bounds = this->body->getBounds();
+  const float offset =
+      static_cast<float>(direction) * Player::CLIMB_BOUNDS_CHECK_DIST;
+
+  return bounds.min.getX() + offset >= this->levelBoundsMin.getX() &&
+         bounds.max.getX() + offset < this->levelBoundsMax.getX();
 }
 
 void Player::setDucking(bool value) {
@@ -1080,6 +1194,15 @@ Vec2 Player::getCenter() const {
           (bounds.min.getY() + bounds.max.getY()) * .5f};
 }
 
+Vec2 Player::getWallPoint() const {
+  const AABB2D bounds = this->body->getBounds();
+  const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+
+  return {facing > 0.0f ? bounds.max.getX() + 1.0f
+                        : bounds.min.getX() - 1.0f,
+          (bounds.min.getY() + bounds.max.getY()) * .5f};
+}
+
 Vec2 Player::getFoot() const {
   const AABB2D bounds = this->body->getBounds();
 
@@ -1097,6 +1220,7 @@ void Player::setFootX(float x) {
   const Vec2 size = this->body->getBoundsSize();
   this->body->setPosition(
       {x - size.getX() * .5f, this->body->getPosition().getY()});
+  this->body->resetInterpolation();
   this->controller.getVelocity().setX(0.0f);
 }
 

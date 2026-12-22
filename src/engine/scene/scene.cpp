@@ -4,6 +4,8 @@
 #include "engine/render/material.h"
 #include "engine/render/mesh.h"
 #include "engine/render/mesh_instance.h"
+#include "engine/render/view_raster.h"
+#include "engine/scene/scene_manager.h"
 
 #include <utility>
 
@@ -14,19 +16,38 @@ using namespace celeste::render;
 Scene::Scene(render::ViewportConfig uiViewport, int uiLayoutView) {
   this->uiLayer.setViewport(uiViewport);
   this->uiLayer.setLayoutView(uiLayoutView);
+  this->addRenderLayer();
 }
 
-void Scene::step(double dt) {
-  if (this->cutscenePlayer != nullptr)
-    this->cutscenePlayer->update(static_cast<float>(dt));
+ProcessMode Scene::resolveProcessMode(ProcessMode mode) const {
+  return celeste::scene::resolveProcessMode(mode, this->processMode);
+}
 
-  this->onUpdate(dt);
+void Scene::updateFixed(double fixedDt) {
+  const ProcessMode mode = this->resolveProcessMode(this->processMode);
+  if (!allowsProcess(mode, false))
+    return;
+
+  this->onFixedUpdate(fixedDt);
+  this->physicsSpace.step(static_cast<float>(fixedDt));
+  this->onPostFixedUpdate(fixedDt);
+}
+
+void Scene::updateFrame(const core::FrameInfo &frame) {
+  const bool paused =
+      this->context != nullptr &&
+      this->context->getSceneManager().isPaused();
+  const ProcessMode mode = this->resolveProcessMode(this->processMode);
+
+  if (allowsProcess(mode, paused)) {
+    if (this->cutscenePlayer != nullptr)
+      this->cutscenePlayer->update(frame.realDelta);
+
+    this->onUpdate(frame);
+  }
 
   if (this->layers != nullptr)
-    this->layers->update(dt);
-
-  this->physicsSpace.step(static_cast<float>(dt));
-  this->postPhysics(dt);
+    this->layers->update(frame.realDelta, paused, mode);
 }
 
 void Scene::buildFrame(const core::FrameInfo &frame,
@@ -38,6 +59,9 @@ void Scene::buildFrame(const core::FrameInfo &frame,
 
   if (this->layers != nullptr)
     this->layers->commit();
+
+  for (WorldView &view : this->views)
+    view.cameraEffects.update(frame);
 
   this->extractFrame(packet);
 }
@@ -70,18 +94,59 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
     if (view.world != &this->renderWorld)
       continue;
 
+    View2D renderView = view.view2D;
+    ViewZoom renderZoom = view.zoom;
+    view.cameraEffects.apply(renderView, renderZoom);
+
     ViewPacket viewPacket;
     viewPacket.worldIndex = worldIndex;
     viewPacket.viewport = view.viewport;
-    viewPacket.view2D = view.view2D;
+    viewPacket.view2D = renderView;
     viewPacket.view3D = view.view3D;
-    viewPacket.zoom = view.zoom;
-    viewPacket.render3D = view.settings.render3D;
-    viewPacket.postProcess = view.settings.postProcess;
-    viewPacket.background = view.background;
+    viewPacket.zoom = renderZoom;
+    viewPacket.data = view.data;
 
-    extractCanvasSpace(this->renderWorld.getCanvasSpace(), view.view2D,
-                       view.viewport.pixelSnap, viewPacket.worldCanvas);
+    for (const RenderGroup &group : view.groups) {
+      RenderGroupPacket groupPacket;
+      groupPacket.presentation = group.presentation;
+      groupPacket.renderer = group.renderer;
+      groupPacket.effects = group.effects;
+      groupPacket.data = group.data;
+
+      const ViewRaster raster =
+          resolveViewRaster(view, group, renderView);
+
+      for (const ViewLayer &layer : group.layers) {
+        ViewLayerPacket layerPacket;
+        layerPacket.postProcess = layer.postProcess;
+        layerPacket.data = layer.data;
+
+        if (layer.source == ViewLayerSource::Scene3D) {
+          layerPacket.scene3D = true;
+          groupPacket.layers.push_back(std::move(layerPacket));
+          continue;
+        }
+
+        if (layer.renderLayer < 0 ||
+            static_cast<std::size_t>(layer.renderLayer) >=
+                this->renderLayers.size())
+          continue;
+
+        const RenderLayer &renderLayer =
+            *this->renderLayers[static_cast<std::size_t>(layer.renderLayer)];
+        if (!renderLayer.isVisible())
+          continue;
+
+        extractCanvasSpace(renderLayer.getCanvasSpace(),
+                           raster.extractionView,
+                           group.presentation.pixelSnap, layerPacket.canvas);
+        layerPacket.lighting2D = renderLayer.getCanvasSpace().getLighting();
+        groupPacket.layers.push_back(std::move(layerPacket));
+      }
+
+      viewPacket.groups.push_back(std::move(groupPacket));
+    }
+
     packet.views.push_back(std::move(viewPacket));
   }
 
@@ -93,6 +158,37 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
   extractCanvasSpace(this->uiLayer.getCanvasSpace(), ui.view,
                      ui.viewport.pixelSnap, ui.displayList);
   packet.layers.push_back(std::move(ui));
+}
+
+int Scene::addRenderLayer() {
+  this->renderLayers.push_back(std::make_unique<RenderLayer>());
+  return static_cast<int>(this->renderLayers.size()) - 1;
+}
+
+RenderLayer &Scene::getRenderLayer(int index) {
+  return *this->renderLayers.at(static_cast<std::size_t>(index));
+}
+
+const RenderLayer &Scene::getRenderLayer(int index) const {
+  return *this->renderLayers.at(static_cast<std::size_t>(index));
+}
+
+void Scene::setDefaultRenderLayer(int index) {
+  if (index < 0 || static_cast<std::size_t>(index) >= this->renderLayers.size())
+    return;
+
+  this->defaultRenderLayer = index;
+}
+
+CanvasSpace &Scene::getCanvasSpace() {
+  if (this->renderLayers.empty())
+    this->addRenderLayer();
+
+  return this->getRenderLayer(this->defaultRenderLayer).getCanvasSpace();
+}
+
+const CanvasSpace &Scene::getCanvasSpace() const {
+  return this->getRenderLayer(this->defaultRenderLayer).getCanvasSpace();
 }
 
 SceneLayerStack &Scene::getLayers() {
@@ -110,8 +206,8 @@ cutscene::CutscenePlayer &Scene::getCutscenePlayer() {
   return *this->cutscenePlayer;
 }
 
-bool Scene::playCutscene(std::unique_ptr<cutscene::Cutscene> cutscene) {
-  return this->getCutscenePlayer().play(std::move(cutscene));
+bool Scene::playCutscene(std::unique_ptr<script::Script> script) {
+  return this->getCutscenePlayer().play(std::move(script));
 }
 
 void Scene::skipCutscene() {

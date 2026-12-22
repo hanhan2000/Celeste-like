@@ -1,34 +1,48 @@
 {
+  "CH0_INTRO": {
+    "anchor": "top",
+    "entries": [
+      { "text": "就是这样，{+MADELINE}。" },
+      { "text": "只需呼吸。" },
+      { "text": "为什么你这么紧张？" }
+    ]
+  },
   "CH0_GRANNY": {
     "anchor": "top",
     "entries": [
-      { "speaker": "madeline", "text": "夫人，请问一下。" },
-      { "trigger": 0 },
+      { "speaker": "madeline", "portrait": { "side": "left", "animation": "normal" }, "text": "夫人，请问一下。" },
+      { "trigger": "granny_meet" },
 
-      { "speaker": "madeline", "text": "前面的牌子损坏了...\n这是山路吗？" },
-      { "speaker": "granny", "text": "快到了。\n穿过这座桥就是。" },
-      { "trigger": 1 },
+      { "speaker": "madeline", "portrait": { "side": "left", "animation": "normal" }, "text": "前面的牌子损坏了...\n这是山路吗？" },
+      { "speaker": "granny", "portrait": { "side": "right", "animation": "normal" }, "text": "快到了。\n穿过这座桥就是。" },
+      { "trigger": "granny_run_along" },
 
-      { "speaker": "madeline", "text": "顺便一提，你应该打电话让人来看看你的私人车道。山脊塌方了，我差点就死掉了。" },
-      { "trigger": 2 },
+      { "speaker": "madeline", "portrait": { "side": "right", "animation": "sad" }, "text": "顺便一提，你应该打电话让人来看看你的私人车道。山脊塌方了，我差点就死掉了。" },
+      { "trigger": "granny_laugh_and_air_quotes" },
 
-      { "speaker": "granny", "text": "如果我的“私人车道”让你差点死掉，\n那么这山对你而言可能太过困难。" },
-      { "trigger": 3 },
+      { "speaker": "granny", "portrait": { "side": "left", "animation": "laugh" }, "text": "如果我的“私人车道”让你差点死掉，\n那么这山对你而言可能太过困难。" },
+      { "trigger": "granny_laugh" },
 
-      { "speaker": "madeline", "text": "..." },
-      { "speaker": "madeline", "text": "如果像你一样的老人家都能\n在那里生存下来，我想我没问题。" },
-      { "trigger": 4 },
+      { "speaker": "madeline", "portrait": { "side": "right", "animation": "upset" }, "text": "..." },
+      { "speaker": "madeline", "portrait": { "side": "right", "animation": "angry" }, "text": "如果像你一样的老人家都能\n在那里生存下来，我想我没问题。" },
+      { "trigger": "granny_stop_laughing" },
 
-      { "speaker": "granny", "text": "随便你了。" },
-      { "trigger": 5, "silent": true },
+      { "speaker": "granny", "portrait": { "side": "left", "animation": "normal" }, "text": "随便你了。" },
+      { "trigger": "granny_ominous_zoom", "silent": true },
 
-      { "speaker": "granny", "text": "但是你要知道，\n塞莱斯特山是个诡异的地方。" },
-      { "speaker": "granny", "text": "你可能会看到一些东西，" },
-      { "speaker": "granny", "text": "一些让你感到不可思议的东西。" },
-      { "trigger": 6 },
+      { "speaker": "granny", "portrait": { "side": "left", "animation": "normal" }, "text": "但是你要知道，\n塞莱斯特山是个诡异的地方。" },
+      { "speaker": "granny", "portrait": { "side": "left", "animation": "creepA" }, "text": "你可能会看到一些东西，" },
+      { "speaker": "granny", "portrait": { "side": "left", "animation": "creepB" }, "text": "一些让你感到不可思议的东西。" },
+      { "trigger": "granny_pan_to_madeline" },
 
-      { "speaker": "madeline", "text": "小姐，你应该寻求帮助。" },
-      { "trigger": 3 }
+      { "speaker": "madeline", "portrait": { "side": "right", "animation": "upset" }, "text": "小姐，你应该寻求帮助。" },
+      { "trigger": "granny_laugh" }
+    ]
+  },
+  "CH0_END": {
+    "anchor": "top",
+    "entries": [
+      { "text": "你能做到。" }
     ]
   }
 }

@@ -94,6 +94,10 @@ void LevelAsset::setCameraOffsetY(float cameraOffsetY) {
   this->cameraOffsetY = cameraOffsetY;
 }
 
+bool LevelAsset::isDark() const { return this->dark; }
+
+void LevelAsset::setDark(bool dark) { this->dark = dark; }
+
 int LevelAsset::getCols() const { return this->cols; }
 
 void LevelAsset::setCols(int cols) { this->cols = cols; }

@@ -7,6 +7,8 @@
 #include "engine/core/time.h"
 #include "engine/input/input_router.h"
 #include "engine/render/importer/json_bitmap_font_importer.h"
+#include "engine/render/importer/json_canvas_material_importer.h"
+#include "engine/render/importer/json_fullscreen_effect_importer.h"
 #include "engine/render/importer/json_material_importer.h"
 #include "engine/render/importer/obj_mesh_importer.h"
 #include "engine/render/importer/png_texture_importer.h"
@@ -50,6 +52,10 @@ Engine::Engine(EngineConfig config)
       std::make_shared<ObjMeshImporter>(renderService));
   assetManager.registerImporter<Material>(
       std::make_shared<JsonMaterialImporter>(renderService));
+  assetManager.registerImporter<CanvasMaterial>(
+      std::make_shared<JsonCanvasMaterialImporter>());
+  assetManager.registerImporter<FullscreenEffect>(
+      std::make_shared<JsonFullscreenEffectImporter>());
   assetManager.registerImporter<Texture>(
       std::make_shared<PngTextureImporter>(renderService));
   assetManager.registerImporter<BitmapFont>(
@@ -58,7 +64,8 @@ Engine::Engine(EngineConfig config)
       std::make_shared<FileAudioClipImporter>());
 
   this->addService<InputRouter>();
-  this->addService<Time>();
+  Time &time = this->addService<Time>();
+  time.setFixedDelta(this->config.fixedUpdateDelta);
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));
 }
 
@@ -115,15 +122,24 @@ int Engine::run() {
 
     time->tick(nowSeconds());
 
-    while (time->consumeFixedStep()) {
-      this->sceneManager.step(time->getFixedDelta());
-    }
+    const float simulationDelta =
+        this->sceneManager.isPaused()
+            ? 0.0f
+            : time->getRealDelta() * time->getTimeScale();
+    time->advanceSimulation(simulationDelta);
+
+    while (time->consumeFixedStep())
+      this->sceneManager.updateFixed(time->getFixedDelta());
+
+    const FrameInfo frame{time->getRealDelta(),
+                          time->getSimulationDelta(),
+                          time->getInterpolationAlpha()};
+
+    this->sceneManager.updateFrame(frame);
 
     audio->update();
 
     this->sceneManager.commit();
-
-    const FrameInfo frame{time->getDelta(), time->getAlpha()};
 
     RenderFramePacket packet;
     this->sceneManager.buildFrame(frame, packet);

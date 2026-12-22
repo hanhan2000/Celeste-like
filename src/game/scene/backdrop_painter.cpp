@@ -10,27 +10,39 @@ using namespace celeste::asset;
 using namespace celeste::math;
 using namespace celeste::render;
 
-BackdropPainter::BackdropPainter() { this->setTopLevel(true); }
+BackdropPainter::BackdropPainter(bool foreground)
+    : foreground(foreground) {
+  this->setTopLevel(true);
+  this->setSnapToRenderTarget(true);
+}
 
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
                            const std::vector<StyleLayerData> &foregroundData,
                            const TextureAtlas &atlas) {
-  auto loadLayers = [&atlas](const std::vector<StyleLayerData> &data,
-                             std::vector<Layer> &layers) {
-    layers.clear();
+  auto loadEntries = [&atlas](const std::vector<StyleLayerData> &data,
+                              std::vector<Entry> &entries, bool foreground) {
+    entries.clear();
 
     for (const StyleLayerData &item : data) {
+      if (item.type == StyleLayerType::Snow) {
+        entries.emplace_back(std::in_place_type<SnowBackdrop>, foreground,
+                             item.settings);
+        continue;
+      }
+
       const Subtexture *frame = atlas.get(item.texture);
       if (frame == nullptr)
         continue;
 
-      layers.push_back({*frame, item.x, item.y, item.scrollX, item.scrollY,
-                        item.alpha, item.loopX, item.loopY});
+      entries.emplace_back(
+          std::in_place_type<Layer>,
+          Layer{*frame, item.x, item.y, item.scrollX, item.scrollY,
+                item.alpha, item.loopX, item.loopY});
     }
   };
 
-  loadLayers(backgroundData, this->backgrounds);
-  loadLayers(foregroundData, this->foregrounds);
+  loadEntries(backgroundData, this->backgrounds, false);
+  loadEntries(foregroundData, this->foregrounds, true);
 
   return true;
 }
@@ -43,17 +55,39 @@ float BackdropPainter::wrap(float value, float period) {
   return value;
 }
 
+void BackdropPainter::update(float dt, const BackdropContext &context) {
+  std::vector<Entry> &entries =
+      this->foreground ? this->foregrounds : this->backgrounds;
+
+  for (Entry &entry : entries) {
+    if (auto *snow = std::get_if<SnowBackdrop>(&entry))
+      snow->update(dt, context);
+  }
+}
+
+void BackdropPainter::setSnowAlpha(float alpha) {
+  std::vector<Entry> &entries =
+      this->foreground ? this->foregrounds : this->backgrounds;
+
+  for (Entry &entry : entries) {
+    if (auto *snow = std::get_if<SnowBackdrop>(&entry))
+      snow->setAlpha(alpha);
+  }
+}
+
 void BackdropPainter::draw(Canvas2D &canvas) {
   const View2D &view = canvas.getView();
 
-  this->drawLayers(canvas, view, this->backgrounds,
-                   static_cast<int>(GameDepth::BackdropBackground));
-  this->drawLayers(canvas, view, this->foregrounds,
-                   static_cast<int>(GameDepth::BackdropForeground));
+  if (this->foreground)
+    this->drawLayers(canvas, view, this->foregrounds,
+                     static_cast<int>(GameDepth::BackdropForeground));
+  else
+    this->drawLayers(canvas, view, this->backgrounds,
+                     static_cast<int>(GameDepth::BackdropBackground));
 }
 
 void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
-                                 const std::vector<Layer> &layers,
+                                 const std::vector<Entry> &layers,
                                  int depth) const {
   const Vec2 &cameraPosition = view.position;
   const Vec2 &viewSize = view.size;
@@ -63,10 +97,17 @@ void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
   if (viewWidth <= 0.0f || viewHeight <= 0.0f)
     return;
 
-  const float cameraX = std::floor(cameraPosition.getX());
-  const float cameraY = std::floor(cameraPosition.getY());
+  const float cameraX = cameraPosition.getX();
+  const float cameraY = cameraPosition.getY();
 
-  for (const Layer &layer : layers) {
+  for (const Entry &entry : layers) {
+    if (const auto *snow = std::get_if<SnowBackdrop>(&entry)) {
+      snow->draw(canvas, depth);
+      continue;
+    }
+
+    const Layer &layer = std::get<Layer>(entry);
+
     if (layer.alpha <= 0.0f || layer.frame.isEmpty())
       continue;
 
@@ -75,8 +116,8 @@ void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
     if (frameWidth <= 0.0f || frameHeight <= 0.0f)
       continue;
 
-    float x = std::floor(layer.x - cameraX * layer.scrollX);
-    float y = std::floor(layer.y - cameraY * layer.scrollY);
+    float x = layer.x - cameraX * layer.scrollX;
+    float y = layer.y - cameraY * layer.scrollY;
 
     if (layer.loopX)
       x = BackdropPainter::wrap(x, frameWidth) - frameWidth;

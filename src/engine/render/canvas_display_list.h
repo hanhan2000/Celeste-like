@@ -6,7 +6,9 @@
 #include "engine/render/color.h"
 #include "engine/render/render_resource_id.h"
 
+#include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace celeste::render {
@@ -29,10 +31,16 @@ struct CanvasDrawCommand {
   BlendMode blend = BlendMode::Alpha;
   int layer = 0;
   int depth = 0;
+  bool silhouette = false;
+  bool snapToRenderTarget = false;
 
   bool topLevel = false;
   bool clipEnabled = false;
   ClipRect clip;
+
+  std::string materialVertexPath;
+  std::string materialFragmentPath;
+  std::array<float, 4> materialParams{};
 };
 
 struct CanvasDisplayList {
