@@ -7,11 +7,12 @@
 #include "engine/physics/character2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/color.h"
-#include "engine/render/light2d.h"
 #include "engine/render/texture.h"
 #include "engine/script/task.h"
+#include "game/entity/collectible/strawberry_trail.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_snapshot.h"
+#include "game/render/lighting/light_source.h"
 
 #include <memory>
 #include <string>
@@ -157,7 +158,7 @@ public:
   }
 };
 
-class Player : public entity::PhysicsEntity2D {
+class Player : public entity::PhysicsEntity2D, public LightEmitter {
 private:
   static constexpr float BODY_WIDTH = 8.0f;
   static constexpr float BODY_HEIGHT = 11.0f;
@@ -165,6 +166,8 @@ private:
   static constexpr float UNDUCK_CHECK_INSET = .01f;
   static constexpr float SCALE_RECOVERY = 1.75f;
   static constexpr float CLIMB_BOUNDS_CHECK_DIST = 2.0f;
+  static constexpr float MAX_LIFT_BOOST_X = 250.0f;
+  static constexpr float MAX_LIFT_BOOST_Y = 130.0f;
 
   physics::PhysicsWorld2D *physics = nullptr;
 
@@ -185,10 +188,11 @@ private:
   bool wallSlideLoopActive = false;
 
   std::unique_ptr<PlayerHair> hair;
+  render::Subtexture goldenBerryFrame;
 
   PlayerFlash flash;
 
-  render::PointLight2D light;
+  LightSource light;
 
   math::Vec2 renderPosition;
 
@@ -199,12 +203,24 @@ private:
   bool hasLevelBounds = false;
 
   bool fastJump = false;
+  bool onGround = false;
   bool dead = false;
   bool frozen = false;
+
+  math::Vec2 cameraAnchor;
+  math::Vec2 cameraAnchorLerp;
+  bool cameraAnchorIgnoreX = false;
+  bool cameraAnchorIgnoreY = false;
+
+  bool carryingGoldenBerry = false;
+
+  StrawberryTrail strawberryTrail;
 
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
   float varJumpTimer = 0.0f;
+  float varJumpSpeed = 0.0f;
+  bool autoJump = false;
 
   int dashes = 0;
   float dashCooldownTimer = 0.0f;
@@ -252,8 +268,14 @@ public:
 
   bool isDead() const { return this->dead; }
   bool isFrozen() const { return this->frozen; }
+  bool isOnGround() const { return this->onGround; }
+  bool isOnSafeGround() const {
+    return !this->dead && !this->frozen && this->onGround;
+  }
 
-  render::PointLight2D &getLight() { return this->light; }
+  StrawberryTrail &getStrawberryTrail() { return this->strawberryTrail; }
+
+  bool getLight(LightSource &light) const override;
 
   void setFrozen(bool value);
 
@@ -272,6 +294,7 @@ public:
   void setAnimationBool(const std::string &name, bool value);
   void setAnimationFloat(const std::string &name, float value);
   void setAnimationTrigger(const std::string &name);
+  void playAnimation(const std::string &name);
 
   bool isBlocked(const math::Vec2 &direction) const;
   bool isBlocked(const math::Vec2 &direction, float distance) const;
@@ -292,8 +315,11 @@ public:
   }
 
   bool canUseDash() const;
+  bool isDashing() const;
   bool hasDashBuffered() const;
   void consumeDashBuffer();
+  bool useRefill(bool twoDashes);
+  void superBounce(float fromY);
 
   int getDashes() const { return this->dashes; }
 
@@ -302,7 +328,16 @@ public:
   void setDashRefillCooldownTimer(float value);
   void refillDash();
 
+  math::Vec2 getCameraFocus() const;
+  void setCameraAnchor(const math::Vec2 &anchor, const math::Vec2 &lerp,
+                       bool ignoreX, bool ignoreY);
+  void clearCameraAnchor();
+
+  bool hasGoldenBerry() const { return this->carryingGoldenBerry; }
+  void setGoldenBerry(bool value) { this->carryingGoldenBerry = value; }
+
   void onTransition();
+  void beforeUpTransition();
 
   bool hasJumpBuffered() const;
   void consumeJumpBuffer();
@@ -312,6 +347,16 @@ public:
 
   float getVarJumpTimer() const { return this->varJumpTimer; }
   void setVarJumpTimer(float value) { this->varJumpTimer = value; }
+
+  bool isJumpHeld() const {
+    return this->input.getJump() || this->autoJump;
+  }
+  void setAutoJump(bool value) { this->autoJump = value; }
+
+  float getVarJumpSpeed() const { return this->varJumpSpeed; }
+  void setVarJumpSpeed(float value) { this->varJumpSpeed = value; }
+
+  math::Vec2 getLiftBoost() const;
 
   float getWallSlideTimer() const { return this->wallSlideTimer; }
   void resetWallSlideTimer();
@@ -325,6 +370,7 @@ public:
   bool isTired() const;
 
   void setClimbing(bool value) { this->climbing = value; }
+  bool isClimbing() const { return this->climbing; }
   void setClimbMove(int value) { this->climbMove = value; }
 
   void forceMove(int direction, float time) {

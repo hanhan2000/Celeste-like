@@ -28,6 +28,7 @@ public:
   void addTransition(AnimationTransition transition);
 
   void setInitialState(const std::string &name);
+  void playState(const std::string &name);
 
   void setBool(const std::string &name, bool value);
   void setFloat(const std::string &name, float value);

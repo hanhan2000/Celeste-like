@@ -77,6 +77,12 @@ bool readMaps(const Json &object, std::map<std::string, MapStats> &maps) {
       return false;
     if (!readStringSet(value, "checkpoints", stats.checkpoints))
       return false;
+    if (!readStringSet(value, "strawberries", stats.strawberries))
+      return false;
+    if (!readBool(value, "cassette", stats.cassette) ||
+        !readBool(value, "goldenBerry", stats.goldenBerry) ||
+        !readBool(value, "crystalHeart", stats.crystalHeart))
+      return false;
 
     maps.emplace(key, stats);
   }
@@ -161,6 +167,8 @@ bool readV3(const Json &root, SaveData &save) {
          readBool(root, "variantMode", save.variantMode);
 }
 
+bool readV4(const Json &root, SaveData &save) { return readV3(root, save); }
+
 void normalizeSave(SaveData &save) {
   if (save.lastArea.empty())
     save.lastArea = DEFAULT_MAP_ID;
@@ -201,6 +209,10 @@ std::string encodeSave(const SaveData &save) {
         {"deaths", stats.deaths},
         {"playTimeSeconds", stats.playTimeSeconds},
         {"checkpoints", stats.checkpoints},
+        {"strawberries", stats.strawberries},
+        {"cassette", stats.cassette},
+        {"goldenBerry", stats.goldenBerry},
+        {"crystalHeart", stats.crystalHeart},
     };
   }
 
@@ -241,6 +253,8 @@ SaveDecodeStatus decodeSave(std::string_view text, SaveData &save) {
       ok = readV2(root, parsed);
     else if (schema == 3)
       ok = readV3(root, parsed);
+    else if (schema == 4)
+      ok = readV4(root, parsed);
     else
       return SaveDecodeStatus::Malformed;
 

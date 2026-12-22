@@ -351,45 +351,6 @@ BinaryPacker::lookupAt(const std::vector<std::string> &lookup, size_t index) {
   return lookup[index];
 }
 
-static void dumpElement(const Element &element, int depth) {
-  const std::string pad(static_cast<size_t>(depth) * 2, ' ');
-
-  std::printf("%s<%s", pad.c_str(), element.name.c_str());
-
-  for (const auto &[key, value] : element.attributes) {
-    std::visit(
-        [&](const auto &v) {
-          using T = std::decay_t<decltype(v)>;
-
-          if constexpr (std::is_same_v<T, std::string>) {
-            if (v.size() > 60)
-              std::printf(" %s=<%zu chars>", key.c_str(), v.size());
-            else
-              std::printf(" %s=\"%s\"", key.c_str(), v.c_str());
-          } else if constexpr (std::is_same_v<T, bool>) {
-            std::printf(" %s=%s", key.c_str(), v ? "true" : "false");
-          } else if constexpr (std::is_same_v<T, float>) {
-            std::printf(" %s=%g", key.c_str(), static_cast<double>(v));
-          } else {
-            std::printf(" %s=%lld", key.c_str(), static_cast<long long>(v));
-          }
-        },
-        value);
-  }
-
-  if (element.children.empty()) {
-    std::printf("/>\n");
-    return;
-  }
-
-  std::printf(">\n");
-
-  for (const auto &child : element.children)
-    dumpElement(child, depth + 1);
-
-  std::printf("%s</%s>\n", pad.c_str(), element.name.c_str());
-}
-
 static std::vector<char> readCells(const Element *node, int cols, int rows) {
   std::vector<char> cells(static_cast<size_t>(cols) * rows, '0');
   if (node == nullptr)
@@ -713,10 +674,6 @@ static void readStyleLayers(const Element *section,
 
     if (node.name != "parallax")
       continue;
-    if (!node.getString("blendmode").empty())
-      continue;
-    if (node.getFloat("speedx") != 0.0f || node.getFloat("speedy") != 0.0f)
-      continue;
 
     StyleLayerData layer;
     layer.texture = node.getString("texture");
@@ -728,6 +685,9 @@ static void readStyleLayers(const Element *section,
     layer.scrollX = node.getFloat("scrollx");
     layer.scrollY = node.getFloat("scrolly");
     layer.alpha = node.getFloat("alpha", 1.0f);
+    layer.blendMode = node.getString("blendmode");
+    layer.speedX = node.getFloat("speedx");
+    layer.speedY = node.getFloat("speedy");
     layer.loopX = node.getBool("loopx");
     layer.loopY = node.getBool("loopy");
 
@@ -747,8 +707,6 @@ bool BinaryMapImporter::import(asset::AssetManager &, const std::string &path,
   if (!BinaryPacker::load(path, root))
     return false;
 
-  dumpElement(root, 0);
-
   const Element *levelsNode = root.find("levels");
   if (levelsNode == nullptr)
     return false;
@@ -764,6 +722,14 @@ bool BinaryMapImporter::import(asset::AssetManager &, const std::string &path,
     level.setCameraOffsetX(node.getFloat("cameraOffsetX"));
     level.setCameraOffsetY(node.getFloat("cameraOffsetY"));
     level.setDark(node.getBool("dark"));
+    level.setMusic(node.getString("music"));
+    level.setAltMusic(node.getString("alt_music"));
+    level.setAmbience(node.getString("ambience"));
+    level.setMusicLayers({node.getBool("musicLayer1"),
+                          node.getBool("musicLayer2"),
+                          node.getBool("musicLayer3"),
+                          node.getBool("musicLayer4")});
+    level.setDelayAltMusicFade(node.getBool("delayAltMusicFade"));
 
     level.setCols(level.getWidth() / 8);
     level.setRows(level.getHeight() / 8);
@@ -792,6 +758,7 @@ bool BinaryMapImporter::import(asset::AssetManager &, const std::string &path,
     level.setBackgroundDecals(readDecals(node.find("bgdecals")));
     level.setForegroundDecals(readDecals(node.find("fgdecals")));
     level.setEntities(readEntities(node.find("entities")));
+    level.setTriggers(readEntities(node.find("triggers")));
 
     levels.push_back(std::move(level));
   }

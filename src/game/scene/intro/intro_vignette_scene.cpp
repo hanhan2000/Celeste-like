@@ -24,6 +24,7 @@
 #include "game/effect/hires_snow.h"
 #include "game/effect/title_overlay.h"
 #include "game/overworld/overworld_scene.h"
+#include "game/save/save.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/scene.h"
@@ -34,6 +35,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <variant>
@@ -196,9 +198,10 @@ bool IntroVignetteScene::onLoad(SceneContext &context) {
     audio->preload(*this->sfxClip);
 
   SaveManager *saves = this->getService<SaveManager>();
+  Save *save = saves != nullptr ? saves->getActive() : nullptr;
   std::string playerName = DEFAULT_PLAYER_NAME;
-  if (saves != nullptr && saves->isActive()) {
-    const std::string savedName = saves->getPlayerName();
+  if (save != nullptr) {
+    const std::string &savedName = save->getPlayerName();
     if (!savedName.empty())
       playerName = savedName;
   }
@@ -465,13 +468,16 @@ void IntroVignetteScene::requestScene(bool toGame) {
       return;
   } else {
     SaveManager *saves = this->getService<SaveManager>();
+    Save *save = saves != nullptr ? saves->getActive() : nullptr;
     bool prologueCompleted = false;
-    if (saves != nullptr && saves->isActive()) {
-      prologueCompleted = saves->getAreaStats(DEFAULT_MAP_ID).completed;
+    if (save != nullptr) {
+      SaveProgress &progress = save->getProgress();
+      prologueCompleted = progress.getAreaProgress(DEFAULT_MAP_ID).completed;
       // 原版直到 LevelLoader 才写入 CurrentSession；退出过场回到地图/标题时
       // 不应留下 inArea 会话，否则选档会直接恢复关卡。
-      saves->clearSession();
-      saves->save();
+      progress.discardSession();
+      if (!saves->save())
+        std::fprintf(stderr, "保存进度失败\n");
     }
 
 #if __has_include("game/scene/title/title_scene.h")

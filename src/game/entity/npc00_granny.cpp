@@ -6,14 +6,13 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
-#include "game/cutscene/cs00_granny.h"
-#include "game/dialogue/dialogue.h"
 #include "game/entity/npc00_granny_state.h"
 #include "game/entity/player.h"
-#include "game/map/level.h"
-#include "game/render/camera_zoom.h"
+#include "game/event/granny_talk_requested.h"
+#include "game/event/set_session_flag_requested.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
-#include "game/save/save_manager.h"
+#include "game/save/save_progress.h"
 
 #include <cmath>
 #include <memory>
@@ -32,20 +31,20 @@ constexpr const char *GRANNY_TALKED_FLAG = "granny_00_house";
 
 } // namespace
 
-NPC00Granny::NPC00Granny(Level &level, Vec2 position) : level(level) {
+NPC00Granny::NPC00Granny(Room &room, Vec2 position) : room(room) {
   this->getTransform().setPosition(position);
 }
 
-void NPC00Granny::spawn(Level &level, const EntityData &data) {
+void NPC00Granny::spawn(Room &room, const EntityData &data) {
   if (data.getString("npc") != "granny_00_house")
     return;
 
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  NPC00Granny &npc = level.spawn<NPC00Granny>(level, position);
-  npc.setOrder(level.getRenderOrder() + 3000);
+  NPC00Granny &npc = room.spawn<NPC00Granny>(room, position);
+  npc.setOrder(room.getRenderOrder() + 3000);
 }
 
 void NPC00Granny::onAttach() {
@@ -61,18 +60,9 @@ void NPC00Granny::onAttach() {
   this->pointCaneAnimation =
       assets.load<Animation>("animation/granny/pointCane.json");
 
-  this->dialogue = scene->getService<Dialogue>();
-
   this->hahaha.load(assets);
 
   this->stateMachine.change(*this, std::make_unique<NPC00GrannyIdleState>());
-
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves != nullptr && saves->isActive() &&
-      saves->getFlag(GRANNY_TALKED_FLAG)) {
-    this->talked = true;
-    this->play(GrannyPose::Laugh);
-  }
 }
 
 void NPC00Granny::update(float dt) {
@@ -83,8 +73,6 @@ void NPC00Granny::update(float dt) {
   this->hahaha.update(dt);
 
   if (this->talking || this->talked)
-    return;
-  if (this->dialogue == nullptr)
     return;
 
   Scene *scene = this->getScene();
@@ -99,7 +87,7 @@ void NPC00Granny::update(float dt) {
   if (playerState.isDead())
     return;
 
-  if (!playerState.getController().isGrounded())
+  if (!playerState.isOnGround())
     return;
 
   const float playerX = playerState.getFoot().getX();
@@ -110,21 +98,17 @@ void NPC00Granny::update(float dt) {
     return;
 
   const float minX =
-      static_cast<float>(this->level.getAsset().getX()) + 96.0f;
+      static_cast<float>(this->room.getAsset().getX()) + 96.0f;
   if (playerX < minX || playerX > grannyX + 16.0f)
     return;
   if (std::abs(playerState.getFoot().getY() - this->getY()) >= 4.0f)
     return;
 
-  CameraZoom *camera = scene->getService<CameraZoom>();
-  if (camera == nullptr)
+  EventManager *events = scene->getService<EventManager>();
+  if (events == nullptr)
     return;
 
-  if (!scene->playCutscene(std::make_unique<Cs00Granny>(
-          *player, *this, *this->dialogue, *camera)))
-    return;
-
-  this->talking = true;
+  events->emit(GrannyTalkRequestedEvent(*player, *this));
 }
 
 void NPC00Granny::draw(Canvas2D &canvas) {
@@ -231,6 +215,18 @@ void NPC00Granny::facePlayer() {
 
 void NPC00Granny::faceRight() { this->facingLeft = false; }
 
+void NPC00Granny::beginTalking() { this->talking = true; }
+
+void NPC00Granny::restoreFromSave(const SaveProgress &progress) {
+  if (this->talked)
+    return;
+  if (!progress.hasFlag(GRANNY_TALKED_FLAG))
+    return;
+
+  this->talked = true;
+  this->play(GrannyPose::Laugh);
+}
+
 void NPC00Granny::finishTalking() {
   this->talking = false;
   this->talked = true;
@@ -239,9 +235,9 @@ void NPC00Granny::finishTalking() {
   if (scene == nullptr)
     return;
 
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves != nullptr && saves->isActive())
-    saves->setFlag(GRANNY_TALKED_FLAG);
+  EventManager *events = scene->getService<EventManager>();
+  if (events != nullptr)
+    events->emit(SetSessionFlagRequestedEvent(GRANNY_TALKED_FLAG));
 }
 
 } // namespace celeste::game

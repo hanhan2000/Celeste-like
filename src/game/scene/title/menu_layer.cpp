@@ -20,7 +20,7 @@ using namespace celeste::core;
 using namespace celeste::input;
 using namespace celeste::render;
 using namespace celeste::scene;
-using namespace celeste::ui;
+using namespace celeste::game::ui;
 
 namespace {
 

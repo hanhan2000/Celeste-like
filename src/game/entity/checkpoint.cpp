@@ -1,15 +1,14 @@
 #include "game/entity/checkpoint.h"
 
 #include "engine/asset/asset_scope.h"
+#include "engine/event/event_manager.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
-#include "game/map/level.h"
+#include "game/event/checkpoint_activated.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
-#include "game/save/save_manager.h"
-
-#include <cstdio>
 
 namespace celeste::game {
 
@@ -26,18 +25,18 @@ Checkpoint::Checkpoint(const Vec2 &position, const TextureAtlas &atlas) {
     this->frame = *source;
 }
 
-void Checkpoint::spawn(Level &level, const EntityData &data) {
+void Checkpoint::spawn(Room &room, const EntityData &data) {
   const Vec2 position{
-      static_cast<float>(level.getAsset().getX()) + data.x,
-      static_cast<float>(level.getAsset().getY()) + data.y};
+      static_cast<float>(room.getAsset().getX()) + data.x,
+      static_cast<float>(room.getAsset().getY()) + data.y};
 
-  TextureAtlas *atlas = level.getScene().getAssets().load<TextureAtlas>(
+  TextureAtlas *atlas = room.getScene().getAssets().load<TextureAtlas>(
       "atlases/Gameplay0/index.json");
   if (atlas == nullptr)
     return;
 
-  Checkpoint &checkpoint = level.spawn<Checkpoint>(position, *atlas);
-  checkpoint.setOrder(level.getRenderOrder() + 4000);
+  Checkpoint &checkpoint = room.spawn<Checkpoint>(position, *atlas);
+  checkpoint.setOrder(room.getRenderOrder() + 4000);
 }
 
 void Checkpoint::onRoomActivated(const std::string &room) {
@@ -49,12 +48,11 @@ void Checkpoint::onRoomActivated(const std::string &room) {
   if (scene == nullptr)
     return;
 
-  SaveManager *saves = scene->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
+  event::EventManager *events = scene->getService<event::EventManager>();
+  if (events == nullptr)
     return;
 
-  if (!saves->reachCheckpoint(room))
-    std::fprintf(stderr, "保存检查点失败\n");
+  events->emit(CheckpointActivatedEvent(room));
 }
 
 void Checkpoint::draw(Canvas2D &canvas) {

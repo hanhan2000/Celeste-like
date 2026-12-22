@@ -1,0 +1,253 @@
+{
+  "CH1_THEO_A": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "theo",
+        "text": "你好，小旅行家！"
+      },
+      {
+        "speaker": "madeline",
+        "text": "噢...你好。"
+      },
+      {
+        "speaker": "theo",
+        "text": "月黑风高杀人夜，正适合远足！"
+      },
+      {
+        "speaker": "madeline",
+        "text": "我想是这样的。"
+      },
+      {
+        "speaker": "theo",
+        "text": "这个地方太疯狂了。"
+      },
+      {
+        "speaker": "theo",
+        "text": "我几乎不敢相信它居然真的存在！"
+      },
+      {
+        "speaker": "madeline",
+        "text": "攀登起来一点都不简单，对吧？"
+      },
+      {
+        "speaker": "madeline",
+        "text": "但这正是我想要的..."
+      },
+      {
+        "speaker": "theo",
+        "text": "哇哦，这听起来相当严肃。\n我很高兴在这荒凉的地方\n见到另一个人。"
+      },
+      {
+        "speaker": "theo",
+        "text": "自我介绍一下，我叫 西奥，是一名来自遥远地方的探险家！"
+      },
+      {
+        "speaker": "madeline",
+        "text": "..."
+      },
+      {
+        "speaker": "theo",
+        "text": "你不太爱说话，对吧？"
+      },
+      {
+        "speaker": "theo",
+        "text": "神秘的独行侠，我知道了。\n我会想象一些与你相符的黑暗背景故事。"
+      }
+    ]
+  },
+  "CH1_THEO_B": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "madeline",
+        "text": "嘿，抱歉。 我是 玛德琳。\n我的脑子有点乱。"
+      },
+      {
+        "speaker": "theo",
+        "text": "好吧，玛德琳，我想说你来到了对的地方！"
+      },
+      {
+        "speaker": "theo",
+        "text": "我的脚趾头都要冻掉了，但是我想不出\n哪里更适合安静的沉思。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "是的，也许你是对的。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "你来自哪个“遥远地方”？"
+      },
+      {
+        "speaker": "theo",
+        "text": "我的好奇小伙伴，我\n来自于神秘而充满异国风情的..."
+      },
+      {
+        "speaker": "theo",
+        "text": "西雅图。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "听起来像是一个特别的地方。"
+      }
+    ]
+  },
+  "CH1_THEO_C": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "theo",
+        "text": "这地方很荒凉！"
+      },
+      {
+        "speaker": "theo",
+        "text": "为什么整个城市会被抛弃？"
+      },
+      {
+        "speaker": "madeline",
+        "text": "我看报道说某个特大型企业开发了这座城市，\n但没人愿意来住。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "我很好奇为什么..."
+      },
+      {
+        "speaker": "theo",
+        "text": "我的钱大概被政府用来掩盖事实了。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "好可惜，无缘无故地建造这一切..."
+      },
+      {
+        "speaker": "theo",
+        "text": "至少我们还可以探索一些残垣断壁。"
+      }
+    ]
+  },
+  "CH1_THEO_D": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "madeline",
+        "text": "你是来这里探索这座城市的吗？"
+      },
+      {
+        "speaker": "theo",
+        "text": "我对探索遗迹挺着迷的。"
+      },
+      {
+        "speaker": "theo",
+        "text": "我喜欢把自己设想成\n一名初露头角的摄影师。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "噢，是吗？酷！\n你有博客什么的吗？"
+      },
+      {
+        "speaker": "theo",
+        "text": "博客？\n玛德琳。\n现在每个人都在用 InstaPix。"
+      },
+      {
+        "speaker": "theo",
+        "text": "我是 西奥，记得关注我！"
+      }
+    ]
+  },
+  "CH1_THEO_E": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "theo",
+        "text": "这里的地形相当复杂，\n你要往回走了吗？"
+      },
+      {
+        "speaker": "madeline",
+        "text": "不。我要走到山顶。"
+      },
+      {
+        "speaker": "theo",
+        "text": "从你的眼中，我确实看到了决心！"
+      },
+      {
+        "speaker": "theo",
+        "text": "很让人振奋。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "你爱怎么说都行。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "我打赌你也能登上山顶。"
+      },
+      {
+        "speaker": "theo",
+        "text": "也许吧。"
+      },
+      {
+        "speaker": "theo",
+        "text": "老实说，我并不十分在意能不能登顶。"
+      },
+      {
+        "speaker": "theo",
+        "text": "噢！ 但是我听说在城市之上有一些真正的\n古老遗迹。"
+      },
+      {
+        "speaker": "theo",
+        "text": "比如源于 19 世纪的那些。"
+      },
+      {
+        "speaker": "theo",
+        "text": "我知道很危险，但我必须亲眼看到它们。"
+      }
+    ]
+  },
+  "CH1_THEO_F": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "theo",
+        "text": "你之前说你做了一些不负责任的事情，\n是什么事？"
+      },
+      {
+        "speaker": "madeline",
+        "text": "呃...“不计后果地冒险？”"
+      },
+      {
+        "speaker": "theo",
+        "text": "不，不是。"
+      },
+      {
+        "speaker": "theo",
+        "text": "噢好吧..."
+      },
+      {
+        "speaker": "theo",
+        "text": "人的生命只有一次！！"
+      }
+    ]
+  },
+  "CH1_END": {
+    "anchor": "top",
+    "entries": [
+      {
+        "speaker": "madeline",
+        "text": "啊，我快不行了。"
+      },
+      {
+        "speaker": "madeline",
+        "text": "这也许是个错误。"
+      }
+    ]
+  },
+  "MEMORIAL": {
+    "anchor": "top",
+    "entries": [
+      {
+        "text": "-- 塞莱斯特山 --\n谨纪念那些\n为登山事业献出生命的探险家"
+      }
+    ]
+  }
+}

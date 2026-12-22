@@ -19,7 +19,7 @@ class Canvas2D;
 namespace celeste::game {
 
 class BridgeTile;
-class Level;
+class Room;
 class Player;
 class TextureAtlas;
 struct EntityData;
@@ -52,7 +52,7 @@ public:
   Bridge(const math::Vec2 &position, float width, float gapStartX,
          float gapEndX, float levelBottom, const TextureAtlas &atlas);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void activate(physics::PhysicsWorld2D &world);
 

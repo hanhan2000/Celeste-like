@@ -204,4 +204,47 @@ const std::vector<math::Vec2> &LevelAsset::getSpawns() const {
   return this->spawns;
 }
 
+const std::string &LevelAsset::getMusic() const { return this->music; }
+
+void LevelAsset::setMusic(std::string music) { this->music = std::move(music); }
+
+const std::string &LevelAsset::getAltMusic() const { return this->altMusic; }
+
+void LevelAsset::setAltMusic(std::string altMusic) {
+  this->altMusic = std::move(altMusic);
+}
+
+const std::string &LevelAsset::getAmbience() const { return this->ambience; }
+
+void LevelAsset::setAmbience(std::string ambience) {
+  this->ambience = std::move(ambience);
+}
+
+bool LevelAsset::isMusicLayerEnabled(int layer) const {
+  if (layer < 0 || layer >= static_cast<int>(this->musicLayers.size()))
+    return false;
+
+  return this->musicLayers[static_cast<std::size_t>(layer)];
+}
+
+void LevelAsset::setMusicLayers(std::array<bool, 4> layers) {
+  this->musicLayers = layers;
+}
+
+bool LevelAsset::shouldDelayAltMusicFade() const {
+  return this->delayAltMusicFade;
+}
+
+void LevelAsset::setDelayAltMusicFade(bool delay) {
+  this->delayAltMusicFade = delay;
+}
+
+const std::vector<TriggerData> &LevelAsset::getTriggers() const {
+  return this->triggers;
+}
+
+void LevelAsset::setTriggers(std::vector<TriggerData> triggers) {
+  this->triggers = std::move(triggers);
+}
+
 } // namespace celeste::game

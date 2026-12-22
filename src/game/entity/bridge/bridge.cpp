@@ -11,7 +11,7 @@
 #include "game/event/bridge_collapse.h"
 #include "game/event/bridge_collapse_end.h"
 #include "game/event/bridge_support_break.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
 
 #include <random>
@@ -84,22 +84,22 @@ Bridge::Bridge(const Vec2 &position, float width, float gapStartX,
   }
 }
 
-void Bridge::spawn(Level &level, const EntityData &data) {
+void Bridge::spawn(Room &room, const EntityData &data) {
   if (data.nodes.size() < 2 || data.width <= 0.0f)
     return;
 
   TextureAtlas *atlas =
-      level.getScene().getAssets().load<TextureAtlas>(ATLAS_PATH);
+      room.getScene().getAssets().load<TextureAtlas>(ATLAS_PATH);
   if (atlas == nullptr)
     return;
 
-  const float levelX = static_cast<float>(level.getAsset().getX());
+  const float levelX = static_cast<float>(room.getAsset().getX());
   const Vec2 position{levelX + data.x,
-                      static_cast<float>(level.getAsset().getY()) + data.y};
+                      static_cast<float>(room.getAsset().getY()) + data.y};
   Bridge &bridge =
-      level.spawn<Bridge>(position, data.width, levelX + data.nodes[0].x,
-                          levelX + data.nodes[1].x, level.getBottom(), *atlas);
-  bridge.setOrder(level.getRenderOrder() + RENDER_OFFSET);
+      room.spawn<Bridge>(position, data.width, levelX + data.nodes[0].x,
+                          levelX + data.nodes[1].x, room.getBottom(), *atlas);
+  bridge.setOrder(room.getRenderOrder() + RENDER_OFFSET);
 }
 
 void Bridge::activate(PhysicsWorld2D &world) {

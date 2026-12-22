@@ -6,7 +6,6 @@
 #include "engine/render/camera_effect.h"
 #include "engine/render/fullscreen_effect.h"
 #include "engine/render/lighting.h"
-#include "engine/render/light2d.h"
 #include "engine/render/post_process.h"
 #include "engine/render/render_extension.h"
 #include "engine/render/render_resource_id.h"
@@ -61,6 +60,7 @@ struct RenderGroup {
 };
 
 // 场景端持久视图配置，只在 Game Thread 上读写。
+// View 共享相机状态；groups 是有序的最终呈现层。
 struct WorldView {
   RenderWorld *world = nullptr;
   ViewportConfig viewport;
@@ -93,7 +93,6 @@ struct WorldPacket {
 struct ViewLayerPacket {
   bool scene3D = false;
   CanvasDisplayList canvas;
-  RenderLighting2D lighting2D;
   PostProcessConfig postProcess;
   std::shared_ptr<const RenderExtensionData> data;
 };

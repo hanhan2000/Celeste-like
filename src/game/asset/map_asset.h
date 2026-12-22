@@ -43,6 +43,9 @@ struct StyleLayerData {
   float scrollX = 0.0f;
   float scrollY = 0.0f;
   float alpha = 1.0f;
+  std::string blendMode;
+  float speedX = 0.0f;
+  float speedY = 0.0f;
 
   bool loopX = false;
   bool loopY = false;

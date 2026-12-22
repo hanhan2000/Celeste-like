@@ -1,0 +1,128 @@
+{
+ "directory": "Misc",
+ "width": 2048,
+ "height": 2048,
+ "layout": "per-block",
+ "subs": [
+  {
+   "name": "darkswamp",
+   "data": "Misc/darkswamp.data",
+   "x": 0,
+   "y": 0,
+   "w": 500,
+   "h": 280,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 500,
+   "frame_h": 280
+  },
+  {
+   "name": "fmod",
+   "data": "Misc/fmod.data",
+   "x": 0,
+   "y": 0,
+   "w": 450,
+   "h": 120,
+   "offset_x": -25,
+   "offset_y": -25,
+   "frame_w": 500,
+   "frame_h": 170
+  },
+  {
+   "name": "fna",
+   "data": "Misc/fna.data",
+   "x": 0,
+   "y": 0,
+   "w": 347,
+   "h": 126,
+   "offset_x": -35,
+   "offset_y": -28,
+   "frame_w": 400,
+   "frame_h": 154
+  },
+  {
+   "name": "mist",
+   "data": "Misc/mist.data",
+   "x": 0,
+   "y": 0,
+   "w": 600,
+   "h": 600,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 600,
+   "frame_h": 600
+  },
+  {
+   "name": "monogame",
+   "data": "Misc/monogame.data",
+   "x": 0,
+   "y": 0,
+   "w": 558,
+   "h": 119,
+   "offset_x": -1,
+   "offset_y": -1,
+   "frame_w": 560,
+   "frame_h": 121
+  },
+  {
+   "name": "northernlights",
+   "data": "Misc/northernlights.data",
+   "x": 0,
+   "y": 0,
+   "w": 256,
+   "h": 128,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 256,
+   "frame_h": 128
+  },
+  {
+   "name": "purplesunset",
+   "data": "Misc/purplesunset.data",
+   "x": 0,
+   "y": 0,
+   "w": 500,
+   "h": 280,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 500,
+   "frame_h": 280
+  },
+  {
+   "name": "vignette",
+   "data": "Misc/vignette.data",
+   "x": 0,
+   "y": 0,
+   "w": 320,
+   "h": 180,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 320,
+   "frame_h": 180
+  },
+  {
+   "name": "whiteCube",
+   "data": "Misc/whiteCube.data",
+   "x": 0,
+   "y": 0,
+   "w": 32,
+   "h": 32,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 32,
+   "frame_h": 32
+  },
+  {
+   "name": "xna",
+   "data": "Misc/xna.data",
+   "x": 0,
+   "y": 0,
+   "w": 400,
+   "h": 153,
+   "offset_x": 0,
+   "offset_y": 0,
+   "frame_w": 400,
+   "frame_h": 153
+  }
+ ]
+}

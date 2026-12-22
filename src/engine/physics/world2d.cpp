@@ -24,6 +24,9 @@ bool matchesQuery(const Body2D &body, const Collider2D &collider,
     return false;
   if (filter.exclude == &body)
     return false;
+  if (std::find(filter.extraExcludes.begin(), filter.extraExcludes.end(),
+                &body) != filter.extraExcludes.end())
+    return false;
   if (!filter.includeSensors && collider.isSensor())
     return false;
   return (body.getFilter().layer & mask) != 0u;
@@ -134,6 +137,17 @@ void PhysicsWorld2D::removeController(CharacterController2D *controller) {
                                       this->controllers.end(), controller),
                           this->controllers.end());
   this->markDirty();
+}
+
+void PhysicsWorld2D::excludeSupportedBodies(const Body2D &support,
+                                            QueryFilter2D &filter) const {
+  for (CharacterController2D *controller : this->controllers) {
+    if (controller == nullptr || controller->body == nullptr)
+      continue;
+
+    if (controller->support == &support)
+      filter.extraExcludes.push_back(controller->body);
+  }
 }
 
 void PhysicsWorld2D::addListener(PhysicsListener2D *listener) {
@@ -251,6 +265,7 @@ void PhysicsWorld2D::step(float dt) {
     if (!body->isPusher()) {
       QueryFilter2D filter;
       filter.exclude = body;
+      this->excludeSupportedBodies(*body, filter);
 
       ShapeCastHit2D hit;
       if (this->sweepBody(*body, motion, hit, filter)) {
@@ -274,6 +289,7 @@ void PhysicsWorld2D::step(float dt) {
          iteration++) {
       QueryFilter2D filter;
       filter.exclude = body;
+      this->excludeSupportedBodies(*body, filter);
 
       ShapeCastHit2D hit;
       if (!this->sweepBody(*body, remaining, hit, filter)) {
@@ -319,6 +335,10 @@ void PhysicsWorld2D::step(float dt) {
     if (body->angularVelocity != 0.0f)
       body->setRotation(body->getRotation() + body->angularVelocity * dt);
   }
+
+  for (CharacterController2D *controller : this->controllers)
+    if (controller != nullptr)
+      controller->postStep(dt);
 
   this->refreshBroadphase();
 

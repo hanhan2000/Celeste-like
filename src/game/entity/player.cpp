@@ -8,6 +8,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/player_frame.h"
+#include "game/asset/texture_atlas.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_state.h"
 #include "game/event/entity_land.h"
@@ -216,17 +217,15 @@ Player::Player() {
 
   this->renderPosition = this->body->getPosition();
 
-  this->light.setColor(Color::WHITE);
-  this->light.setIntensity(0.0f);
-  this->light.setStartRadius(32.0f);
-  this->light.setEndRadius(64.0f);
-  this->light.setBlendMode(LightBlendMode::Add);
-  this->light.setCastShadows(true);
-  this->light.setShadowMode(LightShadowMode::Soft);
+  this->light.color = Color::WHITE;
+  this->light.intensity = 1.0f;
+  this->light.startRadius = 32.0f;
+  this->light.endRadius = 64.0f;
 
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
   this->stamina = this->getAttribute().getClimbMaxStamina();
+  this->varJumpSpeed = -this->getAttribute().getJumpSpeed();
 
   this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
@@ -237,13 +236,27 @@ const PlayerAttribute &Player::getAttribute() const {
   return this->playerAttribute;
 }
 
+bool Player::getLight(LightSource &light) const {
+  if (!this->isVisible())
+    return false;
+
+  light = this->light;
+  return true;
+}
+
 void Player::die() {
   if (this->dead)
     return;
 
   this->dead = true;
+  this->onGround = false;
+  this->clearCameraAnchor();
+  this->carryingGoldenBerry = false;
+  this->strawberryTrail.clear();
   this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
+  this->controller.setExternalSupport(nullptr);
+  this->controller.clearSupportVelocity();
   this->controller.setGravityScale(0.0f);
   this->body->setEnabled(false);
   this->setVisible(false);
@@ -259,6 +272,21 @@ void Player::die() {
 bool Player::onPushBlocked(const Vec2 &, const Body2D &) {
   this->die();
   return true;
+}
+
+Vec2 Player::getLiftBoost() const {
+  Vec2 lift = this->controller.getSupportVelocity();
+
+  if (std::fabs(lift.getX()) > Player::MAX_LIFT_BOOST_X)
+    lift.setX(lift.getX() > 0.0f ? Player::MAX_LIFT_BOOST_X
+                                 : -Player::MAX_LIFT_BOOST_X);
+
+  if (lift.getY() > 0.0f)
+    lift.setY(0.0f);
+  else if (lift.getY() < -Player::MAX_LIFT_BOOST_Y)
+    lift.setY(-Player::MAX_LIFT_BOOST_Y);
+
+  return lift;
 }
 
 void Player::respawn(const Vec2 &foot) {
@@ -329,13 +357,19 @@ void Player::onAttach() {
   PhysicsWorld2D &world = scene->getPhysicsSpace().getWorld2D();
   this->physics = &world;
   this->controller.attach(world, *this->body);
-  this->light.attach(scene->getCanvasSpace());
 
   AssetScope &assets = scene->getAssets();
+
+  if (TextureAtlas *atlas =
+          assets.load<TextureAtlas>("atlases/Gameplay0/index.json")) {
+    if (const Subtexture *frame = atlas->get("collectables/goldberry/idle00"))
+      this->goldenBerryFrame = *frame;
+  }
 
   this->hair = std::make_unique<PlayerHair>(assets);
 
   Animation *idle = assets.load<Animation>("animation/player/idle.json");
+  Animation *tired = assets.load<Animation>("animation/player/tired.json");
   Animation *lookup = assets.load<Animation>("animation/player/lookup.json");
   Animation *run = assets.load<Animation>("animation/player/runFast.json");
   Animation *push = assets.load<Animation>("animation/player/push.json");
@@ -356,6 +390,7 @@ void Player::onAttach() {
   Animation *duck = assets.load<Animation>("animation/player/duck.json");
 
   this->animator.addState({"idle", idle});
+  this->animator.addState({"tired", tired});
   this->animator.addState({"lookup", lookup});
   this->animator.addState({"run", run});
   this->animator.addState({"push", push});
@@ -709,12 +744,28 @@ void Player::update(float dt) {
   if (this->dead)
     return;
 
+  this->onGround = this->controller.isGrounded() &&
+                   this->controller.getVelocity().getY() >= 0.0f;
   this->updateTimers(dt);
   this->flash.update(dt);
   this->stateMachine.update(*this, dt);
+
+  Body2D *wall = nullptr;
+  PhysicsWorld2D *world = this->controller.getWorld();
+  if (this->climbing && world != nullptr) {
+    const float facing = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+    QueryFilter2D filter;
+    filter.exclude = this->body.get();
+    ShapeCastHit2D hit;
+    if (world->sweepBody(*this->body, {facing * 0.01f, 0.0f}, hit, filter))
+      wall = hit.body;
+  }
+  this->controller.setExternalSupport(wall);
+
   this->updateScale(dt);
   this->updateAnimationParameters();
   this->animator.update(dt);
+  this->strawberryTrail.update(this->getFoot() + Vec2{0.0f, -8.0f}, dt);
 }
 
 void Player::updateScale(float dt) {
@@ -797,7 +848,7 @@ void Player::updateFrameSounds(const PlayerFrame &frame) {
     return;
   }
 
-  if (!this->controller.isGrounded())
+  if (!this->onGround)
     return;
 
   const float halfWidth = this->body->getBoundsSize().getX() * 0.5f;
@@ -826,10 +877,9 @@ void Player::present(float alpha) {
   this->renderPosition = this->body->getRenderPosition(alpha) +
                          (bounds.min - this->body->getPosition());
 
-  this->light.setPosition(
+  this->light.position =
       this->getRenderFoot() +
-      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f});
-  this->light.setVisible(this->isVisible());
+      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f};
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)
@@ -904,6 +954,17 @@ void Player::draw(Canvas2D &canvas) {
 
   if (scaleX != 1.0f || scaleY != 1.0f)
     canvas.pop();
+
+  if (this->carryingGoldenBerry && !this->goldenBerryFrame.isEmpty()) {
+    const float side = this->direction == Direction::LEFT ? -1.0f : 1.0f;
+    const float goldenX =
+        pos.getX() + side * 12.0f -
+        this->goldenBerryFrame.getSourceWidth() * 0.5f;
+    const float goldenY =
+        pos.getY() - 14.0f - this->goldenBerryFrame.getSourceHeight() * 0.5f;
+    canvas.draw(this->goldenBerryFrame, goldenX, goldenY, Color::WHITE,
+                depth - 1);
+  }
 }
 
 void Player::setAnimationBool(const std::string &name, bool value) {
@@ -916,6 +977,10 @@ void Player::setAnimationFloat(const std::string &name, float value) {
 
 void Player::setAnimationTrigger(const std::string &name) {
   this->animator.setTrigger(name);
+}
+
+void Player::playAnimation(const std::string &name) {
+  this->animator.playState(name);
 }
 
 bool Player::isBlocked(const Vec2 &direction) const {
@@ -1028,6 +1093,10 @@ bool Player::canUseDash() const {
   return this->dashes > 0 && this->dashCooldownTimer <= 0.0f;
 }
 
+bool Player::isDashing() const {
+  return this->animator.getCurrentState() == "dash";
+}
+
 bool Player::hasDashBuffered() const { return this->dashBufferTimer > 0.0f; }
 
 void Player::consumeDashBuffer() { this->dashBufferTimer = 0.0f; }
@@ -1049,21 +1118,115 @@ void Player::refillDash() {
   this->dashes = this->getAttribute().getMaxDashes();
 }
 
+bool Player::useRefill(bool twoDashes) {
+  const int target = twoDashes ? 2 : this->getAttribute().getMaxDashes();
+  if (this->dashes >= target && this->stamina >= 20.0f)
+    return false;
+
+  this->dashes = target;
+  this->refillStamina();
+  return true;
+}
+
+void Player::superBounce(float fromY) {
+  if (this->dead)
+    return;
+
+  const Vec2 size = this->body->getBoundsSize();
+  this->body->setPosition(
+      {this->body->getPosition().getX(), fromY - size.getY()});
+  this->refillDash();
+  this->refillStamina();
+  this->jumpGraceTimer = 0.0f;
+  this->resetWallSlideTimer();
+  this->setScale({0.5f, 1.5f});
+  this->controller.getVelocity() = {0.0f, -185.0f};
+  this->varJumpTimer = 0.2f;
+  this->varJumpSpeed = -185.0f;
+  this->autoJump = true;
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+  this->playAnimation("jump");
+}
+
+Vec2 Player::getCameraFocus() const {
+  Vec2 focus = this->getFoot();
+  if (this->cameraAnchorLerp.getX() == 0.0f &&
+      this->cameraAnchorLerp.getY() == 0.0f)
+    return focus;
+
+  const auto lerp = [](float from, float to, float amount) {
+    return from + (to - from) * amount;
+  };
+
+  if (this->cameraAnchorIgnoreX && !this->cameraAnchorIgnoreY)
+    focus.setY(lerp(focus.getY(), this->cameraAnchor.getY(),
+                    this->cameraAnchorLerp.getY()));
+  else if (!this->cameraAnchorIgnoreX && this->cameraAnchorIgnoreY)
+    focus.setX(lerp(focus.getX(), this->cameraAnchor.getX(),
+                    this->cameraAnchorLerp.getX()));
+  else if (this->cameraAnchorLerp.getX() == this->cameraAnchorLerp.getY()) {
+    const float amount = this->cameraAnchorLerp.getX();
+    focus = {lerp(focus.getX(), this->cameraAnchor.getX(), amount),
+             lerp(focus.getY(), this->cameraAnchor.getY(), amount)};
+  } else {
+    focus = {lerp(focus.getX(), this->cameraAnchor.getX(),
+                  this->cameraAnchorLerp.getX()),
+             lerp(focus.getY(), this->cameraAnchor.getY(),
+                  this->cameraAnchorLerp.getY())};
+  }
+
+  return focus;
+}
+
+void Player::setCameraAnchor(const Vec2 &anchor, const Vec2 &lerp,
+                             bool ignoreX, bool ignoreY) {
+  this->cameraAnchor = anchor;
+  this->cameraAnchorLerp = lerp;
+  this->cameraAnchorIgnoreX = ignoreX;
+  this->cameraAnchorIgnoreY = ignoreY;
+}
+
+void Player::clearCameraAnchor() {
+  this->cameraAnchor = {};
+  this->cameraAnchorLerp = {};
+  this->cameraAnchorIgnoreX = false;
+  this->cameraAnchorIgnoreY = false;
+}
+
 void Player::onTransition() {
   this->jumpGraceTimer = 0.0f;
   this->jumpBufferTimer = 0.0f;
   this->dashBufferTimer = 0.0f;
   this->varJumpTimer = 0.0f;
+  this->autoJump = false;
+  this->controller.setExternalSupport(nullptr);
+  this->controller.clearSupportVelocity();
   this->resetWallSlideTimer();
   this->wallSlideDir = 0;
   this->climbHopDir = 0;
   this->forceMoveDir = 0;
   this->forceMoveTimer = 0.0f;
+  this->clearCameraAnchor();
+  this->strawberryTrail.clear();
 
   this->refillDash();
   this->refillStamina();
   this->input.consumeJumpPressed();
   this->input.consumeDashPressed();
+}
+
+void Player::beforeUpTransition() {
+  const PlayerAttribute &attribute = this->getAttribute();
+  Vec2 &velocity = this->controller.getVelocity();
+
+  velocity.setX(0.0f);
+  velocity.setY(-attribute.getJumpSpeed());
+  this->varJumpSpeed = velocity.getY();
+  this->varJumpTimer = attribute.getVarJumpTime();
+  this->autoJump = true;
+  this->dashCooldownTimer = attribute.getDashCooldown();
+
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
 }
 
 bool Player::hasJumpBuffered() const { return this->jumpBufferTimer > 0.0f; }
@@ -1093,9 +1256,10 @@ void Player::updateTimers(float dt) {
   else if (this->jumpBufferTimer > 0.0f)
     this->jumpBufferTimer -= dt;
 
-  if (this->controller.isGrounded())
+  if (this->onGround) {
+    this->autoJump = false;
     this->jumpGraceTimer = attribute.getJumpGraceTime();
-  else if (this->jumpGraceTimer > 0.0f)
+  } else if (this->jumpGraceTimer > 0.0f)
     this->jumpGraceTimer -= dt;
 
   if (this->input.consumeDashPressed())
@@ -1108,8 +1272,7 @@ void Player::updateTimers(float dt) {
 
   if (this->dashRefillCooldownTimer > 0.0f)
     this->dashRefillCooldownTimer -= dt;
-  else if (this->controller.isGrounded() &&
-           this->dashes < attribute.getMaxDashes())
+  else if (this->onGround && this->dashes < attribute.getMaxDashes())
     this->dashes = attribute.getMaxDashes();
 
   if (this->wallSlideDir != 0) {
@@ -1120,10 +1283,10 @@ void Player::updateTimers(float dt) {
   if (this->forceMoveTimer > 0.0f)
     this->forceMoveTimer -= dt;
 
-  if (this->controller.isGrounded())
+  if (this->onGround)
     this->resetWallSlideTimer();
 
-  if (this->controller.isGrounded())
+  if (this->onGround)
     this->refillStamina();
 }
 
@@ -1133,7 +1296,7 @@ void Player::resetWallSlideTimer() {
 
 void Player::updateAnimationParameters() {
   const PlayerAttribute &attribute = this->getAttribute();
-  const bool grounded = this->controller.isGrounded();
+  const bool grounded = this->onGround;
   const Vec2 &velocity = this->controller.getVelocity();
 
   if (grounded)

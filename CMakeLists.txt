@@ -79,8 +79,6 @@ add_library(engine STATIC
   src/engine/render/render_layer.h
   src/engine/render/screen_distortion_pass.cpp
   src/engine/render/screen_distortion_pass.h
-  src/engine/render/light2d_pass.cpp
-  src/engine/render/light2d_pass.h
   src/engine/render/layer_composite_pass.cpp
   src/engine/render/layer_composite_pass.h
   src/engine/render/canvas_space.cpp
@@ -140,8 +138,6 @@ add_library(engine STATIC
   src/engine/render/blur_pass.h
   src/engine/render/lighting.cpp
   src/engine/render/lighting.h
-  src/engine/render/light2d.cpp
-  src/engine/render/light2d.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
   src/engine/render/mesh_data.h
@@ -263,9 +259,6 @@ add_library(engine STATIC
   src/engine/input/mapping.cpp
   src/engine/input/mapping.h
 
-  src/engine/ui/menu.cpp
-  src/engine/ui/menu.h
-
   src/engine/scene/scene.cpp
   src/engine/scene/scene.h
   src/engine/scene/scene_context.h
@@ -279,8 +272,6 @@ add_library(engine STATIC
   src/engine/script/task.h
   src/engine/script/script.h
 
-  src/engine/cutscene/cutscene_player.cpp
-  src/engine/cutscene/cutscene_player.h
 )
 
 target_include_directories(engine PUBLIC
@@ -316,10 +307,19 @@ add_executable(Celeste-like
   src/game/save/save_codec.cpp
   src/game/save/save_codec.h
   src/game/save/save_data.h
+  src/game/save/save.cpp
+  src/game/save/save.h
   src/game/save/save_manager.cpp
   src/game/save/save_manager.h
+  src/game/save/save_progress.cpp
+  src/game/save/save_progress.h
   src/game/save/save_store.cpp
   src/game/save/save_store.h
+
+  src/game/session/progress_tracker.cpp
+  src/game/session/progress_tracker.h
+  src/game/session/level_state_restorer.cpp
+  src/game/session/level_state_restorer.h
 
   src/game/entity/player.cpp
   src/game/entity/player.h
@@ -329,6 +329,7 @@ add_executable(Celeste-like
   src/game/entity/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
+  src/game/entity/restorable_entity.h
   src/game/entity/bird_npc.cpp
   src/game/entity/bird_npc.h
   src/game/entity/bridge/bridge.cpp
@@ -340,23 +341,69 @@ add_executable(Celeste-like
   src/game/entity/decorator/flutter_bird.h
   src/game/entity/decorator/lamp.cpp
   src/game/entity/decorator/lamp.h
+  src/game/entity/decorator/bonfire.cpp
+  src/game/entity/decorator/bonfire.h
+  src/game/entity/decorator/light_beam.cpp
+  src/game/entity/decorator/light_beam.h
+  src/game/entity/decorator/forsaken_city_satellite.cpp
+  src/game/entity/decorator/forsaken_city_satellite.h
+  src/game/entity/decorator/memorial.cpp
+  src/game/entity/decorator/memorial.h
+  src/game/entity/decorator/overlay_wall.cpp
+  src/game/entity/decorator/overlay_wall.h
   src/game/entity/decorator/pavement.cpp
   src/game/entity/decorator/pavement.h
   src/game/entity/decorator/wire.cpp
   src/game/entity/decorator/wire.h
   src/game/entity/obstacle/obstacle.h
+  src/game/entity/obstacle/jump_thru.cpp
+  src/game/entity/obstacle/jump_thru.h
+  src/game/entity/obstacle/crumble_block.cpp
+  src/game/entity/obstacle/crumble_block.h
+  src/game/entity/obstacle/cassette_block.cpp
+  src/game/entity/obstacle/cassette_block.h
+  src/game/entity/obstacle/cassette_block_manager.cpp
+  src/game/entity/obstacle/cassette_block_manager.h
+  src/game/entity/obstacle/dash_block.cpp
+  src/game/entity/obstacle/dash_block.h
+  src/game/entity/obstacle/falling_block.cpp
+  src/game/entity/obstacle/falling_block.h
+  src/game/entity/obstacle/platform.h
+  src/game/entity/obstacle/refill.cpp
+  src/game/entity/obstacle/refill.h
   src/game/entity/obstacle/snow_wall.cpp
   src/game/entity/obstacle/snow_wall.h
+  src/game/entity/obstacle/solid_block.cpp
+  src/game/entity/obstacle/solid_block.h
+  src/game/entity/obstacle/spikes.cpp
+  src/game/entity/obstacle/spikes.h
+  src/game/entity/obstacle/spring.cpp
+  src/game/entity/obstacle/spring.h
+  src/game/entity/obstacle/zip_mover.cpp
+  src/game/entity/obstacle/zip_mover.h
   src/game/entity/npc00_granny.cpp
   src/game/entity/npc00_granny.h
   src/game/entity/npc00_granny_state.cpp
   src/game/entity/npc00_granny_state.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
+  src/game/entity/collectible/strawberry.cpp
+  src/game/entity/collectible/strawberry.h
+  src/game/entity/collectible/strawberry_trail.cpp
+  src/game/entity/collectible/strawberry_trail.h
+  src/game/entity/collectible/cassette.cpp
+  src/game/entity/collectible/cassette.h
+  src/game/entity/collectible/heart_gem.cpp
+  src/game/entity/collectible/heart_gem.h
+  src/game/entity/npc01_theo.cpp
+  src/game/entity/npc01_theo.h
 
   src/game/event/player_wall_slide.h
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
+  src/game/event/strawberry_wings_burst.h
+  src/game/event/strawberry_pulse.h
+  src/game/event/refill_particle.h
   src/game/event/player_jump.h
   src/game/event/player_duck.h
   src/game/event/player_footstep.h
@@ -368,8 +415,15 @@ add_executable(Celeste-like
   src/game/event/bridge_collapse.h
   src/game/event/bridge_collapse_end.h
   src/game/event/bridge_support_break.h
+  src/game/event/crumble_block_dust.h
   src/game/event/entity_land.h
   src/game/event/granny_laugh.h
+  src/game/event/checkpoint_activated.h
+  src/game/event/granny_talk_requested.h
+  src/game/event/set_session_flag_requested.h
+  src/game/event/bird_ending_requested.h
+  src/game/event/room_activated.h
+  src/game/event/room_transition.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
@@ -377,10 +431,14 @@ add_executable(Celeste-like
   src/game/listener/player_dash_trail_listener.h
   src/game/listener/player_dash_screen_listener.cpp
   src/game/listener/player_dash_screen_listener.h
+  src/game/listener/strawberry_pulse_listener.cpp
+  src/game/listener/strawberry_pulse_listener.h
   src/game/listener/player_death_effect_listener.cpp
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
   src/game/listener/player_death_transition_listener.h
+  src/game/listener/player_transition_listener.cpp
+  src/game/listener/player_transition_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 
@@ -389,13 +447,23 @@ add_executable(Celeste-like
   src/game/audio/audio_tracks.h
   src/game/audio/master_output.cpp
   src/game/audio/master_output.h
+  src/game/audio/sfx.cpp
+  src/game/audio/sfx.h
 
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
+  src/game/render/game_renderers.h
+  src/game/render/lighting/bloom_source.h
+  src/game/render/lighting/lighting_feature.cpp
+  src/game/render/lighting/lighting_feature.h
+  src/game/render/lighting/light_source.h
+  src/game/render/lighting/lighting_data.h
   src/game/render/render_layer.h
   src/game/render/depth.h
   src/game/render/mountain_backdrop.cpp
   src/game/render/mountain_backdrop.h
+  src/game/render/level_painter.cpp
+  src/game/render/level_painter.h
 
   src/game/particle/particle_type.h
   src/game/particle/particle_presets.cpp
@@ -441,8 +509,14 @@ add_executable(Celeste-like
   src/game/cutscene/bird_tutorial_layer.h
   src/game/cutscene/cs00_ending.cpp
   src/game/cutscene/cs00_ending.h
+  src/game/cutscene/cs01_ending.cpp
+  src/game/cutscene/cs01_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
+  src/game/cutscene/cutscene_director.cpp
+  src/game/cutscene/cutscene_director.h
+  src/game/cutscene/cutscene_runner.cpp
+  src/game/cutscene/cutscene_runner.h
   src/game/cutscene/prologue_ending_layer.cpp
   src/game/cutscene/prologue_ending_layer.h
 
@@ -450,10 +524,16 @@ add_executable(Celeste-like
   src/game/map/level.h
   src/game/map/level_loader.cpp
   src/game/map/level_loader.h
-  src/game/map/map.cpp
-  src/game/map/map.h
+  src/game/map/map_layout.cpp
+  src/game/map/map_layout.h
+  src/game/map/map_service.cpp
+  src/game/map/map_service.h
+  src/game/map/room.cpp
+  src/game/map/room.h
   src/game/map/surface.cpp
   src/game/map/surface.h
+  src/game/map/trigger.cpp
+  src/game/map/trigger.h
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
@@ -474,15 +554,16 @@ add_executable(Celeste-like
   src/game/effect/player_dash_trail.h
   src/game/effect/player_dash_wave.cpp
   src/game/effect/player_dash_wave.h
+  src/game/effect/displacement_bursts.cpp
+  src/game/effect/displacement_bursts.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
 
+  src/game/ui/menu.cpp
+  src/game/ui/menu.h
+
   src/game/scene/backdrop_painter.cpp
   src/game/scene/backdrop_painter.h
-  src/game/scene/level_painter.cpp
-  src/game/scene/level_painter.h
-  src/game/scene/level_transition.cpp
-  src/game/scene/level_transition.h
   src/game/scene/particle_canvas_item.cpp
   src/game/scene/particle_canvas_item.h
   src/game/scene/pause_menu_layer.cpp
@@ -519,4 +600,5 @@ target_compile_definitions(Celeste-like PRIVATE
 target_link_libraries(Celeste-like PRIVATE
   engine
   nlohmann_json::nlohmann_json
+  stb::stb
 )

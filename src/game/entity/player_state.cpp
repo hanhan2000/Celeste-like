@@ -22,6 +22,9 @@ using namespace celeste::scene;
 
 namespace {
 
+constexpr float FAST_FALL_MAX_SPEED = 240.0f;
+constexpr float MAX_FALL_CHANGE_SPEED = 300.0f;
+
 float approach(float from, float to, float step) {
   return from > to ? std::max(from - step, to) : std::min(from + step, to);
 }
@@ -31,12 +34,15 @@ void jump(Player &player, float inputX) {
   Vec2 &velocity = player.getController().getVelocity();
 
   player.consumeJumpBuffer();
+  player.setAutoJump(false);
   player.setJumpGraceTimer(0.0f);
   player.setVarJumpTimer(attribute.getVarJumpTime());
   player.resetWallSlideTimer();
 
   velocity.setX(velocity.getX() + attribute.getJumpHBoost() * inputX);
   velocity.setY(-attribute.getJumpSpeed());
+  velocity += player.getLiftBoost();
+  player.setVarJumpSpeed(velocity.getY());
 
   player.setScale({.6f, 1.4f});
   if (!player.isDucking())
@@ -48,12 +54,15 @@ void wallJump(Player &player, int direction, float inputX) {
   Vec2 &velocity = player.getController().getVelocity();
 
   player.consumeJumpBuffer();
+  player.setAutoJump(false);
   player.setJumpGraceTimer(0.0f);
   player.setVarJumpTimer(attribute.getVarJumpTime());
   player.resetWallSlideTimer();
 
   velocity.setX(static_cast<float>(direction) * attribute.getWallJumpHSpeed());
   velocity.setY(-attribute.getJumpSpeed());
+  velocity += player.getLiftBoost();
+  player.setVarJumpSpeed(velocity.getY());
 
   if (inputX != 0.0f)
     player.forceMove(direction, attribute.getWallJumpForceTime());
@@ -87,7 +96,9 @@ void emitClimbEvent(Player &player, PlayerClimbType type) {
 } // namespace
 
 void PlayerNormalState::enter(Player &player) {
-  if (player.getVarJumpTimer() <= 0.0f || !player.getInput().getJump())
+  this->maxFall = player.getAttribute().getMaxFallSpeed();
+
+  if (player.getVarJumpTimer() <= 0.0f || !player.isJumpHeld())
     return;
 
   player.getController().setGravityScale(0.0f);
@@ -97,12 +108,32 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
                                                                float dt) {
   PlayerInput &input = player.getInput();
   const PlayerAttribute &attribute = player.getAttribute();
-  const bool grounded = player.getController().isGrounded();
+  const bool grounded = player.isOnGround();
   Scene *scene = player.getScene();
   EventManager *events =
       scene != nullptr ? scene->getService<EventManager>() : nullptr;
 
-  player.getController().setMaxFallSpeed(attribute.getMaxFallSpeed());
+  const bool fastFalling =
+      input.getDown() &&
+      player.getController().getVelocity().getY() >=
+          attribute.getMaxFallSpeed();
+  this->maxFall =
+      approach(this->maxFall,
+               fastFalling ? FAST_FALL_MAX_SPEED : attribute.getMaxFallSpeed(),
+               MAX_FALL_CHANGE_SPEED * dt);
+  player.getController().setMaxFallSpeed(this->maxFall);
+
+  if (fastFalling) {
+    const float halfRange =
+        (FAST_FALL_MAX_SPEED - attribute.getMaxFallSpeed()) * .5f;
+    const float squashStart = attribute.getMaxFallSpeed() + halfRange;
+    const float vy = player.getController().getVelocity().getY();
+    if (vy >= squashStart) {
+      const float amount =
+          std::min(1.0f, (vy - squashStart) / halfRange);
+      player.setScale({1.0f - .5f * amount, 1.0f + .5f * amount});
+    }
+  }
 
   // 撞头后结束可变跳，避免按住跳跃继续贴顶悬浮
   if (player.getController().didHitCeiling() &&
@@ -122,6 +153,12 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
   }
 
   Vec2 &vel = player.getController().getVelocity();
+  const Vec2 liftBoost = player.getLiftBoost();
+  if (liftBoost.getY() < 0.0f &&
+      player.getController().wasGrounded() && !grounded &&
+      vel.getY() >= 0.0f)
+    vel.setY(liftBoost.getY());
+
   const float facing = player.getDirection() == Direction::LEFT ? -1.0f : 1.0f;
   const bool movingAway =
       vel.getX() != 0.0f && (vel.getX() > 0.0f ? 1.0f : -1.0f) == -facing;
@@ -244,15 +281,15 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
           PlayerWallSlideEvent(player.getCenter(), player.getWallSlideDir()));
   }
 
-  if (player.getVarJumpTimer() > 0.0f && input.getJump()) {
+  if (player.getVarJumpTimer() > 0.0f && player.isJumpHeld()) {
     player.setVarJumpTimer(player.getVarJumpTimer() - dt);
     player.getController().setGravityScale(0.0f);
-    vel.setY(std::min(vel.getY(), -attribute.getJumpSpeed()));
+    vel.setY(std::min(vel.getY(), player.getVarJumpSpeed()));
   } else {
     player.setVarJumpTimer(0.0f);
 
     const float vy = vel.getY();
-    if (input.getJump() && std::fabs(vy) < 40.0f)
+    if (player.isJumpHeld() && std::fabs(vy) < 40.0f)
       player.getController().setGravityScale(.5f);
     else
       player.getController().setGravityScale(1.0f);
@@ -289,6 +326,7 @@ void PlayerClimbState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
 
   player.setVarJumpTimer(0.0f);
+  player.setAutoJump(false);
   player.getController().setGravityScale(0.0f);
 
   Vec2 &velocity = player.getController().getVelocity();
@@ -326,7 +364,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
         events->emit(PlayerJumpEvent(facing > 0 ? PlayerJumpType::WallRight
                                                 : PlayerJumpType::WallLeft));
     } else {
-      if (!player.getController().isGrounded())
+      if (!player.isOnGround())
         player.consumeStamina(attribute.getClimbJumpCost());
 
       jump(player, inputX);
@@ -370,7 +408,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
         target = attribute.getClimbUpSpeed();
       }
     } else if (input.getDown()) {
-      if (!player.getController().isGrounded())
+      if (!player.isOnGround())
         target = attribute.getClimbDownSpeed();
     } else {
       trySlip = true;
@@ -414,8 +452,7 @@ void PlayerClimbState::exit(Player &player) {
 void PlayerDashState::enter(Player &player) {
   const PlayerAttribute &attribute = player.getAttribute();
 
-  if (!player.getController().isGrounded() && player.isDucking() &&
-      player.canUnduck())
+  if (!player.isOnGround() && player.isDucking() && player.canUnduck())
     player.setDucking(false);
 
   this->dashB = player.getDashes() == 2;

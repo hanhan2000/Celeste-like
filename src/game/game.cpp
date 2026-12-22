@@ -2,6 +2,8 @@
 
 #include "engine/asset/asset.h"
 #include "engine/audio/default_audio_backend.h"
+#include "engine/render/render_service.h"
+#include "engine/render/view_renderer.h"
 #include "game/audio/audio_director.h"
 #include "game/audio/master_output.h"
 #include "game/asset/importer/binary_map_importer.h"
@@ -10,9 +12,13 @@
 #include "game/asset/importer/json_portrait_importer.h"
 #include "game/asset/importer/json_textbox_importer.h"
 #include "game/asset/importer/json_texture_atlas_importer.h"
+#include "game/map/map_service.h"
+#include "game/render/game_renderers.h"
+#include "game/render/lighting/lighting_feature.h"
 #include "game/save/save_manager.h"
 #include "game/overworld/overworld_scene.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
@@ -74,6 +80,8 @@ std::filesystem::path resolveSaveDirectory() {
 Game::Game() : Engine(makeConfig()) {
   this->addService<SaveManager>(resolveSaveDirectory());
   this->addService<AudioDirector>();
+  this->addService<MapService>();
+  this->addService<GameRenderers>();
 
   asset::AssetManager &assets = this->getAssetManager();
   assets.registerImporter<TextureAtlas>(
@@ -89,6 +97,20 @@ Game::Game() : Engine(makeConfig()) {
 }
 
 void Game::onStartup() {
+  ViewRendererDesc worldRenderer;
+  worldRenderer.features.push_back(ViewRendererFeatureDesc{
+      .stage = RenderFeatureStage::AfterScene,
+      .factory = [] { return std::make_unique<LightingFeature>(); },
+  });
+
+  GameRenderers *renderers = this->getService<GameRenderers>();
+  if (renderers != nullptr) {
+    renderers->world = this->getRenderService().registerViewRenderer(
+        "CelesteWorld", std::move(worldRenderer));
+  }
+  if (renderers == nullptr || !renderers->world)
+    std::fprintf(stderr, "世界渲染器注册失败\n");
+
   this->getSceneManager().start(
       [] {
         return std::make_unique<OverworldScene>(

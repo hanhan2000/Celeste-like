@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/core/frame_info.h"
-#include "engine/cutscene/cutscene_player.h"
 #include "engine/entity/entity.h"
 #include "engine/entity/entity_tracker.h"
 #include "engine/physics/physics_space.h"
@@ -46,8 +45,6 @@ private:
   entity::EntityTracker entityTracker;
   std::vector<std::unique_ptr<entity::Entity>> entities;
   std::unique_ptr<SceneLayerStack> layers;
-  std::unique_ptr<cutscene::CutscenePlayer> cutscenePlayer;
-  cutscene::CutscenePlayer &getCutscenePlayer();
   ProcessMode processMode = ProcessMode::Pausable;
 
   ProcessMode resolveProcessMode(ProcessMode mode) const;
@@ -155,12 +152,6 @@ public:
   }
 
   SceneLayerStack &getLayers();
-
-  bool playCutscene(std::unique_ptr<script::Script> script);
-
-  void skipCutscene();
-
-  bool isCutscenePlaying() const;
 
   void setProcessMode(ProcessMode mode) { this->processMode = mode; }
 

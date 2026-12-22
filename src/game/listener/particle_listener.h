@@ -13,11 +13,14 @@ namespace celeste::game {
 
 class EntityLandEvent;
 class BridgeSupportBreakEvent;
+class CrumbleBlockDustEvent;
 class ParticlePresets;
 class PlayerDashParticleEvent;
 class PlayerWallSlideEvent;
+class RefillParticleEvent;
 class SnowWallFallEvent;
 class SnowWallLandEvent;
+class StrawberryWingsBurstEvent;
 
 class ParticleListener {
 private:
@@ -39,6 +42,12 @@ private:
   void onSnowWallLand(const SnowWallLandEvent &event);
 
   void onBridgeSupportBreak(const BridgeSupportBreakEvent &event);
+
+  void onCrumbleBlockDust(const CrumbleBlockDustEvent &event);
+
+  void onStrawberryWingsBurst(const StrawberryWingsBurstEvent &event);
+
+  void onRefillParticle(const RefillParticleEvent &event);
 
 public:
   ParticleListener(particle::ParticleManager &particles, ParticlePresets &presets,

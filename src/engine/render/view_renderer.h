@@ -64,6 +64,7 @@ public:
   virtual void destroy() {}
 
   // 渲染一个 RenderGroup 到单个颜色目标。
+  // 目标按预乘 alpha 保存，最终由输出合成阶段叠加到画面。
   virtual RenderGraph::TextureHandle
   renderView(RenderViewContext &context) = 0;
 };

@@ -3,11 +3,14 @@
 #include "engine/event/event_manager.h"
 #include "engine/particle/particle_manager.h"
 #include "game/event/bridge_support_break.h"
+#include "game/event/crumble_block_dust.h"
 #include "game/event/player_dash_particle.h"
 #include "game/event/entity_land.h"
 #include "game/event/player_wall_slide.h"
+#include "game/event/refill_particle.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
+#include "game/event/strawberry_wings_burst.h"
 #include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
@@ -36,6 +39,19 @@ constexpr float SNOW_WALL_DUST_SPREAD = 4.0f;
 
 constexpr float BRIDGE_DUST_SPREAD = 4.0f;
 constexpr int BRIDGE_DUST_COUNT = 8;
+
+constexpr float WINGS_BURST_OFFSET_X = 8.0f;
+constexpr float WINGS_BURST_RANGE_X = 4.0f;
+constexpr float WINGS_BURST_RANGE_Y = 2.0f;
+constexpr int WINGS_BURST_COUNT = 8;
+
+constexpr float REFILL_GLOW_SPREAD = 5.0f;
+constexpr float REFILL_REGEN_SPREAD = 2.0f;
+constexpr float REFILL_SHATTER_SPREAD = 4.0f;
+constexpr int REFILL_REGEN_COUNT = 16;
+constexpr int REFILL_SHATTER_COUNT = 5;
+
+constexpr float CRUMBLE_DUST_SPREAD = 3.0f;
 
 } // namespace
 
@@ -66,6 +82,58 @@ void ParticleListener::subscribe(EventManager &events) {
       [this](const BridgeSupportBreakEvent &event) {
         this->onBridgeSupportBreak(event);
       }));
+  this->subscriptions.push_back(events.subscribe<StrawberryWingsBurstEvent>(
+      [this](const StrawberryWingsBurstEvent &event) {
+        this->onStrawberryWingsBurst(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<RefillParticleEvent>(
+      [this](const RefillParticleEvent &event) {
+        this->onRefillParticle(event);
+      }));
+  this->subscriptions.push_back(events.subscribe<CrumbleBlockDustEvent>(
+      [this](const CrumbleBlockDustEvent &event) {
+        this->onCrumbleBlockDust(event);
+      }));
+}
+
+void ParticleListener::onCrumbleBlockDust(
+    const CrumbleBlockDustEvent &event) {
+  const float direction = std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spread(-CRUMBLE_DUST_SPREAD,
+                                               CRUMBLE_DUST_SPREAD);
+
+  for (const Vec2 &base : event.getPositions()) {
+    for (int i = 0; i < 2; i++) {
+      const Vec2 position{base.getX() + spread(this->random),
+                          base.getY() + spread(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::FrontParticles),
+          SpriteParticle::create(this->presets.getCrumble(), position,
+                                 direction, this->random));
+    }
+  }
+}
+
+void ParticleListener::onStrawberryWingsBurst(
+    const StrawberryWingsBurstEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spreadX(-WINGS_BURST_RANGE_X,
+                                                WINGS_BURST_RANGE_X);
+  std::uniform_real_distribution<float> spreadY(-WINGS_BURST_RANGE_Y,
+                                                WINGS_BURST_RANGE_Y);
+
+  for (int side : {-1, 1}) {
+    for (int i = 0; i < WINGS_BURST_COUNT; i++) {
+      const Vec2 emitPosition{
+          position.getX() + side * WINGS_BURST_OFFSET_X + spreadX(this->random),
+          position.getY() + spreadY(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::FrontParticles),
+          SpriteParticle::create(this->presets.getWingsBurst(), emitPosition,
+                                 direction, this->random));
+    }
+  }
 }
 
 void ParticleListener::onEntityLand(const EntityLandEvent &event) {
@@ -191,6 +259,58 @@ void ParticleListener::onBridgeSupportBreak(
           static_cast<int>(GameDepth::ForegroundParticles),
           SpriteParticle::create(this->presets.getDust(), dustPosition,
                                  direction, this->random));
+    }
+  }
+}
+
+void ParticleListener::onRefillParticle(const RefillParticleEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const bool twoDashes = event.isTwoDashes();
+
+  if (event.getKind() == RefillParticleEvent::Kind::Glow) {
+    std::uniform_real_distribution<float> spread(-REFILL_GLOW_SPREAD,
+                                                 REFILL_GLOW_SPREAD);
+    const Vec2 particlePosition{position.getX() + spread(this->random),
+                                position.getY() + spread(this->random)};
+    this->particles.add(
+        static_cast<int>(GameDepth::ForegroundParticles),
+        SpriteParticle::create(
+            twoDashes ? this->presets.getRefillGlowTwo()
+                      : this->presets.getRefillGlow(),
+            particlePosition, 0.0f, this->random));
+    return;
+  }
+
+  if (event.getKind() == RefillParticleEvent::Kind::Regen) {
+    std::uniform_real_distribution<float> spread(-REFILL_REGEN_SPREAD,
+                                                 REFILL_REGEN_SPREAD);
+    for (int i = 0; i < REFILL_REGEN_COUNT; i++) {
+      const Vec2 particlePosition{position.getX() + spread(this->random),
+                                  position.getY() + spread(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::ForegroundParticles),
+          SpriteParticle::create(
+              twoDashes ? this->presets.getRefillRegenTwo()
+                        : this->presets.getRefillRegen(),
+              particlePosition, 0.0f, this->random));
+    }
+    return;
+  }
+
+  const float direction = event.getDirection();
+  std::uniform_real_distribution<float> spread(-REFILL_SHATTER_SPREAD,
+                                               REFILL_SHATTER_SPREAD);
+  const float halfTurn = std::numbers::pi_v<float> * 0.5f;
+  for (const float side : {-halfTurn, halfTurn}) {
+    for (int i = 0; i < REFILL_SHATTER_COUNT; i++) {
+      const Vec2 particlePosition{position.getX() + spread(this->random),
+                                  position.getY() + spread(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::ForegroundParticles),
+          SpriteParticle::create(
+              twoDashes ? this->presets.getRefillShatterTwo()
+                        : this->presets.getRefillShatter(),
+              particlePosition, direction + side, this->random));
     }
   }
 }

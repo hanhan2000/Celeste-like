@@ -18,9 +18,11 @@ BackdropPainter::BackdropPainter(bool foreground)
 
 bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
                            const std::vector<StyleLayerData> &foregroundData,
-                           const TextureAtlas &atlas) {
-  auto loadEntries = [&atlas](const std::vector<StyleLayerData> &data,
-                              std::vector<Entry> &entries, bool foreground) {
+                           const TextureAtlas &atlas,
+                           const TextureAtlas *extraAtlas) {
+  auto loadEntries = [&atlas, extraAtlas](
+                         const std::vector<StyleLayerData> &data,
+                         std::vector<Entry> &entries, bool foreground) {
     entries.clear();
 
     for (const StyleLayerData &item : data) {
@@ -31,13 +33,16 @@ bool BackdropPainter::load(const std::vector<StyleLayerData> &backgroundData,
       }
 
       const Subtexture *frame = atlas.get(item.texture);
+      if (frame == nullptr && extraAtlas != nullptr)
+        frame = extraAtlas->get(item.texture);
       if (frame == nullptr)
         continue;
 
       entries.emplace_back(
           std::in_place_type<Layer>,
           Layer{*frame, item.x, item.y, item.scrollX, item.scrollY,
-                item.alpha, item.loopX, item.loopY});
+                item.alpha, item.speedX, item.speedY, item.loopX, item.loopY,
+                item.blendMode == "additive"});
     }
   };
 
@@ -56,6 +61,7 @@ float BackdropPainter::wrap(float value, float period) {
 }
 
 void BackdropPainter::update(float dt, const BackdropContext &context) {
+  this->elapsed += dt;
   std::vector<Entry> &entries =
       this->foreground ? this->foregrounds : this->backgrounds;
 
@@ -116,18 +122,25 @@ void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
     if (frameWidth <= 0.0f || frameHeight <= 0.0f)
       continue;
 
-    float x = layer.x - cameraX * layer.scrollX;
-    float y = layer.y - cameraY * layer.scrollY;
+    float x = layer.x - cameraX * layer.scrollX + this->elapsed * layer.speedX;
+    float y = layer.y - cameraY * layer.scrollY + this->elapsed * layer.speedY;
 
     if (layer.loopX)
       x = BackdropPainter::wrap(x, frameWidth) - frameWidth;
     if (layer.loopY)
       y = BackdropPainter::wrap(y, frameHeight) - frameHeight;
 
+    const Color color =
+        layer.additive
+            ? Color{layer.alpha, layer.alpha, layer.alpha, layer.alpha}
+            : Color::WHITE.withAlpha(layer.alpha);
+
+    if (layer.additive)
+      canvas.setBlendMode(BlendMode::Additive);
+
     for (float drawY = y; drawY < viewHeight; drawY += frameHeight) {
       for (float drawX = x; drawX < viewWidth; drawX += frameWidth) {
-        canvas.draw(layer.frame, drawX, drawY,
-                    Color::WHITE.withAlpha(layer.alpha), depth);
+        canvas.draw(layer.frame, drawX, drawY, color, depth);
 
         if (!layer.loopX)
           break;
@@ -136,6 +149,9 @@ void BackdropPainter::drawLayers(Canvas2D &canvas, const View2D &view,
       if (!layer.loopY)
         break;
     }
+
+    if (layer.additive)
+      canvas.setBlendMode(BlendMode::Alpha);
   }
 }
 

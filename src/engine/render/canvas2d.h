@@ -76,6 +76,10 @@ public:
 
   const View2D &getView() const { return this->view; }
 
+  void setBlendMode(BlendMode blendMode) {
+    this->currentBlend = blendMode;
+  }
+
   void push(float offsetX, float offsetY);
   void push(float offsetX, float offsetY, float scaleX, float scaleY);
   void pop();

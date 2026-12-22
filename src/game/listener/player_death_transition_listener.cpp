@@ -5,8 +5,8 @@
 #include "game/effect/player_death_effect.h"
 #include "game/entity/player.h"
 #include "game/event/player_dead.h"
+#include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/map/map.h"
 
 namespace celeste::game {
 
@@ -20,9 +20,9 @@ constexpr float DEATH_WAIT_RATIO = 0.65f;
 
 PlayerDeathTransitionListener::PlayerDeathTransitionListener(
     asset::AssetScope &assets, effect::ScreenEffects &screenEffects,
-    input::InputRouter &inputRouter, Map &map)
+    input::InputRouter &inputRouter, Level &level)
     : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter),
-      map(map) {}
+      level(level) {}
 
 void PlayerDeathTransitionListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
@@ -47,9 +47,9 @@ script::Task PlayerDeathTransitionListener::run(Player &player) {
     this->screenEffects.remove(*out);
   }
 
-  Level &level = this->map.getCurrentLevel();
-  this->map.reloadCurrentLevel();
-  player.respawn(level.getRespawnPoint());
+  Room &room = this->level.getCurrentRoom();
+  this->level.reloadCurrentRoom();
+  player.respawn(room.getRespawnPoint());
 
   auto *in = this->screenEffects.add<CurtainEffect>(
       this->assets, true);

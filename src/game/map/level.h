@@ -1,123 +1,80 @@
 #pragma once
 
-#include "engine/entity/entity2d.h"
-#include "engine/physics/body2d.h"
-#include "engine/render/light2d.h"
-#include "engine/scene/scene.h"
-#include "game/asset/level_asset.h"
-#include "game/map/surface.h"
-#include "game/scene/level_painter.h"
+#include "engine/physics/physics_defs.h"
+#include "game/map/map_layout.h"
 
 #include <memory>
-#include <type_traits>
-#include <utility>
+#include <string>
 #include <vector>
+
+namespace celeste::scene {
+class Scene;
+}
+
+namespace celeste::core {
+class Camera2D;
+}
 
 namespace celeste::game {
 
+class Room;
+class LevelAsset;
+class MapAsset;
 class Player;
 
 class Level {
 private:
-  const LevelAsset &asset;
+  core::Camera2D &camera;
 
-  scene::Scene &scene;
+  Player *player = nullptr;
 
-  LevelPainter levelPainter;
-  std::unique_ptr<LevelPainterLayer> backgroundPainter;
-  std::unique_ptr<LevelPainterLayer> foregroundPainter;
+  MapLayout layout;
 
-  std::vector<const LevelAsset *> terrainNeighbors;
+  std::vector<std::unique_ptr<Room>> rooms;
 
-  std::vector<entity::Entity2D *> entities;
+  Room *activeRoom = nullptr;
+  Room *previousRoom = nullptr;
 
-  physics::Body2D terrainBody;
+  bool levelSwitching = false;
+  float levelSwitchElapsed = 0.0f;
 
-  render::LightOccluder2D lightOccluder;
+  math::Vec2 transitionTargetFoot;
+  math::Vec2 transitionTargetPosition;
 
-  math::Vec2 respawnPoint;
+  physics::BodyMode savedPlayerMode = physics::BodyMode::Dynamic;
 
-  int renderOrder = 0;
+  Room *findRoom(const LevelAsset &asset) const;
 
-  bool active = false;
-  bool entitiesLoaded = false;
+  void enforcePlayerBounds(Player &player);
 
-  void clipEntity(entity::Entity2D &entity);
-
-  void activateEntities();
-
-  void deactivateEntities();
+  void syncPlayerLevelBounds();
 
 public:
-  Level(const LevelAsset &asset, scene::Scene &scene);
+  Level(const MapAsset &mapAsset, scene::Scene &scene, core::Camera2D &camera,
+        const std::string &startRoomName = {});
 
-  template <typename T, typename... Args> T &spawn(Args &&...args) {
-    static_assert(std::is_base_of_v<entity::Entity2D, T>);
+  ~Level();
 
-    T &entity = this->scene.createEntity<T>(std::forward<Args>(args)...);
-
-    this->clipEntity(entity);
-    this->entities.push_back(&entity);
-
-    return entity;
-  }
-
-  template <typename T> std::vector<T *> getEntities() const {
-    std::vector<T *> result;
-
-    for (entity::Entity2D *entity : this->entities) {
-      if (auto *typed = dynamic_cast<T *>(entity))
-        result.push_back(typed);
-    }
-
-    return result;
-  }
-
-  void activate();
-
-  void deactivate();
-
-  void loadEntities();
-
-  void unloadEntities();
-
-  void reload();
-
-  void addTerrainNeighbor(const LevelAsset &neighbor);
-
-  void update(float dt, Player &player);
+  void update(float dt);
 
   void updateVisuals(float dt);
 
+  void postPhysics(float dt);
+
   void present(float alpha);
 
-  void setVisible(bool visible);
+  void updateVisibility(const math::Vec2 &viewPosition,
+                        const math::Vec2 &viewSize);
 
-  void setRenderOrder(int order);
+  bool isSwitchingLevel() const;
 
-  int getRenderOrder() const { return this->renderOrder; }
+  void reloadCurrentRoom();
 
-  scene::Scene &getScene() const { return this->scene; }
+  Player &getPlayer();
 
-  const LevelAsset &getAsset() const;
+  Room &getCurrentRoom();
 
-  math::Vec2 getSpawnPoint(const math::Vec2 &from) const;
-  void updateRespawnPoint(const math::Vec2 &from);
-  const math::Vec2 &getRespawnPoint() const { return this->respawnPoint; }
-
-  float getBottom() const;
-
-  math::Vec2 getCameraOffset() const;
-
-  float getCameraBoundsHeight() const;
-
-  bool isSolid(int col, int row) const;
-
-  bool isSolidAt(int worldX, int worldY) const;
-
-  SurfaceType getSurfaceAt(const math::Vec2 &point) const;
-
-  SurfaceType getStepSurface(const math::Vec2 &foot, float halfWidth) const;
+  const Room &getCurrentRoom() const;
 };
 
 } // namespace celeste::game

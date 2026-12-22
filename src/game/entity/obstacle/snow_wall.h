@@ -3,15 +3,16 @@
 #include "engine/math/vec.h"
 #include "game/asset/autotiler.h"
 #include "game/entity/obstacle/obstacle.h"
+#include "game/entity/obstacle/platform.h"
 
 #include <random>
 
 namespace celeste::game {
 
 struct EntityData;
-class Level;
+class Room;
 
-class SnowWall : public Obstacle {
+class SnowWall : public Obstacle, public Platform {
 private:
   enum class State { Idle, Shaking, Falling, Fallen };
 
@@ -45,7 +46,10 @@ public:
   SnowWall(const math::Vec2 &start, const math::Vec2 &end, float width,
            float height);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
+
+  const physics::Body2D *getSolidBody() const override;
+  math::Vec2 getShakeOffset() const override;
 
   void onAttach() override;
 

@@ -25,9 +25,12 @@ private:
     float scrollY = 0.0f;
 
     float alpha = 1.0f;
+    float speedX = 0.0f;
+    float speedY = 0.0f;
 
     bool loopX = false;
     bool loopY = false;
+    bool additive = false;
   };
 
   using Entry = std::variant<Layer, SnowBackdrop>;
@@ -35,6 +38,7 @@ private:
   std::vector<Entry> backgrounds;
   std::vector<Entry> foregrounds;
   bool foreground = false;
+  float elapsed = 0.0f;
 
   static float wrap(float value, float period);
 
@@ -46,7 +50,8 @@ public:
 
   bool load(const std::vector<StyleLayerData> &backgrounds,
             const std::vector<StyleLayerData> &foregrounds,
-            const TextureAtlas &atlas);
+            const TextureAtlas &atlas,
+            const TextureAtlas *extraAtlas = nullptr);
 
   void update(float dt, const BackdropContext &context);
 

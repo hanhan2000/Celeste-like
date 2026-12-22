@@ -13,8 +13,8 @@
 #include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
 #include "game/entity/player.h"
+#include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/map/map.h"
 #include "game/scene/scene.h"
 
 #include <algorithm>
@@ -138,12 +138,10 @@ script::Task Cs00Ending::run() {
   this->bird.startleAndFlyAway();
 
   co_await script::waitUntil([this] {
-    return this->player.isDead() ||
-           !this->player.getController().isGrounded();
+    return this->player.isDead() || !this->player.isOnGround();
   });
   co_await script::waitUntil([this] {
-    return this->player.isDead() ||
-           this->player.getController().isGrounded();
+    return this->player.isDead() || this->player.isOnGround();
   });
   if (this->player.isDead())
     co_return;
@@ -154,6 +152,7 @@ script::Task Cs00Ending::run() {
 script::Task Cs00Ending::runEndingSequence() {
   this->player.setFrozen(true);
   this->player.setDirection(Direction::RIGHT);
+  this->player.playAnimation("tired");
 
   co_await script::wait(ENDING_WAIT_BEFORE_MUSIC);
 
@@ -170,7 +169,7 @@ script::Task Cs00Ending::runEndingSequence() {
 
   const Vec2 cameraStart = this->scene.getCameraPosition();
   const float levelTop = static_cast<float>(
-      this->scene.getMap().getCurrentLevel().getAsset().getY());
+      this->scene.getLevel().getCurrentRoom().getAsset().getY());
   float ease = 0.0f;
   float snowAlpha = 1.0f;
   float effectAlpha = 0.0f;
@@ -324,8 +323,10 @@ void Cs00Ending::onEnd(bool skipped) {
   this->player.getInput().setRight(false);
   this->player.getInput().setUp(false);
 
-  if (!this->player.isDead())
+  if (!this->player.isDead()) {
     this->player.setFrozen(false);
+    this->player.playAnimation("idle");
+  }
 }
 
 } // namespace celeste::game

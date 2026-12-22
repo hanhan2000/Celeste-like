@@ -5,13 +5,13 @@
 #include "engine/entity/state.h"
 #include "engine/math/vec.h"
 #include "game/effect/granny_hahaha.h"
+#include "game/entity/restorable_entity.h"
 #include "game/event/granny_laugh.h"
 
 namespace celeste::game {
 
-class Dialogue;
 struct EntityData;
-class Level;
+class Room;
 class NPC00GrannyIdleState;
 class NPC00GrannyLaughState;
 class NPC00GrannyAirQuotesState;
@@ -19,14 +19,14 @@ class NPC00GrannyPointCaneState;
 
 enum class GrannyPose { Idle, Laugh, AirQuotes, PointCane };
 
-class NPC00Granny : public entity::Entity2D {
+class NPC00Granny : public entity::Entity2D, public RestorableEntity {
   friend class NPC00GrannyIdleState;
   friend class NPC00GrannyLaughState;
   friend class NPC00GrannyAirQuotesState;
   friend class NPC00GrannyPointCaneState;
 
 private:
-  Level &level;
+  Room &room;
 
   entity::EntityStateMachine<NPC00Granny> stateMachine;
   animation::AnimationPlayer animationPlayer;
@@ -44,7 +44,6 @@ private:
   bool laughFirstPhrase = false;
   bool laughSfxReady = true;
 
-  Dialogue *dialogue = nullptr;
   bool talking = false;
   bool talked = false;
 
@@ -57,9 +56,9 @@ private:
   void updateLaughSound();
 
 public:
-  NPC00Granny(Level &level, math::Vec2 position);
+  NPC00Granny(Room &room, math::Vec2 position);
 
-  static void spawn(Level &level, const EntityData &data);
+  static void spawn(Room &room, const EntityData &data);
 
   void onAttach() override;
   void update(float dt) override;
@@ -69,7 +68,9 @@ public:
   void setLaughFirstPhrase(bool value);
   void facePlayer();
   void faceRight();
+  void beginTalking();
   void finishTalking();
+  void restoreFromSave(const SaveProgress &progress) override;
 };
 
 } // namespace celeste::game

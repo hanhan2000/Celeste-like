@@ -18,34 +18,44 @@
 #include "game/asset/texture_atlas.h"
 #include "game/audio/audio_director.h"
 #include "game/audio/audio_tracks.h"
+#include "game/cutscene/cutscene_director.h"
 #include "game/dialogue/dialogue.h"
-#include "game/entity/player.h"
 #include "game/effect/backdrop_context.h"
-#include "game/event/player_dead.h"
-#include "game/event/player_respawn.h"
 #include "game/effect/screen_fade.h"
-#include "game/listener/player_death_effect_listener.h"
-#include "game/listener/player_dash_trail_listener.h"
-#include "game/listener/player_dash_screen_listener.h"
-#include "game/listener/player_death_transition_listener.h"
+#include "game/entity/player.h"
+#include "game/event/player_respawn.h"
 #include "game/listener/particle_listener.h"
+#include "game/listener/player_dash_screen_listener.h"
+#include "game/listener/player_dash_trail_listener.h"
+#include "game/listener/player_death_effect_listener.h"
+#include "game/listener/player_death_transition_listener.h"
+#include "game/listener/player_transition_listener.h"
 #include "game/listener/sound_listener.h"
+#include "game/listener/strawberry_pulse_listener.h"
+#include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/map/map.h"
+#include "game/map/map_service.h"
 #include "game/overworld/overworld_scene.h"
 #include "game/particle/particle_presets.h"
 #include "game/render/camera_zoom.h"
+#include "game/render/game_renderers.h"
+#include "game/render/lighting/bloom_source.h"
+#include "game/render/lighting/light_source.h"
+#include "game/render/lighting/lighting_data.h"
 #include "game/render/render_layer.h"
-#include "game/save/save_data.h"
 #include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
 #include "game/scene/pause_menu_layer.h"
 #include "game/scene/ui_config.h"
+#include "game/session/level_state_restorer.h"
+#include "game/session/progress_tracker.h"
 
 #include <cstdio>
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace celeste::game {
 
@@ -73,16 +83,20 @@ GameScene::GameScene() : Scene(makeUiViewport()) {
 }
 
 GameScene::~GameScene() {
-  this->deathSubscription = {};
+  // 先停进度监听，再清理过场，避免强制结束过场时的 onEnd 事件影响存档
+  this->progress.reset();
+  this->levelStateRestorer.reset();
+  this->cutsceneDirector.reset();
   this->respawnSubscription = {};
   this->playerDeathTransitionListener.reset();
+  this->playerTransitionListener.reset();
   this->screenEffects.reset();
   this->screenFade.reset();
   this->playerDeathEffectListener.reset();
   this->playerDashTrailListener.reset();
   this->playerDashScreenListener.reset();
-  this->levelTransition.reset();
-  this->map.reset();
+  this->strawberryPulseListener.reset();
+  this->level.reset();
   this->clearEntities();
 }
 
@@ -116,6 +130,9 @@ bool GameScene::onLoad(SceneContext &context) {
   gameplay.presentation.pixelSnap = true;
   gameplay.presentation.filter = render::ViewportConfig::Filter::NEAREST;
   gameplay.presentation.subpixelPresent = true;
+  if (GameRenderers *renderers = this->getService<GameRenderers>();
+      renderers != nullptr)
+    gameplay.renderer = renderers->world;
 
   for (int layerIndex = static_cast<int>(GameRenderLayer::Background);
        layerIndex <= static_cast<int>(GameRenderLayer::Foreground);
@@ -131,24 +148,26 @@ bool GameScene::onLoad(SceneContext &context) {
   addedView.cameraEffects.add<render::CameraShake>();
 
   SaveManager *saves = this->getService<SaveManager>();
+  MapService *mapService = this->getService<MapService>();
+  if (mapService == nullptr)
+    return false;
 
-  this->mapKey = DEFAULT_MAP_ID;
-  std::string startLevel;
-  if (saves != nullptr && saves->isActive()) {
-    const auto session = saves->getSession();
-    if (session && session->inArea) {
-      this->mapKey = session->mapKey;
-      startLevel = session->level;
-    } else {
-      this->mapKey = saves->getLastArea();
-      saves->beginAreaSession();
-    }
-  }
+  this->progress =
+      std::make_unique<ProgressTracker>(saves, *events, mapService);
+  this->levelStateRestorer =
+      std::make_unique<LevelStateRestorer>(saves, *events);
+  const ProgressTracker::StartPoint start = this->progress->beginSession();
+  this->mapKey = start.mapKey;
+  const std::string startLevel =
+      start.startLevel.empty() ? mapService->getStartLevel(this->mapKey)
+                               : start.startLevel;
 
   TextureAtlas *atlas =
       context.getAssets().load<TextureAtlas>("atlases/Gameplay0/index.json");
   if (atlas == nullptr)
     return false;
+  TextureAtlas *miscAtlas =
+      context.getAssets().load<TextureAtlas>("atlases/Misc/index.json");
 
   this->particlePresets = std::make_unique<ParticlePresets>();
   if (!this->particlePresets->load(*atlas))
@@ -160,22 +179,23 @@ bool GameScene::onLoad(SceneContext &context) {
       *particles, *this->particlePresets, this->random);
   this->particleListener->subscribe(*events);
 
-  const std::string mapPath = "map/" + this->mapKey + ".bin";
-  MapAsset *mapAsset = context.getAssets().load<MapAsset>(mapPath);
+  const MapAsset *mapAsset = mapService->loadMap(this->mapKey);
   if (mapAsset == nullptr)
     return false;
 
   if (!this->backdropBackground.load(mapAsset->getStyleBackgrounds(),
-                                     mapAsset->getStyleForegrounds(), *atlas) ||
+                                     mapAsset->getStyleForegrounds(), *atlas,
+                                     miscAtlas) ||
       !this->backdropForeground.load(mapAsset->getStyleBackgrounds(),
-                                     mapAsset->getStyleForegrounds(), *atlas))
+                                     mapAsset->getStyleForegrounds(), *atlas,
+                                     miscAtlas))
     std::fprintf(stderr, "BackdropPainter 加载失败\n");
 
   this->backdropBackground.setOrder(0);
   this->backdropBackground.attach(
       this->getRenderLayer(static_cast<int>(GameRenderLayer::Background))
           .getCanvasSpace());
-  this->backdropForeground.setOrder(0);
+  this->backdropForeground.setOrder(1);
   this->backdropForeground.attach(
       this->getRenderLayer(static_cast<int>(GameRenderLayer::Foreground))
           .getCanvasSpace());
@@ -184,62 +204,65 @@ bool GameScene::onLoad(SceneContext &context) {
   this->particleCanvasItem->setOrder(1);
   this->particleCanvasItem->attach(this->getCanvasSpace());
 
-  this->map = std::make_unique<Map>(*mapAsset, *this, startLevel);
+  Dialogue *dialogue = this->getService<Dialogue>();
+  CameraZoom *cameraZoom = this->getService<CameraZoom>();
+  Time *time = this->getService<Time>();
+  if (dialogue == nullptr || cameraZoom == nullptr || time == nullptr)
+    return false;
+
+  this->cutsceneDirector = std::make_unique<CutsceneDirector>(
+      *this, *dialogue, *cameraZoom, *time, context.getInputRouter(), *events);
+
+  this->level =
+      std::make_unique<Level>(*mapAsset, *this, this->camera, startLevel);
 
   this->soundListener = std::make_unique<SoundListener>(
-      *audio, *assets, *this->map, this->random);
+      *audio, *assets, *this->level, this->random);
   this->soundListener->subscribe(*events);
 
   this->playerDeathEffectListener = std::make_unique<PlayerDeathEffectListener>(
       context.getAssets(), this->getCanvasSpace(),
-      this->map->getPlayer().getOrder() + 1);
+      this->level->getPlayer().getOrder() + 1);
   this->playerDeathEffectListener->subscribe(*events);
 
-  this->playerDashTrailListener =
-      std::make_unique<PlayerDashTrailListener>(
-          this->map->getPlayer(), this->getCanvasSpace(),
-          this->map->getPlayer().getOrder() - 1);
+  this->playerDashTrailListener = std::make_unique<PlayerDashTrailListener>(
+      this->level->getPlayer(), this->getCanvasSpace(),
+      this->level->getPlayer().getOrder() - 1);
   this->playerDashTrailListener->subscribe(*events);
 
   render::CameraShake *cameraShake =
       this->getViews().front().cameraEffects.get<render::CameraShake>();
   if (cameraShake != nullptr) {
-    this->playerDashScreenListener =
-        std::make_unique<PlayerDashScreenListener>(this->map->getPlayer(),
-                                                   *cameraShake);
+    this->playerDashScreenListener = std::make_unique<PlayerDashScreenListener>(
+        this->level->getPlayer(), *cameraShake);
     this->playerDashScreenListener->subscribe(*events);
   }
 
-  this->screenEffects =
-      std::make_unique<effect::ScreenEffects>(
-          this->getUiLayer().getCanvasSpace());
+  this->screenEffects = std::make_unique<effect::ScreenEffects>(
+      this->getUiLayer().getCanvasSpace());
+  this->strawberryPulseListener = std::make_unique<StrawberryPulseListener>();
+  this->strawberryPulseListener->subscribe(*events);
   this->screenFade =
       std::make_unique<ScreenFade>(this->getUiLayer().getCanvasSpace());
 
   this->playerDeathTransitionListener =
       std::make_unique<PlayerDeathTransitionListener>(
-          context.getAssets(), *this->screenEffects,
-          context.getInputRouter(), *this->map);
+          context.getAssets(), *this->screenEffects, context.getInputRouter(),
+          *this->level);
   this->playerDeathTransitionListener->subscribe(*events);
+
+  this->playerTransitionListener =
+      std::make_unique<PlayerTransitionListener>(this->level->getPlayer());
+  this->playerTransitionListener->subscribe(*events);
 
   this->respawnSubscription = events->subscribe<PlayerRespawnEvent>(
       [this](const PlayerRespawnEvent &) { this->snapCameraToPlayer(); });
-  this->deathSubscription = events->subscribe<PlayerDeadEvent>(
-      [this](const PlayerDeadEvent &) {
-        SaveManager *saves = this->getService<SaveManager>();
-        if (saves != nullptr && saves->isActive())
-          saves->addDeath();
-      });
-
   const render::WorldView &mainView = this->getViews().front();
   this->camera.setViewSize(mainView.view2D.size.getX(),
                            mainView.view2D.size.getY());
   this->snapCameraToPlayer();
 
-  this->levelTransition =
-      std::make_unique<LevelTransition>(*this->map, this->camera);
-
-  this->map->getPlayer().bind(context.getInput());
+  this->level->getPlayer().bind(context.getInput());
 
   input::Action pause;
   pause.set(input::ActionType::PRESS, [this] { this->openPauseMenu(); });
@@ -250,8 +273,14 @@ bool GameScene::onLoad(SceneContext &context) {
 void GameScene::onEnter() {
   AudioDirector *audio = this->getService<AudioDirector>();
   if (audio != nullptr) {
-    audio->setMusic(MUSIC_PROLOGUE, MUSIC_VOLUME);
-    audio->setAmbience(AMBIENCE_PROLOGUE, AMBIENCE_VOLUME);
+    if (this->mapKey == "1-ForsakenCity") {
+      audio->setAmbience(AMBIENCE_CHAPTER1, AMBIENCE_VOLUME);
+      this->audioLevelName.clear();
+      this->updateChapterAudio();
+    } else {
+      audio->setMusic(MUSIC_PROLOGUE, MUSIC_VOLUME);
+      audio->setAmbience(AMBIENCE_PROLOGUE, AMBIENCE_VOLUME);
+    }
   }
 
   if (this->screenFade == nullptr)
@@ -272,12 +301,13 @@ void GameScene::onExit() {
   if (audio != nullptr)
     audio->setPauseEffects(false);
 
-  SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
-    return;
+  if (audio != nullptr && this->mapKey == "1-ForsakenCity") {
+    audio->stopMusic(0.4f);
+    audio->stopAmbience(0.4f);
+  }
 
-  if (!saves->save())
-    std::fprintf(stderr, "保存进度失败\n");
+  if (this->progress != nullptr)
+    this->progress->saveOnExit();
 }
 
 void GameScene::returnToOverworld() {
@@ -286,14 +316,12 @@ void GameScene::returnToOverworld() {
 
   this->leaving = true;
   this->screenFade->fadeTo(1.0f, 0.3f, [this] {
-    // 原版“返回地图”（Level.ReturnMapHint）会先把 InArea 置为 false，
-    // 这样之后选档进入章节选择而不是直接恢复关卡。
-    SaveManager *saves = this->getService<SaveManager>();
-    if (saves != nullptr)
-      saves->leaveArea();
+    if (this->progress != nullptr)
+      this->progress->leaveArea();
 
     SceneManager &scenes = this->getContext().getSceneManager();
-    if (!scenes.requestChange([] { return std::make_unique<OverworldScene>(); })) {
+    if (!scenes.requestChange(
+            [] { return std::make_unique<OverworldScene>(); })) {
       this->leaving = false;
       if (this->screenFade != nullptr)
         this->screenFade->fadeTo(0.0f, 0.3f);
@@ -302,7 +330,9 @@ void GameScene::returnToOverworld() {
 }
 
 void GameScene::openPauseMenu() {
-  if (this->pauseOpen || this->leaving || this->isCutscenePlaying())
+  if (this->pauseOpen || this->leaving ||
+      (this->cutsceneDirector != nullptr &&
+       this->cutsceneDirector->isPlaying()))
     return;
 
   const bool pushed = this->getLayers().push([this] {
@@ -352,10 +382,10 @@ void GameScene::retryLevel() {
 }
 
 void GameScene::resetPlayerInput() {
-  if (this->map == nullptr)
+  if (this->level == nullptr)
     return;
 
-  PlayerInput &input = this->map->getPlayer().getInput();
+  PlayerInput &input = this->level->getPlayer().getInput();
   input.setLeft(false);
   input.setRight(false);
   input.setUp(false);
@@ -383,51 +413,43 @@ void GameScene::playUiSound(const char *path) {
 }
 
 void GameScene::onFixedUpdate(double dt) {
-  if (this->map == nullptr)
+  if (this->level == nullptr)
     return;
 
-  this->map->update(dt);
+  this->level->update(dt);
 
-  const Level &level = this->map->getCurrentLevel();
-  const float darkness =
-      level.getAsset().isDark() ? DARK_ROOM_ALPHA : BASE_LIGHTING_ALPHA;
-  this->getCanvasSpace().setLightingDarkness(darkness);
-  this->map->getPlayer().getLight().setIntensity(darkness);
-
-  SaveManager *saves = this->getService<SaveManager>();
-  if (saves != nullptr && saves->isActive())
-    saves->addPlayTime(dt);
+  if (this->progress != nullptr)
+    this->progress->recordPlayTime(dt);
 }
 
 void GameScene::onPostFixedUpdate(double dt) {
-  if (this->map != nullptr) {
-    this->map->postPhysics(static_cast<float>(dt));
+  if (this->level != nullptr) {
+    this->level->postPhysics(static_cast<float>(dt));
 
     if (this->playerDashTrailListener != nullptr)
       this->playerDashTrailListener->update(static_cast<float>(dt));
 
     if (this->playerDashScreenListener != nullptr)
       this->playerDashScreenListener->update(static_cast<float>(dt));
-
-    if (this->levelTransition != nullptr)
-      this->levelTransition->update();
+    if (this->strawberryPulseListener != nullptr)
+      this->strawberryPulseListener->update(static_cast<float>(dt));
 
     if (this->cameraOverride.has_value()) {
       this->camera.setPosition(*this->cameraOverride);
     } else {
       this->camera.update(static_cast<float>(dt),
-                          this->map->getPlayer().getFoot(),
-                          this->map->getCurrentLevel().getCameraOffset());
+                          this->level->getPlayer().getCameraFocus(),
+                          this->level->getCurrentRoom().getCameraOffset());
     }
 
-    SaveManager *saves = this->getService<SaveManager>();
-    const std::set<std::string> flags =
-        saves != nullptr ? saves->getFlags() : std::set<std::string>{};
+    const std::set<std::string> flags = this->progress != nullptr
+                                            ? this->progress->getSessionFlags()
+                                            : std::set<std::string>{};
 
     const BackdropContext backdropContext{
-        .levelName = this->map->getCurrentLevel().getAsset().getName(),
+        .levelName = this->level->getCurrentRoom().getAsset().getName(),
         .flags = &flags,
-        .transitioning = this->map->isSwitchingLevel(),
+        .transitioning = this->level->isSwitchingLevel(),
         .dreaming = false,
         .cameraX = this->camera.getPosition().getX(),
     };
@@ -443,7 +465,11 @@ void GameScene::onPostFixedUpdate(double dt) {
     if (this->playerDeathTransitionListener != nullptr)
       this->playerDeathTransitionListener->update(static_cast<float>(dt));
 
-    this->updateSaveSession();
+    if (this->progress != nullptr)
+      this->progress->updateCurrentLevel(
+          this->level->getCurrentRoom().getAsset().getName());
+
+    this->updateChapterAudio();
   }
 
   ParticleManager *particles = this->getService<ParticleManager>();
@@ -452,22 +478,29 @@ void GameScene::onPostFixedUpdate(double dt) {
 }
 
 void GameScene::onUpdate(const FrameInfo &frame) {
+  if (this->cutsceneDirector != nullptr)
+    this->cutsceneDirector->update(frame.realDelta);
+
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio != nullptr)
+    audio->update(frame.realDelta);
+
   if (this->screenFade != nullptr)
     this->screenFade->update(frame.realDelta);
 
-  if (this->map != nullptr)
-    this->map->updateVisuals(frame.realDelta);
+  if (this->level != nullptr)
+    this->level->updateVisuals(frame.realDelta);
 }
 
 void GameScene::present(const FrameInfo &frame) {
-  if (this->map == nullptr || this->levelTransition == nullptr)
+  if (this->level == nullptr)
     return;
 
   ParticleManager *particles = this->getService<ParticleManager>();
   if (particles == nullptr)
     return;
 
-  this->map->present(frame.interpolationAlpha);
+  this->level->present(frame.interpolationAlpha);
   particles->present(frame.interpolationAlpha);
 
   WorldView &view = this->getViews().front();
@@ -476,23 +509,26 @@ void GameScene::present(const FrameInfo &frame) {
   view.view2D.position = renderCamera;
   view.view2D.size = this->camera.getViewSize();
 
-  if (this->playerDashScreenListener != nullptr) {
-    bool filled = false;
-    for (render::RenderGroup &group : view.groups) {
-      if (filled)
-        break;
+  render::ViewLayer *gameplayLayer = nullptr;
+  for (render::RenderGroup &group : view.groups) {
+    if (gameplayLayer != nullptr)
+      break;
 
-      for (render::ViewLayer &layer : group.layers) {
-        if (layer.renderLayer !=
-            static_cast<int>(GameRenderLayer::Gameplay))
-          continue;
+    for (render::ViewLayer &layer : group.layers) {
+      if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
+        continue;
 
-        this->playerDashScreenListener->fillBursts(
-            layer.postProcess.distortionBursts);
-        filled = true;
-        break;
-      }
+      gameplayLayer = &layer;
+      break;
     }
+  }
+  if (gameplayLayer != nullptr) {
+    if (this->playerDashScreenListener != nullptr)
+      this->playerDashScreenListener->fillBursts(
+          gameplayLayer->postProcess.distortionBursts);
+    if (this->strawberryPulseListener != nullptr)
+      this->strawberryPulseListener->appendBursts(
+          gameplayLayer->postProcess.distortionBursts);
   }
 
   CameraZoom *zoom = this->getService<CameraZoom>();
@@ -504,14 +540,75 @@ void GameScene::present(const FrameInfo &frame) {
   }
 
   if (!view.groups.empty()) {
-    const render::ViewRaster raster = render::resolveViewRaster(
-        view, view.groups.front(), view.view2D);
-    this->map->updateVisibility(raster.extractionView.position,
+    const render::ViewRaster raster =
+        render::resolveViewRaster(view, view.groups.front(), view.view2D);
+    this->level->updateVisibility(raster.extractionView.position,
                                 raster.extractionView.size);
+
+    std::vector<LightSource> lights;
+    for (LightEmitter *emitter : this->getEntities<LightEmitter>()) {
+      LightSource light;
+      if (emitter->getLight(light))
+        lights.push_back(light);
+    }
+
+    std::vector<BloomSource> blooms;
+    for (BloomEmitter *emitter : this->getEntities<BloomEmitter>()) {
+      BloomSource bloom;
+      if (emitter->getBloom(bloom))
+        blooms.push_back(bloom);
+    }
+
+    auto lighting = std::make_shared<LightingData>();
+    lighting->darkness = this->level->getCurrentRoom().getAsset().isDark()
+                             ? DARK_ROOM_ALPHA
+                             : BASE_LIGHTING_ALPHA;
+    lighting->lights = std::move(lights);
+    lighting->blooms = std::move(blooms);
+
+    for (render::ViewLayer &layer : view.groups.front().layers) {
+      if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
+        continue;
+      layer.data = std::move(lighting);
+      break;
+    }
   }
 }
 
-Map &GameScene::getMap() { return *this->map; }
+void GameScene::updateChapterAudio() {
+  if (this->level == nullptr || this->mapKey != "1-ForsakenCity")
+    return;
+
+  AudioDirector *audio = this->getService<AudioDirector>();
+  if (audio == nullptr)
+    return;
+
+  const LevelAsset &asset = this->level->getCurrentRoom().getAsset();
+  if (asset.getName() == this->audioLevelName)
+    return;
+  this->audioLevelName = asset.getName();
+
+  if (!asset.getAltMusic().empty()) {
+    audio->setMusic(MUSIC_CHAPTER1_THEO, MUSIC_VOLUME);
+    return;
+  }
+
+  const std::vector<std::string> paths{
+      MUSIC_CHAPTER1_PIANO,
+      MUSIC_CHAPTER1_SYNTHS,
+      MUSIC_CHAPTER1_PERC,
+      "",
+  };
+  const std::vector<bool> enabled{
+      asset.isMusicLayerEnabled(0),
+      asset.isMusicLayerEnabled(1),
+      asset.isMusicLayerEnabled(2),
+      asset.isMusicLayerEnabled(3),
+  };
+  audio->setLayeredMusic(paths, enabled, MUSIC_VOLUME);
+}
+
+Level &GameScene::getLevel() { return *this->level; }
 
 void GameScene::setBackgroundSnowAlpha(float alpha) {
   this->backdropBackground.setSnowAlpha(alpha);
@@ -533,41 +630,25 @@ void GameScene::setCameraOverride(const math::Vec2 &position) {
 void GameScene::clearCameraOverride() { this->cameraOverride.reset(); }
 
 void GameScene::completeArea() {
-  SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
+  if (this->progress == nullptr || !this->progress->hasActiveSave())
     return;
 
-  saves->completeCurrentArea();
-  if (!saves->save())
-    std::fprintf(stderr, "保存章节完成失败\n");
-
+  this->progress->completeArea();
   this->returnToOverworld();
 }
 
 void GameScene::snapCameraToPlayer() {
-  if (this->map == nullptr)
+  if (this->level == nullptr)
     return;
 
-  const Level &level = this->map->getCurrentLevel();
-  const LevelAsset &asset = level.getAsset();
+  const Room &room = this->level->getCurrentRoom();
+  const LevelAsset &asset = room.getAsset();
 
   this->camera.setBounds(
       static_cast<float>(asset.getX()), static_cast<float>(asset.getY()),
-      static_cast<float>(asset.getWidth()), level.getCameraBoundsHeight());
-  this->camera.snapTo(this->map->getPlayer().getFoot(),
-                      level.getCameraOffset());
-}
-
-void GameScene::updateSaveSession() {
-  if (this->map == nullptr)
-    return;
-
-  SaveManager *saves = this->getService<SaveManager>();
-  if (saves == nullptr || !saves->isActive())
-    return;
-
-  saves->updateCurrentLevel(
-      this->map->getCurrentLevel().getAsset().getName());
+      static_cast<float>(asset.getWidth()), room.getCameraBoundsHeight());
+  this->camera.snapTo(this->level->getPlayer().getFoot(),
+                      room.getCameraOffset());
 }
 
 } // namespace celeste::game

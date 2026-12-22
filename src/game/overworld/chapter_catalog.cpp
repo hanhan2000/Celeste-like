@@ -84,6 +84,7 @@ bool ChapterCatalog::load(AssetManager &assets) {
     chapter.id = entry["id"].get<int>();
     chapter.name = entry.value("name", std::string());
     chapter.mapKey = entry.value("map", std::string());
+    chapter.startLevel = entry.value("startLevel", std::string());
     chapter.icon = entry.value("icon", std::string());
     chapter.iconBack = entry.value("iconBack", std::string());
     chapter.interlude = entry.value("interlude", false);

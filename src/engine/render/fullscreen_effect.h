@@ -56,7 +56,7 @@ enum class EffectInputSource {
 struct EffectInputDesc {
   std::string uniform;
   EffectInputSource source = EffectInputSource::Previous;
-  // Resource 支持: scene、sceneDepth、shadow、glow、lighting、layerColor、viewColor。
+  // Resource 支持: scene、sceneDepth、shadow、glow、layerColor、viewColor。
   // Property 对应 Texture2D 属性名。输入按数组顺序占用纹理槽 0..N-1。
   std::string name;
 };

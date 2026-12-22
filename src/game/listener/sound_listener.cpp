@@ -19,8 +19,8 @@
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
 #include "game/event/snow_wall_shake.h"
+#include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/map/map.h"
 #include "game/map/surface.h"
 
 #include <cstddef>
@@ -168,8 +168,8 @@ void SoundListener::loadClips(AssetManager &assets,
 }
 
 SoundListener::SoundListener(AudioManager &audio, AssetManager &assets,
-                             const Map &map, std::mt19937 &random)
-    : audio(audio), map(map), random(random) {
+                             const Level &level, std::mt19937 &random)
+    : audio(audio), level(level), random(random) {
   this->jump = this->load(assets, JUMP_PATH);
   this->jumpWallLeft = this->load(assets, JUMP_WALL_LEFT_PATH);
   this->jumpWallRight = this->load(assets, JUMP_WALL_RIGHT_PATH);
@@ -339,7 +339,7 @@ void SoundListener::onPlayerClimb(const PlayerClimbEvent &event) {
   }
 
   const SurfaceType surface =
-      this->map.getCurrentLevel().getSurfaceAt(event.getWallPoint());
+      this->level.getCurrentRoom().getSurfaceAt(event.getWallPoint());
   const SurfaceSoundBank &bank =
       event.getType() == PlayerClimbType::Grab ? this->grabSounds
                                                : this->handholdSounds;
@@ -363,9 +363,9 @@ void SoundListener::onPlayerDuck(const PlayerDuckEvent &event) {
 }
 
 void SoundListener::onPlayerFootstep(const PlayerFootstepEvent &event) {
-  const Level &level = this->map.getCurrentLevel();
+  const Room &room = this->level.getCurrentRoom();
   const SurfaceType surface =
-      level.getStepSurface(event.getFoot(), event.getHalfWidth());
+      room.getStepSurface(event.getFoot(), event.getHalfWidth());
   const std::vector<AudioClip *> *clips =
       this->getSurfaceClips(this->footstepSounds, surface);
   if (clips == nullptr)

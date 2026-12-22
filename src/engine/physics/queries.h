@@ -3,6 +3,7 @@
 #include "engine/math/vec.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace celeste::physics {
 
@@ -14,6 +15,7 @@ class Collider3D;
 struct QueryFilter2D {
   uint32_t mask = 0xFFFFFFFFu;
   const Body2D *exclude = nullptr;
+  std::vector<const Body2D *> extraExcludes;
   bool includeSensors = false;
 };
 

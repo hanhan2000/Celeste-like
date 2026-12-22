@@ -2,7 +2,7 @@
 
 #include "engine/render/canvas2d.h"
 #include "game/asset/level_asset.h"
-#include "game/map/level.h"
+#include "game/map/room.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -26,17 +26,17 @@ Wire::Wire(const Vec2 &from, const Vec2 &to, bool above)
   this->phaseY = distribution(random);
 }
 
-void Wire::spawn(Level &level, const EntityData &data) {
+void Wire::spawn(Room &room, const EntityData &data) {
   if (data.nodes.empty())
     return;
 
-  const Vec2 offset{static_cast<float>(level.getAsset().getX()),
-                    static_cast<float>(level.getAsset().getY())};
+  const Vec2 offset{static_cast<float>(room.getAsset().getX()),
+                    static_cast<float>(room.getAsset().getY())};
   const Vec2 from = offset + Vec2{data.x, data.y};
   const Vec2 to = offset + Vec2{data.nodes[0].x, data.nodes[0].y};
 
-  Wire &wire = level.spawn<Wire>(from, to, data.getBool("above"));
-  wire.setOrder(level.getRenderOrder() + 1);
+  Wire &wire = room.spawn<Wire>(from, to, data.getBool("above"));
+  wire.setOrder(room.getRenderOrder() + 1);
 }
 
 void Wire::update(float dt) { this->renderTime += dt; }
