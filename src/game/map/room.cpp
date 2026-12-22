@@ -274,6 +274,16 @@ void Room::reload() {
     this->activateEntities();
 }
 
+void Room::despawn(entity::Entity2D &entity) {
+  const auto it =
+      std::find(this->entities.begin(), this->entities.end(), &entity);
+  if (it == this->entities.end())
+    return;
+
+  this->entities.erase(it);
+  this->scene.destroyEntity(entity);
+}
+
 void Room::addTerrainNeighbor(const LevelAsset &neighbor) {
   this->terrainNeighbors.push_back(&neighbor);
 }

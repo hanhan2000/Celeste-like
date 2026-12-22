@@ -15,9 +15,11 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   const Subtexture *smoke3 = atlas.get("particles/smoke3");
   const Subtexture *particle = atlas.get("util/particle");
   const Subtexture *feather = atlas.get("particles/feather");
+  const Subtexture *triangle = atlas.get("particles/triangle");
 
   if (smoke0 == nullptr || smoke1 == nullptr || smoke2 == nullptr ||
-      smoke3 == nullptr || particle == nullptr || feather == nullptr)
+      smoke3 == nullptr || particle == nullptr || feather == nullptr ||
+      triangle == nullptr)
     return false;
 
   this->dust = ParticleType{};
@@ -83,6 +85,55 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   this->wingsBurst.lifeMin = 0.3f;
   this->wingsBurst.lifeMax = 1.0f;
   this->wingsBurst.rotationMode = ParticleType::RotationMode::Random;
+
+  this->refillShatter = ParticleType{};
+  this->refillShatter.frames = {*triangle};
+  this->refillShatter.color = Color::fromHex(0xD3FFD4);
+  this->refillShatter.color2 = Color::fromHex(0x85FC87);
+  this->refillShatter.fadeMode = ParticleType::FadeMode::Late;
+  this->refillShatter.lifeMin = 0.25f;
+  this->refillShatter.lifeMax = 0.4f;
+  this->refillShatter.size = 1.0f;
+  this->refillShatter.directionRange = 0.87266463f;
+  this->refillShatter.speedMin = 140.0f;
+  this->refillShatter.speedMax = 210.0f;
+  this->refillShatter.speedMultiplier = 0.005f;
+  this->refillShatter.rotationMode = ParticleType::RotationMode::Random;
+  this->refillShatter.spinMin = 1.5707964f;
+  this->refillShatter.spinMax = 4.712389f;
+  this->refillShatter.spinFlippedChance = true;
+
+  this->refillGlow = ParticleType{};
+  this->refillGlow.frames = {*particle};
+  this->refillGlow.color = Color::fromHex(0xA5FFF7);
+  this->refillGlow.color2 = Color::fromHex(0x6DE081);
+  this->refillGlow.colorMode = ParticleType::ColorMode::Blink;
+  this->refillGlow.fadeMode = ParticleType::FadeMode::Late;
+  this->refillGlow.lifeMin = 0.4f;
+  this->refillGlow.lifeMax = 0.6f;
+  this->refillGlow.size = 1.0f;
+  this->refillGlow.directionRange = 6.2831855f;
+  this->refillGlow.speedMin = 4.0f;
+  this->refillGlow.speedMax = 8.0f;
+
+  this->refillRegen = this->refillGlow;
+  this->refillRegen.speedMin = 30.0f;
+  this->refillRegen.speedMax = 40.0f;
+  this->refillRegen.speedMultiplier = 0.2f;
+
+  this->refillShatterTwo = this->refillShatter;
+  this->refillShatterTwo.color = Color::fromHex(0xFFD3F9);
+  this->refillShatterTwo.color2 = Color::fromHex(0xEF94E3);
+
+  this->refillGlowTwo = this->refillGlow;
+  this->refillGlowTwo.color = Color::fromHex(0xFFA5AA);
+  this->refillGlowTwo.color2 = Color::fromHex(0xDD6CCA);
+
+  this->refillRegenTwo = this->refillRegen;
+  this->refillRegenTwo.color = Color::fromHex(0xFFA5AA);
+  this->refillRegenTwo.color2 = Color::fromHex(0xDD6CCA);
+  this->refillRegenTwo.speedMin = 40.0f;
+  this->refillRegenTwo.speedMax = 60.0f;
 
   return true;
 }

@@ -16,6 +16,7 @@ private:
 
   float startSize = 1.0f;
   float rotation = 0.0f;
+  float spin = 0.0f;
 
 public:
   SpriteParticle(const ParticleType &type, const render::Subtexture &frame,

@@ -14,6 +14,12 @@ private:
   ParticleType dashA;
   ParticleType dashB;
   ParticleType wingsBurst;
+  ParticleType refillShatter;
+  ParticleType refillGlow;
+  ParticleType refillRegen;
+  ParticleType refillShatterTwo;
+  ParticleType refillGlowTwo;
+  ParticleType refillRegenTwo;
 
 public:
   bool load(const TextureAtlas &atlas);
@@ -24,6 +30,14 @@ public:
   const ParticleType &getDashA() const { return this->dashA; }
   const ParticleType &getDashB() const { return this->dashB; }
   const ParticleType &getWingsBurst() const { return this->wingsBurst; }
+  const ParticleType &getRefillShatter() const { return this->refillShatter; }
+  const ParticleType &getRefillGlow() const { return this->refillGlow; }
+  const ParticleType &getRefillRegen() const { return this->refillRegen; }
+  const ParticleType &getRefillShatterTwo() const {
+    return this->refillShatterTwo;
+  }
+  const ParticleType &getRefillGlowTwo() const { return this->refillGlowTwo; }
+  const ParticleType &getRefillRegenTwo() const { return this->refillRegenTwo; }
 };
 
 } // namespace celeste::game

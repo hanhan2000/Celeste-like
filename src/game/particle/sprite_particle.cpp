@@ -52,6 +52,11 @@ std::unique_ptr<SpriteParticle> SpriteParticle::create(const ParticleType &type,
       type.rotationMode == ParticleType::RotationMode::Random
           ? randomRange(random, 0.0f, 6.28318530718f)
           : 0.0f;
+  const float spinValue = randomRange(random, type.spinMin, type.spinMax);
+  const float spin =
+      type.spinFlippedChance && randomRange(random, 0.0f, 1.0f) < 0.5f
+          ? -spinValue
+          : spinValue;
 
   const Vec2 velocity{std::cos(angle) * speed, std::sin(angle) * speed};
 
@@ -59,6 +64,7 @@ std::unique_ptr<SpriteParticle> SpriteParticle::create(const ParticleType &type,
       std::make_unique<SpriteParticle>(type, frame, position, velocity, size,
                                        lifetime);
   particle->rotation = rotation;
+  particle->spin = spin;
   return particle;
 }
 
@@ -78,6 +84,8 @@ void SpriteParticle::update(float dt) {
 
   if (this->type->speedMultiplier != 1.0f)
     this->velocity = this->velocity * std::pow(this->type->speedMultiplier, dt);
+
+  this->rotation += this->spin * dt;
 }
 
 void SpriteParticle::draw(Canvas2D &canvas, int depth) {

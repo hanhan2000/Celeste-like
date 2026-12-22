@@ -84,6 +84,8 @@ public:
 
   void reload();
 
+  void despawn(entity::Entity2D &entity);
+
   void addTrigger(std::unique_ptr<Trigger> trigger);
 
   void addTerrainNeighbor(const LevelAsset &neighbor);

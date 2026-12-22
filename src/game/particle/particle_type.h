@@ -33,6 +33,10 @@ struct ParticleType {
   float size = 1.0f;
   float sizeRange = 0.0f;
 
+  float spinMin = 0.0f;
+  float spinMax = 0.0f;
+  bool spinFlippedChance = false;
+
   bool scaleOut = false;
 
   FadeMode fadeMode = FadeMode::None;

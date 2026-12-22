@@ -16,6 +16,7 @@ class BridgeSupportBreakEvent;
 class ParticlePresets;
 class PlayerDashParticleEvent;
 class PlayerWallSlideEvent;
+class RefillParticleEvent;
 class SnowWallFallEvent;
 class SnowWallLandEvent;
 class StrawberryWingsBurstEvent;
@@ -42,6 +43,8 @@ private:
   void onBridgeSupportBreak(const BridgeSupportBreakEvent &event);
 
   void onStrawberryWingsBurst(const StrawberryWingsBurstEvent &event);
+
+  void onRefillParticle(const RefillParticleEvent &event);
 
 public:
   ParticleListener(particle::ParticleManager &particles, ParticlePresets &presets,

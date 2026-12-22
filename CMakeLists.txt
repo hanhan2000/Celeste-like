@@ -402,6 +402,7 @@ add_executable(Celeste-like
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
   src/game/event/strawberry_wings_burst.h
+  src/game/event/refill_particle.h
   src/game/event/player_jump.h
   src/game/event/player_duck.h
   src/game/event/player_footstep.h
