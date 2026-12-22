@@ -252,6 +252,7 @@ void Player::die() {
   this->onGround = false;
   this->clearCameraAnchor();
   this->carryingGoldenBerry = false;
+  this->strawberryTrail.clear();
   this->wallSlideLoopActive = false;
   this->controller.getVelocity() = {};
   this->controller.setExternalSupport(nullptr);
@@ -764,6 +765,7 @@ void Player::update(float dt) {
   this->updateScale(dt);
   this->updateAnimationParameters();
   this->animator.update(dt);
+  this->strawberryTrail.update(this->getFoot() + Vec2{0.0f, -8.0f}, dt);
 }
 
 void Player::updateScale(float dt) {
@@ -1205,6 +1207,7 @@ void Player::onTransition() {
   this->forceMoveDir = 0;
   this->forceMoveTimer = 0.0f;
   this->clearCameraAnchor();
+  this->strawberryTrail.clear();
 
   this->refillDash();
   this->refillStamina();

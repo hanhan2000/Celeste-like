@@ -13,6 +13,7 @@ private:
   ParticleType landDust;
   ParticleType dashA;
   ParticleType dashB;
+  ParticleType wingsBurst;
 
 public:
   bool load(const TextureAtlas &atlas);
@@ -22,6 +23,7 @@ public:
   const ParticleType &getLandDust() const { return this->landDust; }
   const ParticleType &getDashA() const { return this->dashA; }
   const ParticleType &getDashB() const { return this->dashB; }
+  const ParticleType &getWingsBurst() const { return this->wingsBurst; }
 };
 
 } // namespace celeste::game

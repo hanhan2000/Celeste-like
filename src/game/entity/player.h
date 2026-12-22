@@ -9,6 +9,7 @@
 #include "engine/render/color.h"
 #include "engine/render/texture.h"
 #include "engine/script/task.h"
+#include "game/entity/collectible/strawberry_trail.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_snapshot.h"
 #include "game/render/lighting/light_source.h"
@@ -213,6 +214,8 @@ private:
 
   bool carryingGoldenBerry = false;
 
+  StrawberryTrail strawberryTrail;
+
   float jumpGraceTimer = 0.0f;
   float jumpBufferTimer = 0.0f;
   float varJumpTimer = 0.0f;
@@ -266,6 +269,11 @@ public:
   bool isDead() const { return this->dead; }
   bool isFrozen() const { return this->frozen; }
   bool isOnGround() const { return this->onGround; }
+  bool isOnSafeGround() const {
+    return !this->dead && !this->frozen && this->onGround;
+  }
+
+  StrawberryTrail &getStrawberryTrail() { return this->strawberryTrail; }
 
   bool getLight(LightSource &light) const override;
 

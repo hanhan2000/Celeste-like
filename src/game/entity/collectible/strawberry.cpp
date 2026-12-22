@@ -10,6 +10,8 @@
 #include "game/audio/sfx.h"
 #include "game/entity/player.h"
 #include "game/event/strawberry_collected.h"
+#include "game/event/player_dash.h"
+#include "game/event/strawberry_wings_burst.h"
 #include "game/map/room.h"
 #include "game/render/depth.h"
 #include "game/save/save.h"
@@ -37,6 +39,18 @@ constexpr const char *STRAWBERRY_COLLECT_SOUND =
     "audio/sfx/general/strawberry_collect.ogg";
 constexpr const char *GOLDEN_BERRY_SOUND =
     "audio/sfx/general/strawberry_gold.ogg";
+constexpr const char *STRAWBERRY_LAUGH_SOUND =
+    "audio/sfx/general/strawberry_laugh.ogg";
+constexpr const char *STRAWBERRY_FLYAWAY_SOUND =
+    "audio/sfx/general/strawberry_flyaway.ogg";
+constexpr const char *STRAWBERRY_WINGFLAP_SOUNDS[] = {
+    "audio/sfx/general/strawberry_wingflap_01.ogg",
+    "audio/sfx/general/strawberry_wingflap_02.ogg",
+    "audio/sfx/general/strawberry_wingflap_03.ogg",
+};
+constexpr int STRAWBERRY_WINGFLAP_SOUND_COUNT =
+    sizeof(STRAWBERRY_WINGFLAP_SOUNDS) /
+    sizeof(STRAWBERRY_WINGFLAP_SOUNDS[0]);
 
 constexpr float IDLE_FRAME_DELAY = 0.1f;
 constexpr float GOLD_IDLE_FRAME_DELAY = 0.08f;
@@ -48,6 +62,20 @@ constexpr float WING_FLAP_SPEED = 20.0f;
 constexpr float WING_FLAP_ACCEL = 170.0f;
 constexpr float WING_FLAP_BOOST = -50.0f;
 constexpr float WING_HOVER_RANGE = 5.0f;
+constexpr float FLY_INITIAL_SPEED = -200.0f;
+constexpr float FLY_TWEEN_TIME = 0.25f;
+constexpr float FLY_RELAUNCH_TIME = 0.3f;
+constexpr float FLY_RELAUNCH_DURATION = 0.5f;
+constexpr float FLY_LAUGH_TIME = 0.1f;
+constexpr float FLY_REMOVE_MARGIN = 16.0f;
+constexpr float FOLLOW_DELAY = 0.3f;
+constexpr float COLLECT_DELAY = 0.15f;
+constexpr float WIGGLE_DURATION = 0.4f;
+constexpr float WIGGLE_FREQUENCY = 4.0f;
+constexpr float WIGGLE_SCALE = 0.35f;
+constexpr float ROTATE_WIGGLE_DURATION = 0.5f;
+constexpr float ROTATE_WIGGLE_FREQUENCY = 4.0f;
+constexpr float ROTATE_WIGGLE_ANGLE = 30.0f * 0.017453292f;
 constexpr float LIGHT_START_RADIUS = 16.0f;
 constexpr float LIGHT_END_RADIUS = 24.0f;
 constexpr float LIGHT_PULSE_START = 6.0f;
@@ -69,6 +97,15 @@ Strawberry::Strawberry(Room &room, const Vec2 &position, int entityId,
       golden(golden), carryGolden(carryGolden) {
   this->getTransform().setPosition(position);
   this->startPosition = position;
+  this->wiggler.configure(WIGGLE_DURATION, WIGGLE_FREQUENCY);
+  this->rotateWiggler.configure(ROTATE_WIGGLE_DURATION,
+                                ROTATE_WIGGLE_FREQUENCY);
+  const auto seed =
+      static_cast<std::mt19937::result_type>(entityId) ^
+      static_cast<std::mt19937::result_type>(
+          static_cast<int>(position.getX() * 100.0f) * 73856093 ^
+          static_cast<int>(position.getY() * 100.0f) * 19349663);
+  this->random.seed(seed);
 
   const std::string bodyPrefix = golden ? "collectables/goldberry/idle"
                                         : "collectables/strawberry/normal";
@@ -138,6 +175,32 @@ void Strawberry::spawn(Room &room, const EntityData &data) {
   strawberry.setOrder(room.getRenderOrder() + 8000);
 }
 
+void Strawberry::onAttach() {
+  if (!this->winged)
+    return;
+
+  Scene *scene = this->getScene();
+  event::EventManager *events =
+      scene != nullptr ? scene->getService<event::EventManager>() : nullptr;
+  if (events == nullptr)
+    return;
+
+  this->subscriptions.push_back(events->subscribe<PlayerDashEvent>(
+      [this](const PlayerDashEvent &event) { this->onDash(event); }));
+}
+
+void Strawberry::onDetach() {
+  this->subscriptions.clear();
+
+  Scene *scene = this->getScene();
+  if (scene == nullptr)
+    return;
+
+  Player *player = scene->findFirst<Player>();
+  if (player != nullptr)
+    player->getStrawberryTrail().remove(*this);
+}
+
 bool Strawberry::overlaps(const Player &player) const {
   const AABB2D bounds = player.getBody()->getBounds();
   return bounds.min.getX() < this->position.getX() + 7.0f &&
@@ -151,11 +214,24 @@ int Strawberry::flapStep() const {
 }
 
 int Strawberry::animationStep() const {
-  if (this->winged)
+  if (this->winged && !this->wingsLost)
     return this->flapStep();
+  const float idleTime = this->time - this->idleStartTime;
   if (this->golden)
-    return static_cast<int>(this->time / GOLD_IDLE_FRAME_DELAY) % 32;
-  return static_cast<int>(this->time / IDLE_FRAME_DELAY) % 36;
+    return static_cast<int>(idleTime / GOLD_IDLE_FRAME_DELAY) % 32;
+  return static_cast<int>(idleTime / IDLE_FRAME_DELAY) % 36;
+}
+
+const Subtexture *Strawberry::wingFrame(int step) const {
+  if (this->wingFrames.size() < 10)
+    return nullptr;
+  if (step < 9)
+    return &this->wingFrames[step];
+  if (step < 18)
+    return &this->wingFrames[step - 9];
+  if (step < 26)
+    return &this->wingFrames[step - 18];
+  return &this->wingFrames[9];
 }
 
 bool Strawberry::isCollectFinished() const {
@@ -164,9 +240,9 @@ bool Strawberry::isCollectFinished() const {
 }
 
 float Strawberry::bobOffset() const {
-  if (this->winged || this->collected)
+  if ((this->winged && !this->wingsLost) || this->collected)
     return 0.0f;
-  return std::sin(this->time * 4.0f) * 2.0f;
+  return std::sin(this->wobbleTime) * 2.0f;
 }
 
 const Subtexture *Strawberry::currentFrame() const {
@@ -179,18 +255,9 @@ const Subtexture *Strawberry::currentFrame() const {
     return &this->bodyFrames[7 + step];
   }
 
-  if (this->winged) {
-    if (this->wingFrames.size() < 10)
-      return nullptr;
-    const int step = this->animationStep();
-    if (step < 9)
-      return &this->wingFrames[step];
-    if (step < 18)
-      return &this->wingFrames[step - 9];
-    if (step < 26)
-      return &this->wingFrames[step - 18];
-    return &this->wingFrames[9];
-  }
+  if (this->winged && (!this->wingsLost || !this->wingsBurstDone))
+    return this->wingFrame(this->wingsLost ? this->wingFreezeStep
+                                           : this->animationStep());
 
   if (this->bodyFrames.size() < 12)
     return nullptr;
@@ -204,27 +271,67 @@ const Subtexture *Strawberry::currentFrame() const {
 }
 
 void Strawberry::update(float dt) {
+  if (this->gone)
+    return;
+
   this->time += dt;
   if (this->pulseTimer > 0.0f)
     this->pulseTimer = std::max(this->pulseTimer - dt, 0.0f);
+  if (!this->collected && (!this->winged || this->wingsLost))
+    this->wobbleTime += dt * 4.0f;
+
+  this->wiggler.update(dt);
+  this->rotateWiggler.update(dt);
+
+  if (!this->wingsBurstDone) {
+    this->wingFreezeTimer = std::max(this->wingFreezeTimer - dt, 0.0f);
+    if (this->wingFreezeTimer <= 0.0f) {
+      this->wingsBurstDone = true;
+      this->idleStartTime = this->time;
+      Scene *scene = this->getScene();
+      event::EventManager *events =
+          scene != nullptr ? scene->getService<event::EventManager>() : nullptr;
+      if (events != nullptr)
+        events->emit(StrawberryWingsBurstEvent(this->position));
+    }
+  }
 
   if (this->collected) {
     this->collectTime += dt;
     return;
   }
 
+  if (this->following) {
+    this->updateFollowing(dt);
+    return;
+  }
+
+  if (this->flyingAway) {
+    this->updateFlyingAway(dt);
+    return;
+  }
+
   const int step = this->animationStep();
-  const int pulseStep = this->winged   ? FLAP_PULSE_STEP
+  const bool hasWings = this->winged && !this->wingsLost;
+  const int pulseStep = hasWings       ? FLAP_PULSE_STEP
                         : this->golden ? GOLD_IDLE_PULSE_STEP
                                        : IDLE_PULSE_STEP;
   if (step != this->lastPulseStep && step == pulseStep)
     this->pulseTimer = LIGHT_PULSE_TIME;
   this->lastPulseStep = step;
 
-  if (this->winged) {
+  if (hasWings) {
     if (step != this->lastFlapStep &&
-        (step == 4 || step == 13 || step == 22))
+        (step == 4 || step == 13 || step == 22)) {
       this->flapSpeed = WING_FLAP_BOOST;
+      Scene *scene = this->getScene();
+      if (scene != nullptr) {
+        std::uniform_int_distribution<int> distribution(
+            0, STRAWBERRY_WINGFLAP_SOUND_COUNT - 1);
+        playSfx(*scene,
+                STRAWBERRY_WINGFLAP_SOUNDS[distribution(this->random)]);
+      }
+    }
     this->lastFlapStep = step;
 
     this->position.setY(this->position.getY() + this->flapSpeed * dt);
@@ -246,13 +353,139 @@ void Strawberry::update(float dt) {
   if (player == nullptr || player->isDead() || !this->overlaps(*player))
     return;
 
-  this->collect(*player);
+  this->touch(*player);
+}
+
+void Strawberry::touch(Player &player) {
+  if (this->collected || this->following || this->flyingAway)
+    return;
+
+  if (this->carryGolden) {
+    this->collect(player);
+    return;
+  }
+
+  Scene *scene = this->getScene();
+  this->following = true;
+  this->followDelayTimer = FOLLOW_DELAY;
+  this->collectTimer = 0.0f;
+  player.getStrawberryTrail().add(*this);
+
+  if (this->winged) {
+    this->wingFreezeStep = this->flapStep();
+    this->wingFreezeTimer = FOLLOW_DELAY;
+    this->wingsBurstDone = false;
+    this->wingsLost = true;
+    this->flapSpeed = 0.0f;
+  }
+
+  this->wiggler.start();
+
+  if (scene != nullptr)
+    playSfx(*scene, STRAWBERRY_TOUCH_SOUND);
+}
+
+void Strawberry::updateFollowing(float dt) {
+  Scene *scene = this->getScene();
+  Player *player = scene != nullptr ? scene->findFirst<Player>() : nullptr;
+  if (player == nullptr || player->isDead()) {
+    this->following = false;
+    return;
+  }
+
+  StrawberryTrail &trail = player->getStrawberryTrail();
+  const int followIndex = trail.indexOf(*this);
+  if (followIndex < 0) {
+    this->following = false;
+    return;
+  }
+
+  if (this->followDelayTimer > 0.0f) {
+    this->followDelayTimer = std::max(this->followDelayTimer - dt, 0.0f);
+    if (followIndex > 0)
+      this->collectTimer = -COLLECT_DELAY;
+    if (this->followDelayTimer > 0.0f)
+      return;
+  }
+
+  math::Vec2 target;
+  if (trail.getTarget(followIndex, target))
+    this->position +=
+        (target - this->position) * (1.0f - std::pow(0.01f, dt));
+
+  if (!trail.isFirst(*this)) {
+    this->collectTimer = -COLLECT_DELAY;
+    return;
+  }
+
+  if (!player->isOnSafeGround()) {
+    this->collectTimer = std::min(this->collectTimer, 0.0f);
+    return;
+  }
+
+  this->collectTimer += dt;
+  if (this->collectTimer > COLLECT_DELAY)
+    this->collect(*player);
+}
+
+void Strawberry::updateFlyingAway(float dt) {
+  this->flyTimer += dt;
+
+  Scene *scene = this->getScene();
+  if (scene != nullptr) {
+    if (!this->laughPlayed && this->flyTimer >= FLY_LAUGH_TIME) {
+      this->laughPlayed = true;
+      playSfx(*scene, STRAWBERRY_LAUGH_SOUND);
+    }
+    if (!this->flyawayPlayed && this->flyTimer >= FLY_RELAUNCH_TIME) {
+      this->flyawayPlayed = true;
+      if (!this->following)
+        playSfx(*scene, STRAWBERRY_FLYAWAY_SOUND);
+    }
+  }
+
+  if (this->flyTimer < FLY_TWEEN_TIME) {
+    const float t = this->flyTimer / FLY_TWEEN_TIME;
+    const float remaining = 1.0f - t;
+    this->flapSpeed = FLY_INITIAL_SPEED * remaining * remaining * remaining;
+  } else if (this->flyTimer < FLY_RELAUNCH_TIME) {
+    this->flapSpeed = 0.0f;
+  } else {
+    const float t = std::min(
+        (this->flyTimer - FLY_RELAUNCH_TIME) / FLY_RELAUNCH_DURATION, 1.0f);
+    this->flapSpeed = FLY_INITIAL_SPEED * t;
+  }
+
+  this->position.setY(this->position.getY() + this->flapSpeed * dt);
+
+  const float top = static_cast<float>(this->room.getAsset().getY());
+  if (this->position.getY() >= top - FLY_REMOVE_MARGIN)
+    return;
+
+  this->flyingAway = false;
+  this->gone = true;
+}
+
+void Strawberry::onDash(const PlayerDashEvent &) {
+  if (!this->winged || this->wingsLost || this->flyingAway ||
+      this->collected || this->following || this->gone)
+    return;
+
+  this->flyingAway = true;
+  this->flyTimer = 0.0f;
+  this->flapSpeed = FLY_INITIAL_SPEED;
+  this->laughPlayed = false;
+  this->flyawayPlayed = false;
+  this->rotateWiggler.start();
 }
 
 void Strawberry::collect(Player &player) {
   if (this->collected)
     return;
+
   this->collected = true;
+  this->following = false;
+  player.getStrawberryTrail().remove(*this);
 
   Scene *scene = this->getScene();
   if (this->carryGolden) {
@@ -263,12 +496,11 @@ void Strawberry::collect(Player &player) {
   }
 
   if (scene != nullptr) {
-    if (this->golden) {
+    if (this->golden)
       playSfx(*scene, GOLDEN_BERRY_SOUND);
-    } else {
-      playSfx(*scene, STRAWBERRY_TOUCH_SOUND);
+    else
       playSfx(*scene, STRAWBERRY_COLLECT_SOUND);
-    }
+
     event::EventManager *events = scene->getService<event::EventManager>();
     if (events != nullptr)
       events->emit(StrawberryCollectedEvent(this->room.getAsset().getName(),
@@ -278,7 +510,7 @@ void Strawberry::collect(Player &player) {
 }
 
 bool Strawberry::getLight(LightSource &light) const {
-  if (this->isCollectFinished())
+  if (this->gone || this->isCollectFinished())
     return false;
 
   const float pulse = this->pulseTimer / LIGHT_PULSE_TIME;
@@ -292,7 +524,7 @@ bool Strawberry::getLight(LightSource &light) const {
 }
 
 bool Strawberry::getBloom(BloomSource &bloom) const {
-  if (this->isCollectFinished())
+  if (this->gone || this->isCollectFinished())
     return false;
 
   bloom.position = {this->position.getX(),
@@ -303,7 +535,7 @@ bool Strawberry::getBloom(BloomSource &bloom) const {
 }
 
 void Strawberry::draw(Canvas2D &canvas) {
-  if (this->isCollectFinished())
+  if (this->gone || this->isCollectFinished())
     return;
 
   const Subtexture *frame = this->currentFrame();
@@ -312,10 +544,23 @@ void Strawberry::draw(Canvas2D &canvas) {
 
   const float sourceWidth = frame->getSourceWidth();
   const float sourceHeight = frame->getSourceHeight();
-  canvas.draw(*frame,
-              this->position.getX() - sourceWidth * 0.5f,
-              this->position.getY() + this->bobOffset() - sourceHeight * 0.5f,
-              Color::WHITE, static_cast<int>(GameDepth::Player) + 1);
+  const float scale = 1.0f + this->wiggler.getValue() * WIGGLE_SCALE;
+  const float rotation =
+      this->rotateWiggler.getValue() * ROTATE_WIGGLE_ANGLE;
+  if (scale == 1.0f && rotation == 0.0f) {
+    canvas.draw(*frame,
+                this->position.getX() - sourceWidth * 0.5f,
+                this->position.getY() + this->bobOffset() -
+                    sourceHeight * 0.5f,
+                Color::WHITE, static_cast<int>(GameDepth::Player) + 1);
+    return;
+  }
+
+  canvas.push(this->position.getX(),
+              this->position.getY() + this->bobOffset(), scale, scale);
+  canvas.drawRotated(*frame, 0.0f, 0.0f, rotation, Color::WHITE,
+                     static_cast<int>(GameDepth::Player) + 1);
+  canvas.pop();
 }
 
 } // namespace celeste::game

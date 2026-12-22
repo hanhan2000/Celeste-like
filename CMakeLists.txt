@@ -389,6 +389,8 @@ add_executable(Celeste-like
   src/game/entity/vehicle/car.h
   src/game/entity/collectible/strawberry.cpp
   src/game/entity/collectible/strawberry.h
+  src/game/entity/collectible/strawberry_trail.cpp
+  src/game/entity/collectible/strawberry_trail.h
   src/game/entity/collectible/cassette.cpp
   src/game/entity/collectible/cassette.h
   src/game/entity/collectible/heart_gem.cpp
@@ -399,6 +401,7 @@ add_executable(Celeste-like
   src/game/event/player_wall_slide.h
   src/game/event/player_dash.h
   src/game/event/player_dash_particle.h
+  src/game/event/strawberry_wings_burst.h
   src/game/event/player_jump.h
   src/game/event/player_duck.h
   src/game/event/player_footstep.h

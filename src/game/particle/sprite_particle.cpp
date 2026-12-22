@@ -48,11 +48,18 @@ std::unique_ptr<SpriteParticle> SpriteParticle::create(const ParticleType &type,
   const float lifetime = randomRange(random, type.lifeMin, type.lifeMax);
   const float size = type.size - type.sizeRange * 0.5f +
                      randomRange(random, 0.0f, type.sizeRange);
+  const float rotation =
+      type.rotationMode == ParticleType::RotationMode::Random
+          ? randomRange(random, 0.0f, 6.28318530718f)
+          : 0.0f;
 
   const Vec2 velocity{std::cos(angle) * speed, std::sin(angle) * speed};
 
-  return std::make_unique<SpriteParticle>(type, frame, position, velocity, size,
-                                          lifetime);
+  auto particle =
+      std::make_unique<SpriteParticle>(type, frame, position, velocity, size,
+                                       lifetime);
+  particle->rotation = rotation;
+  return particle;
 }
 
 void SpriteParticle::update(float dt) {
@@ -96,9 +103,13 @@ void SpriteParticle::draw(Canvas2D &canvas, int depth) {
 
   canvas.push(this->renderPosition.getX(), this->renderPosition.getY(), size,
               size);
-  canvas.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
-              -this->frame.getSourceHeight() * 0.5f,
-              color.withAlpha(alpha), depth);
+  if (this->rotation == 0.0f)
+    canvas.draw(this->frame, -this->frame.getSourceWidth() * 0.5f,
+                -this->frame.getSourceHeight() * 0.5f, color.withAlpha(alpha),
+                depth);
+  else
+    canvas.drawRotated(this->frame, 0.0f, 0.0f, this->rotation,
+                       color.withAlpha(alpha), depth);
   canvas.pop();
 }
 

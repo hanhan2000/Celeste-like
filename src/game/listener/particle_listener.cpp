@@ -8,6 +8,7 @@
 #include "game/event/player_wall_slide.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
+#include "game/event/strawberry_wings_burst.h"
 #include "game/particle/particle_presets.h"
 #include "game/particle/sprite_particle.h"
 #include "game/render/depth.h"
@@ -36,6 +37,11 @@ constexpr float SNOW_WALL_DUST_SPREAD = 4.0f;
 
 constexpr float BRIDGE_DUST_SPREAD = 4.0f;
 constexpr int BRIDGE_DUST_COUNT = 8;
+
+constexpr float WINGS_BURST_OFFSET_X = 8.0f;
+constexpr float WINGS_BURST_RANGE_X = 4.0f;
+constexpr float WINGS_BURST_RANGE_Y = 2.0f;
+constexpr int WINGS_BURST_COUNT = 8;
 
 } // namespace
 
@@ -66,6 +72,32 @@ void ParticleListener::subscribe(EventManager &events) {
       [this](const BridgeSupportBreakEvent &event) {
         this->onBridgeSupportBreak(event);
       }));
+  this->subscriptions.push_back(events.subscribe<StrawberryWingsBurstEvent>(
+      [this](const StrawberryWingsBurstEvent &event) {
+        this->onStrawberryWingsBurst(event);
+      }));
+}
+
+void ParticleListener::onStrawberryWingsBurst(
+    const StrawberryWingsBurstEvent &event) {
+  const Vec2 &position = event.getPosition();
+  const float direction = -std::numbers::pi_v<float> * 0.5f;
+  std::uniform_real_distribution<float> spreadX(-WINGS_BURST_RANGE_X,
+                                                WINGS_BURST_RANGE_X);
+  std::uniform_real_distribution<float> spreadY(-WINGS_BURST_RANGE_Y,
+                                                WINGS_BURST_RANGE_Y);
+
+  for (int side : {-1, 1}) {
+    for (int i = 0; i < WINGS_BURST_COUNT; i++) {
+      const Vec2 emitPosition{
+          position.getX() + side * WINGS_BURST_OFFSET_X + spreadX(this->random),
+          position.getY() + spreadY(this->random)};
+      this->particles.add(
+          static_cast<int>(GameDepth::FrontParticles),
+          SpriteParticle::create(this->presets.getWingsBurst(), emitPosition,
+                                 direction, this->random));
+    }
+  }
 }
 
 void ParticleListener::onEntityLand(const EntityLandEvent &event) {

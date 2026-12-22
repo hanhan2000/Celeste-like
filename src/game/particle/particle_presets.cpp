@@ -14,9 +14,10 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   const Subtexture *smoke2 = atlas.get("particles/smoke2");
   const Subtexture *smoke3 = atlas.get("particles/smoke3");
   const Subtexture *particle = atlas.get("util/particle");
+  const Subtexture *feather = atlas.get("particles/feather");
 
   if (smoke0 == nullptr || smoke1 == nullptr || smoke2 == nullptr ||
-      smoke3 == nullptr || particle == nullptr)
+      smoke3 == nullptr || particle == nullptr || feather == nullptr)
     return false;
 
   this->dust = ParticleType{};
@@ -67,6 +68,21 @@ bool ParticlePresets::load(const TextureAtlas &atlas) {
   this->dashB = this->dashA;
   this->dashB.color = Color::fromHex(0xAC3232);
   this->dashB.color2 = Color::fromHex(0xE05959);
+
+  this->wingsBurst = ParticleType{};
+  this->wingsBurst.frames = {*feather};
+  this->wingsBurst.color = Color::WHITE;
+  this->wingsBurst.fadeMode = ParticleType::FadeMode::Late;
+  this->wingsBurst.acceleration = Vec2{0.0f, 1.2f};
+  this->wingsBurst.size = 0.5f;
+  this->wingsBurst.sizeRange = 0.33333334f;
+  this->wingsBurst.speedMin = 12.0f;
+  this->wingsBurst.speedMax = 36.0f;
+  this->wingsBurst.speedMultiplier = 0.98f;
+  this->wingsBurst.directionRange = 2.7925267f;
+  this->wingsBurst.lifeMin = 0.3f;
+  this->wingsBurst.lifeMax = 1.0f;
+  this->wingsBurst.rotationMode = ParticleType::RotationMode::Random;
 
   return true;
 }

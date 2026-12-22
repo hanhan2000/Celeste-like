@@ -11,6 +11,7 @@ namespace celeste::game {
 struct ParticleType {
   enum class FadeMode { None, Late };
   enum class ColorMode { Static, Blink };
+  enum class RotationMode { None, Random };
 
   std::vector<render::Subtexture> frames;
 
@@ -35,6 +36,8 @@ struct ParticleType {
   bool scaleOut = false;
 
   FadeMode fadeMode = FadeMode::None;
+
+  RotationMode rotationMode = RotationMode::None;
 };
 
 } // namespace celeste::game
