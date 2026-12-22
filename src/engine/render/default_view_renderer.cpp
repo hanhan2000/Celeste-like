@@ -283,201 +283,6 @@ public:
   }
 };
 
-class Light2DAmbientPass final : public RenderPass {
-private:
-  Light2DPass *light2DPass = nullptr;
-  RenderGraph::TextureHandle source;
-  RenderGraph::TextureHandle target;
-  std::size_t viewIndex = 0;
-  std::size_t groupIndex = 0;
-  std::size_t layerIndex = 0;
-
-public:
-  Light2DAmbientPass(Light2DPass &light2DPass,
-                     RenderGraph::TextureHandle source,
-                     RenderGraph::TextureHandle target,
-                     std::size_t viewIndex, std::size_t groupIndex,
-                     std::size_t layerIndex)
-      : light2DPass(&light2DPass),
-        source(source),
-        target(target),
-        viewIndex(viewIndex),
-        groupIndex(groupIndex),
-        layerIndex(layerIndex) {}
-
-  void declare(RenderGraph::PassBuilder &builder) override {
-    builder.read(this->source, rhi::ResourceState::ShaderRead);
-    builder.write(this->target, rhi::ResourceState::RenderTarget);
-  }
-
-  void execute(RenderPassContext &context) override {
-    const ViewLayerPacket &layer =
-        context.getFramePacket()
-            .views[this->viewIndex]
-            .groups[this->groupIndex]
-            .layers[this->layerIndex];
-    this->light2DPass->recordAmbient(
-        context.getCommandList(), context.getTarget(this->source),
-        context.getTarget(this->target), layer.lighting2D.darkness);
-  }
-};
-
-class Light2DColorPass final : public RenderPass {
-private:
-  Light2DPass *light2DPass = nullptr;
-  RenderGraph::TextureHandle target;
-  std::size_t viewIndex = 0;
-  std::size_t groupIndex = 0;
-  std::size_t layerIndex = 0;
-  std::size_t lightIndex = 0;
-  ViewRaster raster;
-
-public:
-  Light2DColorPass(Light2DPass &light2DPass,
-                   RenderGraph::TextureHandle target,
-                   std::size_t viewIndex, std::size_t groupIndex,
-                   std::size_t layerIndex, std::size_t lightIndex,
-                   const ViewRaster &raster)
-      : light2DPass(&light2DPass),
-        target(target),
-        viewIndex(viewIndex),
-        groupIndex(groupIndex),
-        layerIndex(layerIndex),
-        lightIndex(lightIndex),
-        raster(raster) {}
-
-  void declare(RenderGraph::PassBuilder &builder) override {
-    builder.write(this->target, rhi::ResourceState::RenderTarget);
-  }
-
-  void execute(RenderPassContext &context) override {
-    const ViewPacket &view =
-        context.getFramePacket().views[this->viewIndex];
-    const ViewLayerPacket &layer =
-        view.groups[this->groupIndex].layers[this->layerIndex];
-    this->light2DPass->recordLightColor(
-        context.getCommandList(), context.getTarget(this->target),
-        this->raster.rasterView, this->raster.pixelSize,
-        layer.lighting2D.lights[this->lightIndex]);
-  }
-};
-
-class Light2DShadowPass final : public RenderPass {
-private:
-  Light2DPass *light2DPass = nullptr;
-  RenderGraph::TextureHandle target;
-  std::size_t viewIndex = 0;
-  std::size_t groupIndex = 0;
-  std::size_t layerIndex = 0;
-  std::size_t lightIndex = 0;
-  ViewRaster raster;
-
-public:
-  Light2DShadowPass(Light2DPass &light2DPass,
-                    RenderGraph::TextureHandle target,
-                    std::size_t viewIndex, std::size_t groupIndex,
-                    std::size_t layerIndex, std::size_t lightIndex,
-                    const ViewRaster &raster)
-      : light2DPass(&light2DPass),
-        target(target),
-        viewIndex(viewIndex),
-        groupIndex(groupIndex),
-        layerIndex(layerIndex),
-        lightIndex(lightIndex),
-        raster(raster) {}
-
-  void declare(RenderGraph::PassBuilder &builder) override {
-    builder.write(this->target, rhi::ResourceState::RenderTarget);
-  }
-
-  void execute(RenderPassContext &context) override {
-    const ViewPacket &view =
-        context.getFramePacket().views[this->viewIndex];
-    const ViewLayerPacket &layer =
-        view.groups[this->groupIndex].layers[this->layerIndex];
-    this->light2DPass->recordLightShadow(
-        context.getCommandList(), context.getTarget(this->target),
-        this->raster.rasterView, this->raster.pixelSize,
-        layer.lighting2D.lights[this->lightIndex],
-        layer.lighting2D.occluderEdges);
-  }
-};
-
-class Light2DBlendPass final : public RenderPass {
-private:
-  Light2DPass *light2DPass = nullptr;
-  RenderGraph::TextureHandle scene;
-  RenderGraph::TextureHandle lightColor;
-  RenderGraph::TextureHandle lightShadow;
-  RenderGraph::TextureHandle target;
-  std::size_t viewIndex = 0;
-  std::size_t groupIndex = 0;
-  std::size_t layerIndex = 0;
-  std::size_t lightIndex = 0;
-
-public:
-  Light2DBlendPass(Light2DPass &light2DPass,
-                   RenderGraph::TextureHandle scene,
-                   RenderGraph::TextureHandle lightColor,
-                   RenderGraph::TextureHandle lightShadow,
-                   RenderGraph::TextureHandle target,
-                   std::size_t viewIndex, std::size_t groupIndex,
-                   std::size_t layerIndex, std::size_t lightIndex)
-      : light2DPass(&light2DPass),
-        scene(scene),
-        lightColor(lightColor),
-        lightShadow(lightShadow),
-        target(target),
-        viewIndex(viewIndex),
-        groupIndex(groupIndex),
-        layerIndex(layerIndex),
-        lightIndex(lightIndex) {}
-
-  void declare(RenderGraph::PassBuilder &builder) override {
-    builder.read(this->scene, rhi::ResourceState::ShaderRead);
-    builder.read(this->lightColor, rhi::ResourceState::ShaderRead);
-    builder.read(this->lightShadow, rhi::ResourceState::ShaderRead);
-    builder.write(this->target, rhi::ResourceState::RenderTarget);
-  }
-
-  void execute(RenderPassContext &context) override {
-    const ViewLayerPacket &layer =
-        context.getFramePacket()
-            .views[this->viewIndex]
-            .groups[this->groupIndex]
-            .layers[this->layerIndex];
-    this->light2DPass->recordLightBlend(
-        context.getCommandList(), context.getTarget(this->scene),
-        context.getTarget(this->lightColor),
-        context.getTarget(this->lightShadow), context.getTarget(this->target),
-        layer.lighting2D.lights[this->lightIndex]);
-  }
-};
-
-class Light2DResolvePass final : public RenderPass {
-private:
-  Light2DPass *light2DPass = nullptr;
-  RenderGraph::TextureHandle source;
-  RenderGraph::TextureHandle target;
-
-public:
-  Light2DResolvePass(Light2DPass &light2DPass,
-                     RenderGraph::TextureHandle source,
-                     RenderGraph::TextureHandle target)
-      : light2DPass(&light2DPass), source(source), target(target) {}
-
-  void declare(RenderGraph::PassBuilder &builder) override {
-    builder.read(this->source, rhi::ResourceState::ShaderRead);
-    builder.write(this->target, rhi::ResourceState::RenderTarget);
-  }
-
-  void execute(RenderPassContext &context) override {
-    this->light2DPass->recordResolve(
-        context.getCommandList(), context.getTarget(this->source),
-        context.getTarget(this->target));
-  }
-};
-
 class DisplacementMapPass final : public RenderPass {
 private:
   ScreenDistortionPass *distortionPass = nullptr;
@@ -589,7 +394,6 @@ bool DefaultViewRenderer::create(ViewRendererInit &init) {
   if (!this->compositePass.create(init.device, init.assetRoot) ||
       !this->blurPass.create(init.device, init.assetRoot) ||
       !this->screenDistortionPass.create(init.device, init.assetRoot) ||
-      !this->light2DPass.create(init.device, init.assetRoot) ||
       !this->layerCompositePass.create(init.device, init.assetRoot)) {
     this->destroy();
     return false;
@@ -631,7 +435,6 @@ void DefaultViewRenderer::destroy() {
   this->features.clear();
 
   this->layerCompositePass.destroy();
-  this->light2DPass.destroy();
   this->screenDistortionPass.destroy();
   this->blurPass.destroy();
   this->compositePass.destroy();
@@ -770,58 +573,6 @@ DefaultViewRenderer::renderView(RenderViewContext &context) {
 
       this->applyFeatures(RenderFeatureStage::AfterScene, context, &layer,
                           layerIndex, color, resources);
-    }
-
-    if (!layer.scene3D &&
-        (layer.lighting2D.darkness > 0.0f ||
-         !layer.lighting2D.lights.empty())) {
-      const RenderGraph::TextureHandle litA =
-          graph.createTexture(hdrTargetDesc(width, height));
-      const RenderGraph::TextureHandle litB =
-          graph.createTexture(hdrTargetDesc(width, height));
-
-      graph.addPass("Light2DAmbient",
-                    std::make_unique<Light2DAmbientPass>(
-                        this->light2DPass, color, litA, context.viewIndex,
-                        context.groupIndex, layerIndex));
-
-      RenderGraph::TextureHandle litRead = litA;
-      RenderGraph::TextureHandle litWrite = litB;
-
-      for (std::size_t lightIndex = 0;
-           lightIndex < layer.lighting2D.lights.size(); ++lightIndex) {
-        const RenderGraph::TextureHandle lightColor =
-            graph.createTexture(hdrTargetDesc(width, height));
-        const RenderGraph::TextureHandle lightShadow =
-            graph.createTexture(hdrTargetDesc(width, height));
-
-        graph.addPass("Light2DColor",
-                      std::make_unique<Light2DColorPass>(
-                          this->light2DPass, lightColor, context.viewIndex,
-                          context.groupIndex, layerIndex, lightIndex,
-                          context.raster));
-        graph.addPass("Light2DShadow",
-                      std::make_unique<Light2DShadowPass>(
-                          this->light2DPass, lightShadow, context.viewIndex,
-                          context.groupIndex, layerIndex, lightIndex,
-                          context.raster));
-        graph.addPass("Light2DBlend",
-                      std::make_unique<Light2DBlendPass>(
-                          this->light2DPass, litRead, lightColor, lightShadow,
-                          litWrite, context.viewIndex, context.groupIndex,
-                          layerIndex, lightIndex));
-
-        std::swap(litRead, litWrite);
-      }
-
-      resources.lighting = litRead;
-
-      const RenderGraph::TextureHandle resolved =
-          graph.createTexture(colorTargetDesc(width, height, linearOutput));
-      graph.addPass("Light2DResolve",
-                    std::make_unique<Light2DResolvePass>(
-                        this->light2DPass, litRead, resolved));
-      color = resolved;
     }
 
     resources.layerColor = color;

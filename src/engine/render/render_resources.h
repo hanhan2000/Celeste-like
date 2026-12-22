@@ -12,8 +12,6 @@ struct RenderResources {
   RenderGraph::TextureHandle shadow;
   // 3D 泛光结果。
   RenderGraph::TextureHandle glow;
-  // 2D 光照解析前的 HDR 光照结果。
-  RenderGraph::TextureHandle lighting;
   // 当前 Layer 经过内置处理后的颜色。
   RenderGraph::TextureHandle layerColor;
   // 当前 View 合成后的颜色。

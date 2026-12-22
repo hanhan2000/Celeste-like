@@ -136,7 +136,6 @@ void Scene::extractFrame(RenderFramePacket &packet) const {
         extractCanvasSpace(renderLayer.getCanvasSpace(),
                            raster.extractionView,
                            group.presentation.pixelSnap, layerPacket.canvas);
-        layerPacket.lighting2D = renderLayer.getCanvasSpace().getLighting();
         groupPacket.layers.push_back(std::move(layerPacket));
       }
 

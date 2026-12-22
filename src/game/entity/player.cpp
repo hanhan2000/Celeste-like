@@ -216,13 +216,10 @@ Player::Player() {
 
   this->renderPosition = this->body->getPosition();
 
-  this->light.setColor(Color::WHITE);
-  this->light.setIntensity(0.0f);
-  this->light.setStartRadius(32.0f);
-  this->light.setEndRadius(64.0f);
-  this->light.setBlendMode(LightBlendMode::Add);
-  this->light.setCastShadows(true);
-  this->light.setShadowMode(LightShadowMode::Soft);
+  this->light.color = Color::WHITE;
+  this->light.intensity = 1.0f;
+  this->light.startRadius = 32.0f;
+  this->light.endRadius = 64.0f;
 
   this->dashes = this->getAttribute().getMaxDashes();
   this->wallSlideTimer = this->getAttribute().getWallSlideTime();
@@ -235,6 +232,14 @@ PlayerAttribute &Player::getAttribute() { return this->playerAttribute; }
 
 const PlayerAttribute &Player::getAttribute() const {
   return this->playerAttribute;
+}
+
+bool Player::getLight(LightSource &light) const {
+  if (!this->isVisible())
+    return false;
+
+  light = this->light;
+  return true;
 }
 
 void Player::die() {
@@ -329,7 +334,6 @@ void Player::onAttach() {
   PhysicsWorld2D &world = scene->getPhysicsSpace().getWorld2D();
   this->physics = &world;
   this->controller.attach(world, *this->body);
-  this->light.attach(scene->getCanvasSpace());
 
   AssetScope &assets = scene->getAssets();
 
@@ -828,10 +832,9 @@ void Player::present(float alpha) {
   this->renderPosition = this->body->getRenderPosition(alpha) +
                          (bounds.min - this->body->getPosition());
 
-  this->light.setPosition(
+  this->light.position =
       this->getRenderFoot() +
-      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f});
-  this->light.setVisible(this->isVisible());
+      Vec2{0.0f, this->isDucking() ? -3.0f : -8.0f};
 
   const Frame *base = this->animator.getCurrentFrame();
   if (base == nullptr)

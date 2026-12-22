@@ -79,8 +79,6 @@ add_library(engine STATIC
   src/engine/render/render_layer.h
   src/engine/render/screen_distortion_pass.cpp
   src/engine/render/screen_distortion_pass.h
-  src/engine/render/light2d_pass.cpp
-  src/engine/render/light2d_pass.h
   src/engine/render/layer_composite_pass.cpp
   src/engine/render/layer_composite_pass.h
   src/engine/render/canvas_space.cpp
@@ -140,8 +138,6 @@ add_library(engine STATIC
   src/engine/render/blur_pass.h
   src/engine/render/lighting.cpp
   src/engine/render/lighting.h
-  src/engine/render/light2d.cpp
-  src/engine/render/light2d.h
   src/engine/render/mesh.cpp
   src/engine/render/mesh.h
   src/engine/render/mesh_data.h
@@ -345,6 +341,8 @@ add_executable(Celeste-like
   src/game/entity/decorator/flutter_bird.h
   src/game/entity/decorator/lamp.cpp
   src/game/entity/decorator/lamp.h
+  src/game/entity/decorator/bonfire.cpp
+  src/game/entity/decorator/bonfire.h
   src/game/entity/decorator/pavement.cpp
   src/game/entity/decorator/pavement.h
   src/game/entity/decorator/wire.cpp
@@ -402,6 +400,11 @@ add_executable(Celeste-like
 
   src/game/render/camera_zoom.cpp
   src/game/render/camera_zoom.h
+  src/game/render/game_renderers.h
+  src/game/render/lighting/darkness_feature.cpp
+  src/game/render/lighting/darkness_feature.h
+  src/game/render/lighting/light_source.h
+  src/game/render/lighting/lighting_data.h
   src/game/render/render_layer.h
   src/game/render/depth.h
   src/game/render/mountain_backdrop.cpp

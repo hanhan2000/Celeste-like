@@ -7,11 +7,11 @@
 #include "engine/physics/character2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/render/color.h"
-#include "engine/render/light2d.h"
 #include "engine/render/texture.h"
 #include "engine/script/task.h"
 #include "game/entity/player_attribute.h"
 #include "game/entity/player_snapshot.h"
+#include "game/render/lighting/light_source.h"
 
 #include <memory>
 #include <string>
@@ -157,7 +157,7 @@ public:
   }
 };
 
-class Player : public entity::PhysicsEntity2D {
+class Player : public entity::PhysicsEntity2D, public LightEmitter {
 private:
   static constexpr float BODY_WIDTH = 8.0f;
   static constexpr float BODY_HEIGHT = 11.0f;
@@ -188,7 +188,7 @@ private:
 
   PlayerFlash flash;
 
-  render::PointLight2D light;
+  LightSource light;
 
   math::Vec2 renderPosition;
 
@@ -253,7 +253,7 @@ public:
   bool isDead() const { return this->dead; }
   bool isFrozen() const { return this->frozen; }
 
-  render::PointLight2D &getLight() { return this->light; }
+  bool getLight(LightSource &light) const override;
 
   void setFrozen(bool value);
 

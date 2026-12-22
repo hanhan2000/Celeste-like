@@ -177,13 +177,6 @@ bool resolveResourceInput(
     out.handle = resources.glow;
     return true;
   }
-  if (name == "lighting") {
-    if (!resources.lighting)
-      return false;
-    out.kind = ResolvedTexture::Kind::GraphColor;
-    out.handle = resources.lighting;
-    return true;
-  }
   if (name == "layerColor") {
     if (!resources.layerColor)
       return false;

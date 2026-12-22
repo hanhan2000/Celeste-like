@@ -35,6 +35,9 @@
 #include "game/overworld/overworld_scene.h"
 #include "game/particle/particle_presets.h"
 #include "game/render/camera_zoom.h"
+#include "game/render/game_renderers.h"
+#include "game/render/lighting/light_source.h"
+#include "game/render/lighting/lighting_data.h"
 #include "game/render/render_layer.h"
 #include "game/save/save_manager.h"
 #include "game/scene/particle_canvas_item.h"
@@ -47,6 +50,8 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace celeste::game {
 
@@ -120,6 +125,9 @@ bool GameScene::onLoad(SceneContext &context) {
   gameplay.presentation.pixelSnap = true;
   gameplay.presentation.filter = render::ViewportConfig::Filter::NEAREST;
   gameplay.presentation.subpixelPresent = true;
+  if (GameRenderers *renderers = this->getService<GameRenderers>();
+      renderers != nullptr)
+    gameplay.renderer = renderers->world;
 
   for (int layerIndex = static_cast<int>(GameRenderLayer::Background);
        layerIndex <= static_cast<int>(GameRenderLayer::Foreground);
@@ -380,12 +388,6 @@ void GameScene::onFixedUpdate(double dt) {
 
   this->map->update(dt);
 
-  const Level &level = this->map->getCurrentLevel();
-  const float darkness =
-      level.getAsset().isDark() ? DARK_ROOM_ALPHA : BASE_LIGHTING_ALPHA;
-  this->getCanvasSpace().setLightingDarkness(darkness);
-  this->map->getPlayer().getLight().setIntensity(darkness);
-
   if (this->progress != nullptr)
     this->progress->recordPlayTime(dt);
 }
@@ -503,6 +505,26 @@ void GameScene::present(const FrameInfo &frame) {
         render::resolveViewRaster(view, view.groups.front(), view.view2D);
     this->map->updateVisibility(raster.extractionView.position,
                                 raster.extractionView.size);
+
+    std::vector<LightSource> lights;
+    for (LightEmitter *emitter : this->getEntities<LightEmitter>()) {
+      LightSource light;
+      if (emitter->getLight(light))
+        lights.push_back(light);
+    }
+
+    auto lighting = std::make_shared<LightingData>();
+    lighting->darkness = this->level->getCurrentRoom().getAsset().isDark()
+                             ? DARK_ROOM_ALPHA
+                             : BASE_LIGHTING_ALPHA;
+    lighting->lights = std::move(lights);
+
+    for (render::ViewLayer &layer : view.groups.front().layers) {
+      if (layer.renderLayer != static_cast<int>(GameRenderLayer::Gameplay))
+        continue;
+      layer.data = std::move(lighting);
+      break;
+    }
   }
 }
 

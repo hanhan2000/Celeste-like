@@ -6,7 +6,6 @@
 #include "engine/render/camera_effect.h"
 #include "engine/render/fullscreen_effect.h"
 #include "engine/render/lighting.h"
-#include "engine/render/light2d.h"
 #include "engine/render/post_process.h"
 #include "engine/render/render_extension.h"
 #include "engine/render/render_resource_id.h"
@@ -94,7 +93,6 @@ struct WorldPacket {
 struct ViewLayerPacket {
   bool scene3D = false;
   CanvasDisplayList canvas;
-  RenderLighting2D lighting2D;
   PostProcessConfig postProcess;
   std::shared_ptr<const RenderExtensionData> data;
 };

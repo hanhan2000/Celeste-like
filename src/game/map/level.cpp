@@ -36,30 +36,6 @@ constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
 
-void appendOccluderEdges(const LevelAsset &asset,
-                         std::vector<render::LightOccluderEdge> &edges) {
-  for (int row = 0; row < asset.getRows(); row++) {
-    for (int col = 0; col < asset.getCols(); col++) {
-      if (asset.getCell(col, row) == '0')
-        continue;
-
-      const float left = static_cast<float>(asset.getX() + col * 8);
-      const float top = static_cast<float>(asset.getY() + row * 8);
-      const float right = left + 8.0f;
-      const float bottom = top + 8.0f;
-
-      if (row == 0 || asset.getCell(col, row - 1) == '0')
-        edges.push_back({{left, top}, {right, top}});
-      if (row == asset.getRows() - 1 || asset.getCell(col, row + 1) == '0')
-        edges.push_back({{left, bottom}, {right, bottom}});
-      if (col == 0 || asset.getCell(col - 1, row) == '0')
-        edges.push_back({{left, top}, {left, bottom}});
-      if (col == asset.getCols() - 1 || asset.getCell(col + 1, row) == '0')
-        edges.push_back({{right, top}, {right, bottom}});
-    }
-  }
-}
-
 struct WorldCell {
   bool covered = false;
   char tile = '0';
@@ -186,12 +162,6 @@ Level::Level(const LevelAsset &asset, Scene &scene)
   const float height = static_cast<float>(this->asset.getHeight());
   this->backgroundPainter->setClipRect(left, top, width, height);
   this->foregroundPainter->setClipRect(left, top, width, height);
-
-  std::vector<render::LightOccluderEdge> occluderEdges;
-  appendOccluderEdges(this->asset, occluderEdges);
-  this->lightOccluder.setEdges(std::move(occluderEdges));
-  this->lightOccluder.attach(this->scene.getCanvasSpace());
-  this->lightOccluder.setVisible(false);
 }
 
 void Level::clipEntity(entity::Entity2D &entity) {
@@ -398,7 +368,6 @@ void Level::setVisible(bool visible) {
     this->backgroundPainter->setVisible(visible);
   if (this->foregroundPainter != nullptr)
     this->foregroundPainter->setVisible(visible);
-  this->lightOccluder.setVisible(visible);
 
   for (entity::Entity2D *entity : this->entities)
     entity->setVisible(visible);
