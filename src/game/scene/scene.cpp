@@ -29,6 +29,7 @@
 #include "game/listener/player_dash_trail_listener.h"
 #include "game/listener/player_death_effect_listener.h"
 #include "game/listener/player_death_transition_listener.h"
+#include "game/listener/player_transition_listener.h"
 #include "game/listener/sound_listener.h"
 #include "game/map/room.h"
 #include "game/map/level.h"
@@ -87,6 +88,7 @@ GameScene::~GameScene() {
   this->cutsceneDirector.reset();
   this->respawnSubscription = {};
   this->playerDeathTransitionListener.reset();
+  this->playerTransitionListener.reset();
   this->screenEffects.reset();
   this->screenFade.reset();
   this->playerDeathEffectListener.reset();
@@ -244,6 +246,10 @@ bool GameScene::onLoad(SceneContext &context) {
           context.getAssets(), *this->screenEffects, context.getInputRouter(),
           *this->level);
   this->playerDeathTransitionListener->subscribe(*events);
+
+  this->playerTransitionListener =
+      std::make_unique<PlayerTransitionListener>(this->level->getPlayer());
+  this->playerTransitionListener->subscribe(*events);
 
   this->respawnSubscription = events->subscribe<PlayerRespawnEvent>(
       [this](const PlayerRespawnEvent &) { this->snapCameraToPlayer(); });

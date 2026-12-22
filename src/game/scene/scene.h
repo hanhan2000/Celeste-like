@@ -36,6 +36,7 @@ class PlayerDeathEffectListener;
 class PlayerDashTrailListener;
 class PlayerDashScreenListener;
 class PlayerDeathTransitionListener;
+class PlayerTransitionListener;
 class ScreenFade;
 
 class GameScene : public scene::Scene {
@@ -58,6 +59,7 @@ private:
   std::unique_ptr<PlayerDashTrailListener> playerDashTrailListener;
   std::unique_ptr<PlayerDashScreenListener> playerDashScreenListener;
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
+  std::unique_ptr<PlayerTransitionListener> playerTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
   std::unique_ptr<ProgressTracker> progress;

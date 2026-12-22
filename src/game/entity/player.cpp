@@ -1215,6 +1215,20 @@ void Player::onTransition() {
   this->input.consumeDashPressed();
 }
 
+void Player::beforeUpTransition() {
+  const PlayerAttribute &attribute = this->getAttribute();
+  Vec2 &velocity = this->controller.getVelocity();
+
+  velocity.setX(0.0f);
+  velocity.setY(-attribute.getJumpSpeed());
+  this->varJumpSpeed = velocity.getY();
+  this->varJumpTimer = attribute.getVarJumpTime();
+  this->autoJump = true;
+  this->dashCooldownTimer = attribute.getDashCooldown();
+
+  this->stateMachine.change(*this, std::make_unique<PlayerNormalState>());
+}
+
 bool Player::hasJumpBuffered() const { return this->jumpBufferTimer > 0.0f; }
 
 void Player::consumeJumpBuffer() { this->jumpBufferTimer = 0.0f; }

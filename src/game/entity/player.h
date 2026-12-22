@@ -337,6 +337,7 @@ public:
   void setGoldenBerry(bool value) { this->carryingGoldenBerry = value; }
 
   void onTransition();
+  void beforeUpTransition();
 
   bool hasJumpBuffered() const;
   void consumeJumpBuffer();

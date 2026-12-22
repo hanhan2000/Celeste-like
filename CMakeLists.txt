@@ -422,6 +422,7 @@ add_executable(Celeste-like
   src/game/event/set_session_flag_requested.h
   src/game/event/bird_ending_requested.h
   src/game/event/room_activated.h
+  src/game/event/room_transition.h
 
   src/game/listener/particle_listener.cpp
   src/game/listener/particle_listener.h
@@ -433,6 +434,8 @@ add_executable(Celeste-like
   src/game/listener/player_death_effect_listener.h
   src/game/listener/player_death_transition_listener.cpp
   src/game/listener/player_death_transition_listener.h
+  src/game/listener/player_transition_listener.cpp
+  src/game/listener/player_transition_listener.h
   src/game/listener/sound_listener.cpp
   src/game/listener/sound_listener.h
 

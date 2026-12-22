@@ -27,7 +27,7 @@ public:
 
   const LevelAsset *findExitTarget(const LevelAsset &from,
                                    const math::Vec2 &center,
-                                   math::Vec2 &direction) const;
+                                   Side &direction) const;
 };
 
 } // namespace celeste::game

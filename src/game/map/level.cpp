@@ -1,9 +1,11 @@
 #include "game/map/level.h"
 
 #include "engine/core/camera.h"
+#include "engine/event/event_manager.h"
 #include "engine/scene/scene.h"
 #include "game/asset/map_asset.h"
 #include "game/entity/player.h"
+#include "game/event/room_transition.h"
 #include "game/map/room.h"
 
 #include <algorithm>
@@ -38,6 +40,16 @@ float moveToward(float from, float to, float step) {
   if (from < to)
     return std::min(from + step, to);
   return std::max(from - step, to);
+}
+
+Vec2 directionOf(MapLayout::Side side) {
+  if (side == MapLayout::Side::Left)
+    return {-1.0f, 0.0f};
+  if (side == MapLayout::Side::Right)
+    return {1.0f, 0.0f};
+  if (side == MapLayout::Side::Up)
+    return {0.0f, -1.0f};
+  return {0.0f, 1.0f};
 }
 
 bool isInTransitionBounds(const Vec2 &position, const Room &room,
@@ -251,13 +263,14 @@ void Level::postPhysics(float dt) {
     }
   } else if (!player.isDead()) {
     const Vec2 center = player.getCenter();
-    Vec2 direction;
+    MapLayout::Side side = MapLayout::Side::Down;
     const LevelAsset *targetAsset = this->layout.findExitTarget(
-        this->activeRoom->getAsset(), center, direction);
+        this->activeRoom->getAsset(), center, side);
     Room *target =
         targetAsset != nullptr ? this->findRoom(*targetAsset) : nullptr;
 
     if (target != nullptr) {
+      const Vec2 direction = directionOf(side);
       const Vec2 foot = player.getFoot();
       const Vec2 targetFoot =
           computeTransitionTargetFoot(*target, foot, direction);
@@ -287,6 +300,12 @@ void Level::postPhysics(float dt) {
 
       this->levelSwitchElapsed = 0.0f;
       this->levelSwitching = true;
+
+      Scene *scene = player.getScene();
+      event::EventManager *events =
+          scene != nullptr ? scene->getService<event::EventManager>() : nullptr;
+      if (events != nullptr)
+        events->emit(RoomTransitionEvent(*this->previousRoom, *target, side));
     }
   }
 
