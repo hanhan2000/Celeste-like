@@ -201,6 +201,7 @@ Map::Map(const MapAsset &mapAsset, Scene &scene,
   const Vec2 size = player.getBody()->getBoundsSize();
   player.getBody()->setPosition(
       {respawn.getX() - size.getX() * .5f, respawn.getY() - size.getY()});
+  player.getBody()->resetInterpolation();
 }
 
 Map::~Map() {
@@ -234,6 +235,11 @@ void Map::update(float dt) {
 
   if (!this->levelSwitching)
     player.update(dt);
+}
+
+void Map::updateVisuals(float dt) {
+  if (this->activeLevel != nullptr)
+    this->activeLevel->updateVisuals(dt);
 }
 
 void Map::syncPlayerLevelBounds() {

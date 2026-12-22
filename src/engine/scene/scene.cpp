@@ -4,6 +4,7 @@
 #include "engine/render/material.h"
 #include "engine/render/mesh.h"
 #include "engine/render/mesh_instance.h"
+#include "engine/scene/scene_manager.h"
 
 #include <utility>
 
@@ -17,17 +18,35 @@ Scene::Scene(render::ViewportConfig uiViewport, int uiLayoutView) {
   this->addRenderLayer();
 }
 
-void Scene::step(double dt, double rawDt) {
-  if (this->cutscenePlayer != nullptr)
-    this->cutscenePlayer->update(static_cast<float>(rawDt));
+ProcessMode Scene::resolveProcessMode(ProcessMode mode) const {
+  return celeste::scene::resolveProcessMode(mode, this->processMode);
+}
 
-  this->onUpdate(dt);
+void Scene::updateFixed(double fixedDt) {
+  const ProcessMode mode = this->resolveProcessMode(this->processMode);
+  if (!allowsProcess(mode, false))
+    return;
+
+  this->onFixedUpdate(fixedDt);
+  this->physicsSpace.step(static_cast<float>(fixedDt));
+  this->onPostFixedUpdate(fixedDt);
+}
+
+void Scene::updateFrame(const core::FrameInfo &frame) {
+  const bool paused =
+      this->context != nullptr &&
+      this->context->getSceneManager().isPaused();
+  const ProcessMode mode = this->resolveProcessMode(this->processMode);
+
+  if (allowsProcess(mode, paused)) {
+    if (this->cutscenePlayer != nullptr)
+      this->cutscenePlayer->update(frame.realDelta);
+
+    this->onUpdate(frame);
+  }
 
   if (this->layers != nullptr)
-    this->layers->update(rawDt);
-
-  this->physicsSpace.step(static_cast<float>(dt));
-  this->postPhysics(dt);
+    this->layers->update(frame.realDelta, paused, mode);
 }
 
 void Scene::buildFrame(const core::FrameInfo &frame,

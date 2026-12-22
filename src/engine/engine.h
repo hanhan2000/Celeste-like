@@ -25,6 +25,7 @@ struct EngineConfig {
   int windowWidth = 800;
   int windowHeight = 600;
   std::string assetRoot;
+  float fixedUpdateDelta = 1.0f / 60.0f;
 
   audio::AudioBackendFactory audioBackendFactory;
 };

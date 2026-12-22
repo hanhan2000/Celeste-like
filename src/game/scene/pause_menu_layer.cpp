@@ -55,7 +55,9 @@ float approach(float value, float target, float maxDelta) {
 } // namespace
 
 PauseMenuLayer::PauseMenuLayer(ActionHandler onAction, SoundHandler onSound)
-    : onAction(std::move(onAction)), onSound(std::move(onSound)) {}
+    : onAction(std::move(onAction)), onSound(std::move(onSound)) {
+  this->setProcessMode(ProcessMode::Always);
+}
 
 void PauseMenuLayer::playSound(const char *path) const {
   if (this->onSound != nullptr)

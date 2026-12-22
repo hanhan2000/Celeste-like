@@ -59,6 +59,7 @@ public:
 
   void onAttach() override;
   void update(float dt) override;
+  void updateVisuals(float dt);
   void draw(render::Canvas2D &canvas) override;
 
   void play(BirdAnimation animation);

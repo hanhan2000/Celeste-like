@@ -25,6 +25,7 @@ void Body2D::attach(PhysicsWorld2D &world) {
   this->detach();
   this->world = &world;
   world.addBody(this);
+  this->resetInterpolation();
 }
 
 void Body2D::detach() {
@@ -83,6 +84,10 @@ float Body2D::getRenderRotation(float alpha) const {
   const float previous = this->previousTransform.getRotation();
   const float current = this->transform.getRotation();
   return previous + (current - previous) * alpha;
+}
+
+void Body2D::resetInterpolation() {
+  this->previousTransform = this->transform;
 }
 
 void Body2D::setVelocity(const Vec2 &velocity) {

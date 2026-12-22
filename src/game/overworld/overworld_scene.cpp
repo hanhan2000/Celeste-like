@@ -128,17 +128,17 @@ void OverworldScene::onUnload() {
   this->backdrop.close();
 }
 
-void OverworldScene::onUpdate(double dt) {
+void OverworldScene::onUpdate(const core::FrameInfo &frame) {
+  if (this->screenFade != nullptr)
+    this->screenFade->update(frame.realDelta);
+
   if (this->foregroundEffects != nullptr)
-    this->foregroundEffects->update(dt);
+    this->foregroundEffects->update(frame.realDelta);
 }
 
 void OverworldScene::present(const core::FrameInfo &frame) {
-  if (this->screenFade != nullptr)
-    this->screenFade->update(frame.frameDelta);
-
   if (this->backdrop.isOpen())
-    this->getViews().front().view3D = this->backdrop.present(frame.frameDelta);
+    this->getViews().front().view3D = this->backdrop.present(frame.realDelta);
 }
 
 int OverworldScene::findInitialIndex() {

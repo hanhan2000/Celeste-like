@@ -35,16 +35,17 @@ Cs00Ending::Cs00Ending(Player &player, BirdNPC &bird, Bridge *bridge,
       scene(player.getScene()) {}
 
 script::Task Cs00Ending::run() {
-  const float rawStep = this->time.getFixedDelta();
+  const float gameStep = this->time.getFixedDelta();
 
   this->player.getInput().setRight(true);
-  while (this->time.getRate() > 0.0f) {
-    if (this->time.getRate() < 0.5f && this->bridge != nullptr)
+  while (this->time.getTimeScale() > 0.0f) {
+    if (this->time.getTimeScale() < 0.5f && this->bridge != nullptr)
       this->bridge->stopCollapseLoop();
 
-    this->time.setRate(
-        std::max(0.0f, this->time.getRate() - SLOW_DOWN_RATE * rawStep));
-    co_await script::wait(rawStep);
+    this->time.setTimeScale(std::max(
+        0.0f,
+        this->time.getTimeScale() - SLOW_DOWN_RATE * this->time.getRealDelta()));
+    co_await script::nextFrame();
   }
   this->player.getInput().setRight(false);
 
@@ -61,7 +62,8 @@ script::Task Cs00Ending::run() {
   const Vec2 to = this->bird.getStartPosition();
   bool flying = false;
   for (float progress = 0.0f; progress < 1.0f;) {
-    progress = std::min(1.0f, progress + rawStep * BIRD_FALL_SPEED);
+    progress = std::min(
+        1.0f, progress + this->time.getRealDelta() * BIRD_FALL_SPEED);
     this->bird.setPosition(from + (to - from) * Easing::quadOut(progress));
 
     if (!flying && progress > 0.5f) {
@@ -69,7 +71,7 @@ script::Task Cs00Ending::run() {
       flying = true;
     }
 
-    co_await script::wait(rawStep);
+    co_await script::nextFrame();
   }
 
   this->bird.setPosition(to);
@@ -91,7 +93,7 @@ script::Task Cs00Ending::run() {
   if (this->player.isDead())
     co_return;
 
-  this->time.setRate(1.0f);
+  this->time.setTimeScale(1.0f);
   this->player.setFrozen(false);
   this->player.refillDash();
   this->player.setDashCooldownTimer(0.0f);
@@ -102,7 +104,7 @@ script::Task Cs00Ending::run() {
   input.setUp(true);
   input.setDashPressed(true);
 
-  co_await script::wait(rawStep * TUTORIAL_DASH_WAIT);
+  co_await script::wait(gameStep * TUTORIAL_DASH_WAIT);
   input.setRight(false);
   input.setUp(false);
 
@@ -153,7 +155,7 @@ void Cs00Ending::onEnd(bool skipped) {
 
   this->closeTutorial();
 
-  this->time.setRate(1.0f);
+  this->time.setTimeScale(1.0f);
   this->player.getInput().setRight(false);
   this->player.getInput().setUp(false);
 

@@ -340,6 +340,14 @@ void Level::update(float dt, Player &player) {
   this->levelPainter.update(dt);
 }
 
+void Level::updateVisuals(float dt) {
+  if (!this->active)
+    return;
+
+  for (BirdNPC *bird : this->getEntities<BirdNPC>())
+    bird->updateVisuals(dt);
+}
+
 void Level::present(float alpha) {
   for (Obstacle *obstacle : this->getEntities<Obstacle>())
     obstacle->present(alpha);

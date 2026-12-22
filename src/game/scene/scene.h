@@ -62,7 +62,6 @@ private:
   std::optional<input::InputRouter::Barrier> pauseBarrier;
   bool leaving = false;
   bool pauseOpen = false;
-  float pauseRenderAlpha = 0.0f;
   event::EventManager::Subscription deathSubscription;
   event::EventManager::Subscription respawnSubscription;
 
@@ -86,9 +85,11 @@ public:
 
   void onExit() override;
 
-  void onUpdate(double dt) override;
+  void onFixedUpdate(double dt) override;
 
-  void postPhysics(double dt) override;
+  void onPostFixedUpdate(double dt) override;
+
+  void onUpdate(const core::FrameInfo &frame) override;
 
   void present(const core::FrameInfo &frame) override;
 

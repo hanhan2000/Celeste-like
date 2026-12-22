@@ -284,6 +284,7 @@ void Player::respawn(const Vec2 &foot) {
   this->body->setEnabled(true);
   this->body->setPosition(
       {foot.getX() - size.getX() * .5f, foot.getY() - size.getY()});
+  this->body->resetInterpolation();
   this->controller.attach(*this->physics, *this->body);
 
   this->renderPosition = this->body->getPosition();
@@ -1205,6 +1206,7 @@ void Player::setFootX(float x) {
   const Vec2 size = this->body->getBoundsSize();
   this->body->setPosition(
       {x - size.getX() * .5f, this->body->getPosition().getY()});
+  this->body->resetInterpolation();
   this->controller.getVelocity().setX(0.0f);
 }
 

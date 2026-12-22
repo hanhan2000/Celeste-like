@@ -370,19 +370,19 @@ void TitleScene::playUiSound(const char *path) {
     audio->play(*clip, AudioPlayOptions{.volume = UI_SFX_VOLUME});
 }
 
-void TitleScene::onUpdate(double dt) {
+void TitleScene::onUpdate(const core::FrameInfo &frame) {
   if (this->effects != nullptr)
-    this->effects->update(dt);
+    this->effects->update(frame.realDelta);
   if (this->foregroundEffects != nullptr)
-    this->foregroundEffects->update(dt);
+    this->foregroundEffects->update(frame.realDelta);
 }
 
-void TitleScene::present(const FrameInfo &frame) {
+void TitleScene::present(const core::FrameInfo &frame) {
   if (this->screenFade != nullptr)
-    this->screenFade->update(frame.frameDelta);
+    this->screenFade->update(frame.realDelta);
 
   if (this->backdrop.isOpen())
-    this->getViews().front().view3D = this->backdrop.present(frame.frameDelta);
+    this->getViews().front().view3D = this->backdrop.present(frame.realDelta);
 }
 
 } // namespace celeste::game

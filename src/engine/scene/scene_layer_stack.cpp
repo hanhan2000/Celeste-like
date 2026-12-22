@@ -174,11 +174,19 @@ void SceneLayerStack::commit() {
   }
 }
 
-void SceneLayerStack::update(double dt) {
+void SceneLayerStack::update(double dt, bool paused,
+                             ProcessMode inheritedMode) {
   this->commit();
 
-  if (!this->layers.empty())
-    this->layers.back()->layer->update(dt);
+  if (!this->layers.empty()) {
+    const auto &instance = this->layers.back();
+    if (instance != nullptr && instance->layer != nullptr) {
+      const ProcessMode mode = resolveProcessMode(
+          instance->layer->getProcessMode(), inheritedMode);
+      if (allowsProcess(mode, paused))
+        instance->layer->update(dt);
+    }
+  }
 
   this->commit();
 }

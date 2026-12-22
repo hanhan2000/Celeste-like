@@ -251,9 +251,11 @@ void GameScene::onEnter() {
 }
 
 void GameScene::onExit() {
+  this->getContext().getSceneManager().setPaused(false);
+
   Time *time = this->getService<Time>();
   if (time != nullptr)
-    time->setRate(1.0f);
+    time->setTimeScale(1.0f);
 
   AudioDirector *audio = this->getService<AudioDirector>();
   if (audio != nullptr)
@@ -296,12 +298,8 @@ void GameScene::openPauseMenu() {
 
   this->pauseBarrier.emplace(this->getContext().getInputRouter().barrier());
   this->pauseOpen = true;
-
-  Time *time = this->getService<Time>();
-  if (time != nullptr) {
-    this->pauseRenderAlpha = time->getAlpha();
-    time->setRate(0.0f);
-  }
+  this->resetPlayerInput();
+  this->getContext().getSceneManager().setPaused(true);
 
   AudioDirector *audio = this->getService<AudioDirector>();
   if (audio != nullptr)
@@ -316,9 +314,7 @@ void GameScene::onPauseAction(PauseAction action) {
   if (audio != nullptr)
     audio->setPauseEffects(false);
 
-  Time *time = this->getService<Time>();
-  if (time != nullptr)
-    time->setRate(1.0f);
+  this->getContext().getSceneManager().setPaused(false);
 
   switch (action) {
   case PauseAction::Retry:
@@ -369,14 +365,9 @@ void GameScene::playUiSound(const char *path) {
                        });
 }
 
-void GameScene::onUpdate(double dt) {
+void GameScene::onFixedUpdate(double dt) {
   if (this->map == nullptr)
     return;
-
-  if (this->pauseOpen) {
-    this->resetPlayerInput();
-    return;
-  }
 
   this->map->update(dt);
 
@@ -385,10 +376,7 @@ void GameScene::onUpdate(double dt) {
     saves->addPlayTime(dt);
 }
 
-void GameScene::postPhysics(double dt) {
-  if (this->pauseOpen)
-    return;
-
+void GameScene::onPostFixedUpdate(double dt) {
   if (this->map != nullptr) {
     this->map->postPhysics(static_cast<float>(dt));
 
@@ -423,10 +411,15 @@ void GameScene::postPhysics(double dt) {
     particles->update(static_cast<float>(dt));
 }
 
-void GameScene::present(const FrameInfo &frame) {
-  if (this->screenFade != nullptr && !this->pauseOpen)
-    this->screenFade->update(frame.frameDelta);
+void GameScene::onUpdate(const FrameInfo &frame) {
+  if (this->screenFade != nullptr)
+    this->screenFade->update(frame.realDelta);
 
+  if (this->map != nullptr)
+    this->map->updateVisuals(frame.realDelta);
+}
+
+void GameScene::present(const FrameInfo &frame) {
   if (this->map == nullptr || this->levelTransition == nullptr)
     return;
 
@@ -434,14 +427,12 @@ void GameScene::present(const FrameInfo &frame) {
   if (particles == nullptr)
     return;
 
-  const float worldAlpha = this->pauseOpen ? this->pauseRenderAlpha
-                                           : frame.alpha;
-  this->map->present(worldAlpha);
-  particles->present(worldAlpha);
+  this->map->present(frame.interpolationAlpha);
+  particles->present(frame.interpolationAlpha);
 
   WorldView &view = this->getViews().front();
   const math::Vec2 renderCamera =
-      this->camera.getRenderPosition(worldAlpha);
+      this->camera.getRenderPosition(frame.interpolationAlpha);
   view.view2D.position = renderCamera;
   view.view2D.size = this->camera.getViewSize();
 
@@ -458,8 +449,7 @@ void GameScene::present(const FrameInfo &frame) {
 
   CameraZoom *zoom = this->getService<CameraZoom>();
   if (zoom != nullptr) {
-    if (!this->pauseOpen)
-      zoom->update(frame.gameDelta);
+    zoom->update(frame.simulationDelta);
     view.zoom.scale = zoom->getZoom();
     view.zoom.targetScale = zoom->getTargetZoom();
     view.zoom.focus = zoom->getFocus();

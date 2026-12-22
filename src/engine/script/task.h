@@ -137,6 +137,21 @@ public:
 
 inline DelayAwaiter wait(float seconds) { return DelayAwaiter(seconds); }
 
+class NextFrameAwaiter : public Awaiter {
+public:
+  bool await_ready() const noexcept { return false; }
+
+  void await_suspend(std::coroutine_handle<TaskPromise> handle) noexcept {
+    handle.promise().waiter = this;
+  }
+
+  void await_resume() const noexcept {}
+
+  bool tick(float) override { return true; }
+};
+
+inline NextFrameAwaiter nextFrame() { return NextFrameAwaiter{}; }
+
 class WaitUntilAwaiter : public Awaiter {
 private:
   std::function<bool()> predicate;

@@ -298,11 +298,11 @@ void IntroVignetteScene::onUnload() {
   this->menuFont = nullptr;
 }
 
-void IntroVignetteScene::onUpdate(double dt) {
-  const float seconds = static_cast<float>(dt);
+void IntroVignetteScene::onUpdate(const core::FrameInfo &frame) {
+  const float seconds = frame.realDelta;
 
   if (!this->menuOpen && this->effects != nullptr)
-    this->effects->update(dt);
+    this->effects->update(seconds);
 
   if (this->menuOpen) {
     this->menuTime += seconds;

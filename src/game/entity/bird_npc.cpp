@@ -102,12 +102,6 @@ void BirdNPC::update(float dt) {
   if (scene == nullptr)
     return;
 
-  const core::Time *time = scene->getService<core::Time>();
-  this->animationPlayer.update(
-      time != nullptr ? time->getFixedDelta() : dt);
-  this->updateAnimationEvents();
-  this->updateAnimationCompletion();
-
   if (this->triggered)
     return;
 
@@ -121,6 +115,12 @@ void BirdNPC::update(float dt) {
     return;
 
   this->updateDashingTutorial(*player);
+}
+
+void BirdNPC::updateVisuals(float dt) {
+  this->animationPlayer.update(dt);
+  this->updateAnimationEvents();
+  this->updateAnimationCompletion();
 }
 
 void BirdNPC::updateDashingTutorial(Player &player) {

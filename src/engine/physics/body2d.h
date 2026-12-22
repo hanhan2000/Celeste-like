@@ -84,6 +84,8 @@ public:
   math::Vec2 getRenderPosition(float alpha) const;
   float getRenderRotation(float alpha) const;
 
+  void resetInterpolation();
+
   const math::Vec2 &getVelocity() const { return this->velocity; }
   math::Vec2 &getVelocity() { return this->velocity; }
   void setVelocity(const math::Vec2 &velocity);

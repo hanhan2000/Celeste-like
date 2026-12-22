@@ -38,7 +38,7 @@ void CameraShake::update(const core::FrameInfo &frame) {
     return;
   }
 
-  this->sampleTimer += frame.gameDelta;
+  this->sampleTimer += frame.simulationDelta;
   if (this->sampleTimer >= CameraShake::SAMPLE_INTERVAL) {
     this->sampleTimer -= CameraShake::SAMPLE_INTERVAL;
     const int magnitude =
@@ -59,7 +59,7 @@ void CameraShake::update(const core::FrameInfo &frame) {
     }
   }
 
-  this->timer = std::max(0.0f, this->timer - frame.gameDelta);
+  this->timer = std::max(0.0f, this->timer - frame.simulationDelta);
 }
 
 void CameraShake::apply(View2D &view, ViewZoom &) const {

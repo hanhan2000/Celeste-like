@@ -76,7 +76,7 @@ public:
   // 仅在场景回调之外调用，应用待处理的层操作。
   void commit();
 
-  void update(double dt);
+  void update(double dt, bool paused, ProcessMode inheritedMode);
 };
 
 } // namespace celeste::scene

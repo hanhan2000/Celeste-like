@@ -42,6 +42,8 @@ public:
 
   void update(float dt);
 
+  void updateVisuals(float dt);
+
   void postPhysics(float dt);
 
   void present(float alpha);

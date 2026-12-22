@@ -72,7 +72,7 @@ public:
 
   void onUnload() override;
 
-  void onUpdate(double dt) override;
+  void onUpdate(const core::FrameInfo &frame) override;
 
   void present(const core::FrameInfo &frame) override;
 };

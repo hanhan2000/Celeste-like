@@ -4,23 +4,33 @@
 
 namespace celeste::core {
 
-void Time::tick(double rawNow) {
+float Time::getFixedStepLimit() const {
+  return this->fixedDelta * static_cast<float>(this->maxStepsPerFrame);
+}
+
+void Time::tick(double realNow) {
+  this->simulationDelta = 0.0f;
+
   if (!this->started) {
     this->started = true;
-    this->last = rawNow;
-    this->delta = 0.0f;
+    this->last = realNow;
+    this->realDelta = 0.0f;
     return;
   }
 
   const float frameTime =
-      std::max(0.0f, static_cast<float>(rawNow - this->last));
-  this->last = rawNow;
+      std::max(0.0f, static_cast<float>(realNow - this->last));
+  this->last = realNow;
+  this->realDelta = std::min(frameTime, this->getFixedStepLimit());
+}
 
-  const float limit =
-      this->fixedDelta * static_cast<float>(this->maxStepsPerFrame);
-  this->delta = std::min(frameTime, limit);
-  this->accumulator += this->delta;
+void Time::advanceSimulation(float delta) {
+  this->simulationDelta = std::max(delta, 0.0f);
+  if (this->simulationDelta <= 0.0f)
+    return;
 
+  this->accumulator += this->simulationDelta;
+  const float limit = this->getFixedStepLimit();
   if (this->accumulator > limit)
     this->accumulator = limit;
 }
@@ -30,25 +40,33 @@ bool Time::consumeFixedStep() {
     return false;
 
   this->accumulator -= this->fixedDelta;
-  this->elapsed += this->fixedDelta;
-
   return true;
 }
 
-float Time::getDelta() const { return this->delta; }
+float Time::getRealDelta() const { return this->realDelta; }
 
 float Time::getFixedDelta() const { return this->fixedDelta; }
 
-float Time::getAlpha() const { return this->accumulator / this->fixedDelta; }
+float Time::getSimulationDelta() const { return this->simulationDelta; }
 
-float Time::getElapsed() const {
-  return static_cast<float>(this->elapsed + this->accumulator);
+float Time::getInterpolationAlpha() const {
+  return std::clamp(this->accumulator / this->fixedDelta, 0.0f, 1.0f);
 }
 
-void Time::setRate(float value) {
-  this->rate = std::max(value, 0.0f);
+void Time::setTimeScale(float value) {
+  this->timeScale = std::max(value, 0.0f);
 }
 
-float Time::getRate() const { return this->rate; }
+float Time::getTimeScale() const { return this->timeScale; }
+
+void Time::setFixedDelta(float value) {
+  if (value <= 0.0f)
+    return;
+
+  this->fixedDelta = value;
+  const float limit = this->getFixedStepLimit();
+  if (this->accumulator > limit)
+    this->accumulator = limit;
+}
 
 } // namespace celeste::core

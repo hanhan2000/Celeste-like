@@ -58,7 +58,8 @@ Engine::Engine(EngineConfig config)
       std::make_shared<FileAudioClipImporter>());
 
   this->addService<InputRouter>();
-  this->addService<Time>();
+  Time &time = this->addService<Time>();
+  time.setFixedDelta(this->config.fixedUpdateDelta);
   this->addService<AudioManager>(std::move(this->config.audioBackendFactory));
 }
 
@@ -115,18 +116,24 @@ int Engine::run() {
 
     time->tick(nowSeconds());
 
-    while (time->consumeFixedStep()) {
-      const float rawDt = time->getFixedDelta();
-      this->sceneManager.step(rawDt * time->getRate(), rawDt);
-    }
+    const float simulationDelta =
+        this->sceneManager.isPaused()
+            ? 0.0f
+            : time->getRealDelta() * time->getTimeScale();
+    time->advanceSimulation(simulationDelta);
+
+    while (time->consumeFixedStep())
+      this->sceneManager.updateFixed(time->getFixedDelta());
+
+    const FrameInfo frame{time->getRealDelta(),
+                          time->getSimulationDelta(),
+                          time->getInterpolationAlpha()};
+
+    this->sceneManager.updateFrame(frame);
 
     audio->update();
 
     this->sceneManager.commit();
-
-    const FrameInfo frame{time->getDelta(),
-                          time->getDelta() * time->getRate(),
-                          time->getAlpha()};
 
     RenderFramePacket packet;
     this->sceneManager.buildFrame(frame, packet);

@@ -84,6 +84,8 @@ public:
 
   void update(float dt, Player &player);
 
+  void updateVisuals(float dt);
+
   void present(float alpha);
 
   void setVisible(bool visible);

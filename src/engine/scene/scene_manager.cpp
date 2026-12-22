@@ -113,11 +113,26 @@ void SceneManager::commit() {
   this->activate(std::move(next));
 }
 
-void SceneManager::step(double dt, double rawDt) {
+void SceneManager::updateFixed(double fixedDt) {
+  if (this->current == nullptr || this->pending != nullptr || this->paused)
+    return;
+
+  this->current->scene->updateFixed(fixedDt);
+}
+
+void SceneManager::updateFrame(const core::FrameInfo &frame) {
   if (this->current == nullptr || this->pending != nullptr)
     return;
 
-  this->current->scene->step(dt, rawDt);
+  this->current->scene->updateFrame(frame);
+}
+
+void SceneManager::setPaused(bool value) {
+  this->paused = value;
+}
+
+bool SceneManager::isPaused() const {
+  return this->paused;
 }
 
 void SceneManager::buildFrame(const core::FrameInfo &frame,
