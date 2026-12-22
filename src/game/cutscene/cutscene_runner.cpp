@@ -1,15 +1,15 @@
-#include "engine/cutscene/cutscene_player.h"
+#include "game/cutscene/cutscene_runner.h"
 
 #include <utility>
 
-namespace celeste::cutscene {
+namespace celeste::game {
 
-CutscenePlayer::CutscenePlayer(input::InputRouter &inputRouter)
+CutsceneRunner::CutsceneRunner(input::InputRouter &inputRouter)
     : inputRouter(inputRouter) {}
 
-CutscenePlayer::~CutscenePlayer() = default;
+CutsceneRunner::~CutsceneRunner() = default;
 
-bool CutscenePlayer::play(std::unique_ptr<script::Script> script) {
+bool CutsceneRunner::play(std::unique_ptr<script::Script> script) {
   if (script == nullptr || this->active != nullptr)
     return false;
 
@@ -22,14 +22,14 @@ bool CutscenePlayer::play(std::unique_ptr<script::Script> script) {
   return true;
 }
 
-void CutscenePlayer::skip() {
+void CutsceneRunner::skip() {
   if (this->active == nullptr)
     return;
 
   this->skipRequested = true;
 }
 
-void CutscenePlayer::update(float dt) {
+void CutsceneRunner::update(float dt) {
   if (this->active == nullptr)
     return;
 
@@ -51,7 +51,7 @@ void CutscenePlayer::update(float dt) {
     this->finish(false);
 }
 
-void CutscenePlayer::finish(bool skipped) {
+void CutsceneRunner::finish(bool skipped) {
   if (this->active == nullptr)
     return;
 
@@ -61,4 +61,4 @@ void CutscenePlayer::finish(bool skipped) {
   ended->inputBarrier.reset();
 }
 
-} // namespace celeste::cutscene
+} // namespace celeste::game

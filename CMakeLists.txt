@@ -279,8 +279,6 @@ add_library(engine STATIC
   src/engine/script/task.h
   src/engine/script/script.h
 
-  src/engine/cutscene/cutscene_player.cpp
-  src/engine/cutscene/cutscene_player.h
 )
 
 target_include_directories(engine PUBLIC
@@ -443,6 +441,8 @@ add_executable(Celeste-like
   src/game/cutscene/cs00_ending.h
   src/game/cutscene/cs00_granny.cpp
   src/game/cutscene/cs00_granny.h
+  src/game/cutscene/cutscene_runner.cpp
+  src/game/cutscene/cutscene_runner.h
   src/game/cutscene/prologue_ending_layer.cpp
   src/game/cutscene/prologue_ending_layer.h
 

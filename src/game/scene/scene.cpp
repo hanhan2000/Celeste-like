@@ -18,6 +18,7 @@
 #include "game/asset/texture_atlas.h"
 #include "game/audio/audio_director.h"
 #include "game/audio/audio_tracks.h"
+#include "game/cutscene/cutscene_runner.h"
 #include "game/dialogue/dialogue.h"
 #include "game/entity/player.h"
 #include "game/effect/backdrop_context.h"
@@ -73,6 +74,7 @@ GameScene::GameScene() : Scene(makeUiViewport()) {
 }
 
 GameScene::~GameScene() {
+  this->cutsceneRunner.reset();
   this->deathSubscription = {};
   this->respawnSubscription = {};
   this->playerDeathTransitionListener.reset();
@@ -452,11 +454,32 @@ void GameScene::onPostFixedUpdate(double dt) {
 }
 
 void GameScene::onUpdate(const FrameInfo &frame) {
+  if (this->cutsceneRunner != nullptr)
+    this->cutsceneRunner->update(frame.realDelta);
+
   if (this->screenFade != nullptr)
     this->screenFade->update(frame.realDelta);
 
   if (this->map != nullptr)
     this->map->updateVisuals(frame.realDelta);
+}
+
+bool GameScene::playCutscene(std::unique_ptr<script::Script> script) {
+  if (this->cutsceneRunner == nullptr)
+    this->cutsceneRunner = std::make_unique<CutsceneRunner>(
+        this->getContext().getInputRouter());
+
+  return this->cutsceneRunner->play(std::move(script));
+}
+
+void GameScene::skipCutscene() {
+  if (this->cutsceneRunner != nullptr)
+    this->cutsceneRunner->skip();
+}
+
+bool GameScene::isCutscenePlaying() const {
+  return this->cutsceneRunner != nullptr &&
+         this->cutsceneRunner->isPlaying();
 }
 
 void GameScene::present(const FrameInfo &frame) {

@@ -21,10 +21,15 @@ namespace celeste::effect {
 class ScreenEffects;
 }
 
+namespace celeste::script {
+class Script;
+}
+
 namespace celeste::game {
 
 enum class PauseAction;
 
+class CutsceneRunner;
 class Map;
 class ParticlePresets;
 class ParticleListener;
@@ -59,6 +64,7 @@ private:
   std::unique_ptr<PlayerDeathTransitionListener> playerDeathTransitionListener;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
+  std::unique_ptr<CutsceneRunner> cutsceneRunner;
   std::optional<input::InputRouter::Barrier> pauseBarrier;
   std::optional<math::Vec2> cameraOverride;
   bool leaving = false;
@@ -92,6 +98,10 @@ public:
   void onUpdate(const core::FrameInfo &frame) override;
 
   void present(const core::FrameInfo &frame) override;
+
+  bool playCutscene(std::unique_ptr<script::Script> script);
+  void skipCutscene();
+  bool isCutscenePlaying() const;
 
   void setBackgroundSnowAlpha(float alpha);
   void setForegroundSnowAlpha(float alpha);

@@ -176,7 +176,7 @@ void BirdNPC::updateDashingTutorial(Player &player) {
     return;
 
   Bridge *bridge = scene->findFirst<Bridge>();
-  if (!scene->playCutscene(std::make_unique<Cs00Ending>(
+  if (!gameScene->playCutscene(std::make_unique<Cs00Ending>(
           player, *this, bridge, *time, *gameScene)))
     return;
 

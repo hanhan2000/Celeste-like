@@ -14,6 +14,7 @@
 #include "game/render/camera_zoom.h"
 #include "game/render/depth.h"
 #include "game/save/save_manager.h"
+#include "game/scene/scene.h"
 
 #include <cmath>
 #include <memory>
@@ -91,6 +92,10 @@ void NPC00Granny::update(float dt) {
   if (scene == nullptr)
     return;
 
+  GameScene *gameScene = dynamic_cast<GameScene *>(scene);
+  if (gameScene == nullptr)
+    return;
+
   Player *player = scene->findFirst<Player>();
   if (player == nullptr)
     return;
@@ -120,7 +125,7 @@ void NPC00Granny::update(float dt) {
   if (camera == nullptr)
     return;
 
-  if (!scene->playCutscene(std::make_unique<Cs00Granny>(
+  if (!gameScene->playCutscene(std::make_unique<Cs00Granny>(
           *player, *this, *this->dialogue, *camera)))
     return;
 

@@ -39,12 +39,8 @@ void Scene::updateFrame(const core::FrameInfo &frame) {
       this->context->getSceneManager().isPaused();
   const ProcessMode mode = this->resolveProcessMode(this->processMode);
 
-  if (allowsProcess(mode, paused)) {
-    if (this->cutscenePlayer != nullptr)
-      this->cutscenePlayer->update(frame.realDelta);
-
+  if (allowsProcess(mode, paused))
     this->onUpdate(frame);
-  }
 
   if (this->layers != nullptr)
     this->layers->update(frame.realDelta, paused, mode);
@@ -196,28 +192,6 @@ SceneLayerStack &Scene::getLayers() {
     this->layers = std::make_unique<SceneLayerStack>(*this, *this->context);
 
   return *this->layers;
-}
-
-cutscene::CutscenePlayer &Scene::getCutscenePlayer() {
-  if (this->cutscenePlayer == nullptr)
-    this->cutscenePlayer =
-        std::make_unique<cutscene::CutscenePlayer>(this->context->getInputRouter());
-
-  return *this->cutscenePlayer;
-}
-
-bool Scene::playCutscene(std::unique_ptr<script::Script> script) {
-  return this->getCutscenePlayer().play(std::move(script));
-}
-
-void Scene::skipCutscene() {
-  if (this->cutscenePlayer != nullptr)
-    this->cutscenePlayer->skip();
-}
-
-bool Scene::isCutscenePlaying() const {
-  return this->cutscenePlayer != nullptr &&
-         this->cutscenePlayer->isPlaying();
 }
 
 } // namespace celeste::scene

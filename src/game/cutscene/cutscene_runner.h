@@ -6,10 +6,10 @@
 #include <memory>
 #include <optional>
 
-namespace celeste::cutscene {
+namespace celeste::game {
 
-// 场景内置的过场播放器：同一时刻只允许一个过场
-class CutscenePlayer {
+// 游戏内的过场会话运行器：同一时刻只允许一个过场
+class CutsceneRunner {
 private:
   struct Active {
     std::unique_ptr<script::Script> script;
@@ -24,11 +24,11 @@ private:
   void finish(bool skipped);
 
 public:
-  explicit CutscenePlayer(input::InputRouter &inputRouter);
-  ~CutscenePlayer();
+  explicit CutsceneRunner(input::InputRouter &inputRouter);
+  ~CutsceneRunner();
 
-  CutscenePlayer(const CutscenePlayer &) = delete;
-  CutscenePlayer &operator=(const CutscenePlayer &) = delete;
+  CutsceneRunner(const CutsceneRunner &) = delete;
+  CutsceneRunner &operator=(const CutsceneRunner &) = delete;
 
   bool play(std::unique_ptr<script::Script> script);
   void skip();
@@ -37,4 +37,4 @@ public:
   bool isPlaying() const { return this->active != nullptr; }
 };
 
-} // namespace celeste::cutscene
+} // namespace celeste::game
