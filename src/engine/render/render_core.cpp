@@ -10,25 +10,28 @@
 
 namespace celeste::render {
 
-bool RenderCore::initialize(window::Window &window, const std::string &assetRoot,
-                            int width, int height) {
-  this->window = &window;
-  if (!window.makeContextCurrent()) {
-    std::fprintf(stderr, "RenderCore: 无法在渲染线程绑定 GL context\n");
-    return false;
-  }
-
-  this->device = rhi::createRenderDevice(rhi::Backend::OpenGL, true).release();
+bool RenderCore::initialize(window::Window &window,
+                            const RenderConfig &renderConfig,
+                            const std::string &assetRoot, int width,
+                            int height) {
+  rhi::DeviceDesc deviceDesc;
+  deviceDesc.backend = renderConfig.backend;
+  deviceDesc.nativeWindow = window.getNativeHandle();
+  this->device = rhi::createRenderDevice(deviceDesc).release();
   if (this->device == nullptr) {
     std::fprintf(stderr, "RenderCore: 渲染设备创建失败\n");
     this->shutdown();
     return false;
   }
 
+  this->swapChainWidth = static_cast<std::uint32_t>(std::max(width, 1));
+  this->swapChainHeight = static_cast<std::uint32_t>(std::max(height, 1));
+
   rhi::SwapChainDesc swapChainDesc;
   swapChainDesc.nativeWindow = window.getNativeHandle();
-  swapChainDesc.width = width;
-  swapChainDesc.height = height;
+  swapChainDesc.width = this->swapChainWidth;
+  swapChainDesc.height = this->swapChainHeight;
+  swapChainDesc.vsync = renderConfig.vsync;
   this->swapChain = this->device->createSwapChain(swapChainDesc);
   if (!this->swapChain) {
     std::fprintf(stderr, "RenderCore: swapchain 创建失败\n");
@@ -36,11 +39,14 @@ bool RenderCore::initialize(window::Window &window, const std::string &assetRoot
     return false;
   }
 
-  this->commandList = this->device->createCommandList();
-  if (this->commandList == nullptr) {
-    std::fprintf(stderr, "RenderCore: command list 创建失败\n");
-    this->shutdown();
-    return false;
+  for (FrameSlot &slot : this->frameSlots) {
+    slot.commandList = this->device->createCommandList();
+    slot.fence = this->device->createFence();
+    if (slot.commandList == nullptr || !slot.fence) {
+      std::fprintf(stderr, "RenderCore: 帧槽资源创建失败\n");
+      this->shutdown();
+      return false;
+    }
   }
 
   this->resources.initialize(*this->device);
@@ -56,10 +62,16 @@ bool RenderCore::initialize(window::Window &window, const std::string &assetRoot
 }
 
 void RenderCore::destroyDeviceResources() {
-  this->resources.shutdown();
   this->frameRenderer.destroy();
+  this->resources.shutdown();
   this->targetPool.shutdown();
-  this->commandList.reset();
+
+  for (FrameSlot &slot : this->frameSlots) {
+    slot.commandList.reset();
+    if (this->device != nullptr && slot.fence)
+      this->device->destroyFence(slot.fence);
+    slot.fence = {};
+  }
 
   if (this->device != nullptr && this->swapChain)
     this->device->destroySwapChain(this->swapChain);
@@ -67,7 +79,6 @@ void RenderCore::destroyDeviceResources() {
 
   delete this->device;
   this->device = nullptr;
-  this->window = nullptr;
 }
 
 void RenderCore::shutdown() {
@@ -170,9 +181,8 @@ void RenderCore::waitOldestFrame() {
   if (this->inFlight.empty())
     return;
 
-  InFlightFrame frame = this->inFlight.front();
-  this->device->waitFence(frame.fence, UINT64_MAX);
-  this->device->destroyFence(frame.fence);
+  const InFlightFrame frame = this->inFlight.front();
+  this->device->waitFence(this->frameSlots[frame.slot].fence, UINT64_MAX);
   this->inFlight.pop_front();
   this->retireFrame(frame.serial);
 }
@@ -180,15 +190,15 @@ void RenderCore::waitOldestFrame() {
 void RenderCore::retireCompletedFrames(bool waitAll) {
   while (!this->inFlight.empty()) {
     const InFlightFrame &frame = this->inFlight.front();
-    if (!this->device->isFenceSignaled(frame.fence)) {
+    const rhi::FenceHandle fence = this->frameSlots[frame.slot].fence;
+    if (!this->device->isFenceSignaled(fence)) {
       if (!waitAll)
         break;
-      this->device->waitFence(frame.fence, UINT64_MAX);
+      this->device->waitFence(fence, UINT64_MAX);
     }
 
     const InFlightFrame completed = this->inFlight.front();
     this->inFlight.pop_front();
-    this->device->destroyFence(completed.fence);
     this->retireFrame(completed.serial);
   }
 }
@@ -198,51 +208,81 @@ void RenderCore::waitIdle() {
     return;
 
   this->retireCompletedFrames(true);
+  this->device->waitIdle();
   this->runDeferredDeletes(this->lastSubmittedSerial);
 }
 
 void RenderCore::renderFrame(RenderFramePacket packet) {
-  if (this->device == nullptr || this->commandList == nullptr ||
-      !this->swapChain)
+  if (this->device == nullptr || !this->swapChain)
     return;
 
   this->retireCompletedFrames(false);
   while (this->inFlight.size() >= MAX_FRAMES_IN_FLIGHT)
     this->waitOldestFrame();
 
-  if (!this->device->beginFrame(this->swapChain))
+  std::uint32_t imageIndex = 0;
+  const rhi::FrameResult acquired =
+      this->device->acquireNextImage(this->swapChain, imageIndex);
+  if (acquired == rhi::FrameResult::OutOfDate) {
+    this->resizeSwapChain(static_cast<int>(this->swapChainWidth),
+                          static_cast<int>(this->swapChainHeight));
+    return;
+  }
+  if (acquired != rhi::FrameResult::Success &&
+      acquired != rhi::FrameResult::Suboptimal)
     return;
 
   const std::uint64_t serial = this->nextFrameSerial++;
-  const std::uint32_t frameSlot = static_cast<std::uint32_t>(
+  const std::uint32_t slotIndex = static_cast<std::uint32_t>(
       (serial - 1) % MAX_FRAMES_IN_FLIGHT);
+  FrameSlot &slot = this->frameSlots[slotIndex];
+
+  if (!this->device->resetFence(slot.fence))
+    return;
 
   const rhi::RenderTargetHandle outputHandle =
-      this->device->getSwapChainRenderTarget(this->swapChain);
+      this->device->getSwapChainRenderTarget(this->swapChain, imageIndex);
   const RenderTargetRef output =
       getRenderTargetRef(*this->device, outputHandle);
-  if (!output.handle) {
-    this->device->present(this->swapChain);
+
+  slot.commandList->begin();
+  if (output.handle) {
+    this->frameRenderer.renderFrame(packet, *slot.commandList, output,
+                                    this->resources, this->targetPool, serial,
+                                    slotIndex);
+    if (output.colorTexture) {
+      slot.commandList->transitionTexture(
+          output.colorTexture, rhi::ResourceState::RenderTarget,
+          rhi::ResourceState::Present);
+    }
+  }
+  slot.commandList->end();
+
+  rhi::CommandList *commandLists[] = {slot.commandList.get()};
+  const rhi::FrameResult submitted =
+      this->device->submit(rhi::SubmitInfo{
+          .commandLists = commandLists,
+          .fence = slot.fence,
+          .presentSwapChain = this->swapChain,
+      });
+  if (submitted != rhi::FrameResult::Success) {
+    std::fprintf(stderr, "RenderCore: 帧提交失败\n");
     return;
   }
 
-  this->commandList->begin();
-  this->frameRenderer.renderFrame(packet, *this->commandList, output,
-                                  this->resources, this->targetPool, serial,
-                                  frameSlot);
-  this->commandList->end();
-
-  const rhi::FenceHandle fence = this->device->createFence();
-  this->device->submit(*this->commandList, fence);
-  this->device->present(this->swapChain);
-
   this->lastSubmittedSerial = serial;
-  this->inFlight.push_back(InFlightFrame{fence, serial});
+  this->inFlight.push_back(InFlightFrame{serial, slotIndex});
 }
 
 void RenderCore::resizeSwapChain(int width, int height) {
-  if (this->device != nullptr)
-    this->device->resizeSwapChain(this->swapChain, width, height);
+  if (this->device == nullptr || !this->swapChain)
+    return;
+
+  this->swapChainWidth = static_cast<std::uint32_t>(std::max(width, 1));
+  this->swapChainHeight = static_cast<std::uint32_t>(std::max(height, 1));
+  this->waitIdle();
+  this->device->resizeSwapChain(this->swapChain, this->swapChainWidth,
+                                this->swapChainHeight);
 }
 
 } // namespace celeste::render

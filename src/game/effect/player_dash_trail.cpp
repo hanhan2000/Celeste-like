@@ -2,6 +2,8 @@
 
 #include "engine/render/canvas2d.h"
 #include "engine/render/canvas_space.h"
+#include "game/entity/player/player.h"
+#include "game/entity/player/player_hair.h"
 #include "game/render/depth.h"
 
 #include <algorithm>
@@ -12,9 +14,22 @@ namespace celeste::game {
 using namespace celeste::math;
 using namespace celeste::render;
 
-PlayerDashTrail::PlayerDashTrail(CanvasSpace &space, int order) {
+PlayerDashTrail::PlayerDashTrail(Player &player, CanvasSpace &space, int order)
+    : player(player) {
   this->setOrder(order);
   this->attach(space);
+}
+
+void PlayerDashTrail::onDash(bool dashB) {
+  this->pendingFirst = true;
+  this->pendingSecond = false;
+  this->dashB = dashB;
+}
+
+void PlayerDashTrail::onDead() {
+  this->pendingFirst = false;
+  this->pendingSecond = false;
+  this->clear();
 }
 
 void PlayerDashTrail::add(const PlayerSnapshot &visual, const Color &color) {
@@ -37,6 +52,33 @@ void PlayerDashTrail::update(float dt) {
                        return snapshot.elapsed >= PlayerDashTrail::DURATION;
                      }),
       this->snapshots.end());
+
+  if (this->pendingFirst) {
+    this->pendingFirst = false;
+    this->capture();
+    this->pendingSecond = true;
+    this->secondDelay = PlayerDashTrail::SECOND_DELAY;
+    return;
+  }
+
+  if (!this->pendingSecond)
+    return;
+
+  this->secondDelay -= dt;
+  if (this->secondDelay > 0.0f)
+    return;
+
+  this->pendingSecond = false;
+  this->capture();
+}
+
+void PlayerDashTrail::capture() {
+  if (this->player.isDead())
+    return;
+
+  const Color color =
+      this->dashB ? PlayerHair::NORMAL_COLOR : PlayerHair::USED_COLOR;
+  this->add(this->player.captureSnapshot(), color);
 }
 
 void PlayerDashTrail::clear() { this->snapshots.clear(); }

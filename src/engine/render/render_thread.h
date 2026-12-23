@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/render/render_command.h"
+#include "engine/render/render_config.h"
 
 #include <condition_variable>
 #include <cstddef>
@@ -21,6 +22,7 @@ private:
   std::string assetRoot;
   int frameBufferWidth = 0;
   int frameBufferHeight = 0;
+  RenderConfig renderConfig;
 
   std::thread thread;
 
@@ -47,7 +49,7 @@ public:
   RenderThread &operator=(const RenderThread &) = delete;
 
   bool start(window::Window &window, std::string assetRoot, int width,
-             int height);
+             int height, RenderConfig renderConfig);
   void shutdown();
 
   void post(RenderCommand command);

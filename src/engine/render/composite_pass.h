@@ -15,6 +15,8 @@ class CommandList;
 
 namespace celeste::render {
 
+class DescriptorSetArena;
+
 class CompositePass {
 private:
   rhi::RenderDevice *device = nullptr;
@@ -33,6 +35,7 @@ public:
   void destroy();
 
   void record(rhi::CommandList &commandList,
+              DescriptorSetArena &descriptorSets,
               const RenderTargetRef &finalTarget,
               const RenderTargetRef *scene3D,
               const RenderTargetRef *canvas2D,

@@ -1,4 +1,4 @@
-#include "game/entity/npc00_granny_state.h"
+#include "game/entity/npc/npc00_granny_state.h"
 
 namespace celeste::game {
 

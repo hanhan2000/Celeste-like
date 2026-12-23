@@ -1,6 +1,7 @@
 #include "engine/render/composite_pass.h"
 
 #include "engine/render/render_target.h"
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
 
@@ -26,12 +27,20 @@ bool CompositePass::create(rhi::RenderDevice &device,
   this->device = &device;
 
   ShaderLayout layout;
-  layout.textures = {
-      {"uScene3D", 0},
-      {"uCanvas2D", 1},
-      {"uGlow", 2},
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("uScene3D", 0, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+      descriptorBinding("uCanvas2D", 1, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+      descriptorBinding("uGlow", 2, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
   };
-  layout.pushConstantSize = sizeof(CompositePushConstants);
   if (!this->shader.load(device, assetRoot + "/shaders/composite.vert",
                          assetRoot + "/shaders/composite.frag", layout)) {
     this->destroy();
@@ -41,22 +50,28 @@ bool CompositePass::create(rhi::RenderDevice &device,
   const float vertices[] = {
       -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f,
   };
-  const rhi::BufferDesc vertexDesc{sizeof(vertices), rhi::BufferUsage::Vertex,
-                                   false};
+  rhi::BufferDesc vertexDesc;
+  vertexDesc.size = sizeof(vertices);
+  vertexDesc.usage = rhi::BufferUsage::Vertex;
   this->vertexBuffer = device.createBuffer(vertexDesc, vertices);
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.layout = this->shader.getLayout();
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
+      rhi::VertexLayout{
+          .bindings = {{0, sizeof(float) * 2,
+                        rhi::VertexInputRate::PerVertex}},
+          .attributes = {{0, 0, rhi::VertexFormat::Float2, 0}},
+      };
   pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
   pipelineDesc.blend = rhi::BlendMode::None;
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
   pipelineDesc.depthWrite = false;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = false;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.target.hasDepth = false;
   this->pipeline = device.createPipeline(pipelineDesc);
 
   if (!this->vertexBuffer || !this->pipeline) {
@@ -81,6 +96,7 @@ void CompositePass::destroy() {
 }
 
 void CompositePass::record(rhi::CommandList &commandList,
+                           DescriptorSetArena &descriptorSets,
                            const RenderTargetRef &finalTarget,
                            const RenderTargetRef *scene3D,
                            const RenderTargetRef *canvas2D,
@@ -89,9 +105,6 @@ void CompositePass::record(rhi::CommandList &commandList,
                            const PostProcessConfig &postProcess) const {
   if (!this->pipeline || !finalTarget.handle)
     return;
-
-  commandList.beginRenderTarget(finalTarget.handle, rhi::ClearDesc{});
-  commandList.bindPipeline(this->pipeline);
 
   const bool hasScene3D = scene3D != nullptr && scene3D->colorTexture;
   const bool hasGlow = hasScene3D && glow != nullptr && glow->colorTexture;
@@ -104,12 +117,30 @@ void CompositePass::record(rhi::CommandList &commandList,
   const RenderTargetRef &canvasSource = hasCanvas2D ? *canvas2D : sceneSource;
   const RenderTargetRef &glowSource = hasGlow ? *glow : canvasSource;
 
-  commandList.bindTexture(0, sceneSource.colorTexture);
-  commandList.bindSampler(0, sceneSource.sampler);
-  commandList.bindTexture(1, canvasSource.colorTexture);
-  commandList.bindSampler(1, canvasSource.sampler);
-  commandList.bindTexture(2, glowSource.colorTexture);
-  commandList.bindSampler(2, glowSource.sampler);
+  rhi::RenderPassDesc passDesc;
+  passDesc.target = finalTarget.handle;
+  passDesc.colorLoad = rhi::LoadOp::Load;
+  passDesc.colorStore = rhi::StoreOp::Store;
+  commandList.beginRenderPass(passDesc);
+  commandList.bindPipeline(this->pipeline);
+
+  rhi::DescriptorSetDesc setDesc;
+  setDesc.layout = this->shader.getDescriptorSetLayout(0);
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      0, rhi::TextureSamplerBinding{sceneSource.colorTexture,
+                                    sceneSource.sampler}});
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      1, rhi::TextureSamplerBinding{canvasSource.colorTexture,
+                                    canvasSource.sampler}});
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      2, rhi::TextureSamplerBinding{glowSource.colorTexture,
+                                    glowSource.sampler}});
+  const rhi::DescriptorSetHandle set = descriptorSets.create(setDesc);
+  if (!set) {
+    commandList.endRenderPass();
+    return;
+  }
+  commandList.bindDescriptorSet(0, set);
 
   CompositePushConstants push{};
   push.background[0] = background.x;
@@ -121,11 +152,12 @@ void CompositePass::record(rhi::CommandList &commandList,
   push.flags[2] = hasCanvas2D ? 1 : 0;
   push.glow[0] = postProcess.glowThreshold;
   push.glow[1] = postProcess.glowStrength;
-  commandList.setPushConstants(&push, sizeof(push));
+  commandList.pushConstants(rhi::ShaderStageMask::AllGraphics, 0, &push,
+                            sizeof(push));
 
-  commandList.bindVertexBuffer(this->vertexBuffer);
+  commandList.bindVertexBuffer(0, this->vertexBuffer);
   commandList.draw(4);
-  commandList.endRenderTarget();
+  commandList.endRenderPass();
 }
 
 } // namespace celeste::render

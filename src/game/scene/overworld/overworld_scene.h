@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/scene/scene.h"
-#include "game/render/mountain_backdrop.h"
+#include "game/scene/overworld/mountain_backdrop.h"
 
 #include <functional>
 #include <memory>

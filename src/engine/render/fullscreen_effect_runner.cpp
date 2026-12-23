@@ -1,5 +1,6 @@
 #include "engine/render/fullscreen_effect_runner.h"
 
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/render/render_constants.h"
 #include "engine/render/render_resource_manager.h"
 #include "engine/render/shader.h"
@@ -49,6 +50,7 @@ struct ResolvedTexture {
   };
 
   Kind kind = Kind::External;
+  std::string uniform;
   RenderGraph::TextureHandle handle;
   rhi::TextureHandle texture;
   rhi::SamplerHandle sampler;
@@ -246,51 +248,96 @@ public:
       return;
 
     rhi::CommandList &commandList = context.getCommandList();
-    commandList.beginRenderTarget(target.handle, rhi::ClearDesc{});
+    DescriptorSetArena &descriptorSets = context.getDescriptorSets();
+    rhi::RenderPassDesc passDesc;
+    passDesc.target = target.handle;
+    passDesc.colorLoad = rhi::LoadOp::Load;
+    passDesc.colorStore = rhi::StoreOp::Store;
+    commandList.beginRenderPass(passDesc);
 
     // 带混合的 pass 先把上一级颜色复制进目标，再在上一级颜色上混合。
     if (this->copyGpu != nullptr && this->copyGpu->valid &&
         this->copyGpu->pipeline && this->copySource) {
       const RenderTargetRef &source = context.getTarget(this->copySource);
       commandList.bindPipeline(this->copyGpu->pipeline);
-      commandList.bindVertexBuffer(this->quadBuffer);
-      commandList.bindTexture(0, source.colorTexture);
-      commandList.bindSampler(0, source.sampler);
+      commandList.bindVertexBuffer(0, this->quadBuffer);
+
+      rhi::DescriptorSetDesc copySetDesc;
+      copySetDesc.layout = this->copyGpu->shader.getDescriptorSetLayout(0);
+      std::uint32_t set = 0;
+      std::uint32_t binding = 0;
+      if (copySetDesc.layout &&
+          this->copyGpu->shader.findBinding("uSource", set, binding) &&
+          set == 0) {
+        copySetDesc.entries.push_back(rhi::DescriptorSetEntry{
+            binding, rhi::TextureSamplerBinding{source.colorTexture,
+                                                source.sampler}});
+      }
+      const rhi::DescriptorSetHandle copySet =
+          copySetDesc.layout ? descriptorSets.create(copySetDesc)
+                             : rhi::DescriptorSetHandle{};
+      if (copySet)
+        commandList.bindDescriptorSet(0, copySet);
       commandList.draw(4);
     }
 
     commandList.bindPipeline(this->gpu->pipeline);
-    commandList.bindVertexBuffer(this->quadBuffer);
+    commandList.bindVertexBuffer(0, this->quadBuffer);
 
-    for (std::uint32_t i = 0;
-         i < static_cast<std::uint32_t>(this->inputs.size()); ++i) {
-      const ResolvedTexture &input = this->inputs[i];
-
-      if (input.kind == ResolvedTexture::Kind::GraphColor) {
-        const RenderTargetRef &source = context.getTarget(input.handle);
-        commandList.bindTexture(i, source.colorTexture);
-        commandList.bindSampler(i, source.sampler);
-        continue;
+    rhi::DescriptorSetDesc setDesc;
+    setDesc.layout = this->gpu->shader.getDescriptorSetLayout(0);
+    if (this->paramBuffer && !this->params.empty()) {
+      std::uint32_t set = 0;
+      std::uint32_t binding = 0;
+      if (this->gpu->shader.findBinding("EffectParams", set, binding) &&
+          set == 0) {
+        setDesc.entries.push_back(rhi::DescriptorSetEntry{
+            binding, rhi::BufferBinding{
+                         this->paramBuffer, 0,
+                         static_cast<std::uint64_t>(this->params.size())}});
       }
-      if (input.kind == ResolvedTexture::Kind::GraphDepth) {
-        const RenderTargetRef &source = context.getTarget(input.handle);
-        commandList.bindTexture(i, source.depthTexture);
-        commandList.bindSampler(i, source.sampler);
-        continue;
-      }
-
-      commandList.bindTexture(i, input.texture);
-      commandList.bindSampler(i, input.sampler);
     }
 
-    if (this->paramBuffer && !this->params.empty()) {
+    for (const ResolvedTexture &input : this->inputs) {
+      rhi::TextureHandle texture;
+      rhi::SamplerHandle sampler = input.sampler;
+      if (input.kind == ResolvedTexture::Kind::GraphColor) {
+        const RenderTargetRef &source = context.getTarget(input.handle);
+        texture = source.colorTexture;
+        sampler = source.sampler;
+      } else if (input.kind == ResolvedTexture::Kind::GraphDepth) {
+        const RenderTargetRef &source = context.getTarget(input.handle);
+        texture = source.depthTexture;
+        sampler = source.sampler;
+      } else {
+        texture = input.texture;
+      }
+      if (!texture || !sampler)
+        continue;
+
+      std::uint32_t set = 0;
+      std::uint32_t binding = 0;
+      if (!this->gpu->shader.findBinding(input.uniform, set, binding) ||
+          set != 0)
+        continue;
+      setDesc.entries.push_back(rhi::DescriptorSetEntry{
+          binding, rhi::TextureSamplerBinding{texture, sampler}});
+    }
+
+    if (this->paramBuffer && !this->params.empty())
       commandList.updateBuffer(this->paramBuffer, 0, this->params.data(),
                                this->params.size());
-      commandList.bindUniformBuffer(1, this->paramBuffer);
+
+    if (setDesc.layout) {
+      const rhi::DescriptorSetHandle set =
+          setDesc.entries.empty() ? rhi::DescriptorSetHandle{}
+                                  : descriptorSets.create(setDesc);
+      if (set)
+        commandList.bindDescriptorSet(0, set);
     }
 
     commandList.draw(4);
-    commandList.endRenderTarget();
+    commandList.endRenderPass();
   }
 };
 
@@ -325,17 +372,11 @@ struct FullscreenEffectRunner::Impl {
       return found->second->valid ? found->second.get() : nullptr;
 
     auto gpu = std::make_unique<EffectPassGpu>();
-    ShaderLayout layout;
-    layout.uniformBuffers = {{"EffectParams", 1}};
-    for (std::uint32_t i = 0; i < pass.inputs.size(); ++i)
-      layout.textures.push_back({pass.inputs[i].uniform, i});
-
     const bool loaded =
         pass.vertexPath.empty()
-            ? gpu->shader.loadFullscreen(*this->device, pass.fragmentPath,
-                                         layout)
-            : gpu->shader.load(*this->device, pass.vertexPath,
-                               pass.fragmentPath, layout);
+            ? gpu->shader.loadFullscreenAuto(*this->device, pass.fragmentPath)
+            : gpu->shader.loadAuto(*this->device, pass.vertexPath,
+                                   pass.fragmentPath);
     if (!loaded) {
       std::fprintf(stderr, "FullscreenEffect: shader 加载失败: %s\n",
                    pass.fragmentPath.c_str());
@@ -345,17 +386,21 @@ struct FullscreenEffectRunner::Impl {
 
     rhi::PipelineDesc pipelineDesc;
     pipelineDesc.shader = gpu->shader.getHandle();
+    pipelineDesc.layout = gpu->shader.getLayout();
     pipelineDesc.vertexLayout =
-        rhi::VertexLayout{sizeof(float) * 2,
-                          {{0, rhi::VertexFormat::Float2, 0}}};
+        rhi::VertexLayout{
+            .bindings = {{0, sizeof(float) * 2,
+                          rhi::VertexInputRate::PerVertex}},
+            .attributes = {{0, 0, rhi::VertexFormat::Float2, 0}},
+        };
     pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
     pipelineDesc.blend = pass.blend;
     pipelineDesc.cull = rhi::CullMode::None;
     pipelineDesc.depthTest = false;
     pipelineDesc.depthWrite = false;
-    pipelineDesc.colorFormat = toRHITextureFormat(format);
-    pipelineDesc.hasColor = true;
-    pipelineDesc.hasDepth = false;
+    pipelineDesc.target.hasColor = true;
+    pipelineDesc.target.colorFormat = toRHITextureFormat(format);
+    pipelineDesc.target.hasDepth = false;
     gpu->pipeline = this->device->createPipeline(pipelineDesc);
     gpu->valid = static_cast<bool>(gpu->pipeline);
     if (!gpu->valid)
@@ -399,7 +444,10 @@ struct FullscreenEffectRunner::Impl {
       buffers[index] = {};
     }
 
-    const rhi::BufferDesc desc{size, rhi::BufferUsage::Uniform, true};
+    rhi::BufferDesc desc;
+    desc.size = size;
+    desc.usage = rhi::BufferUsage::Uniform;
+    desc.memory = rhi::MemoryAccess::HostVisible;
     buffers[index] = this->device->createBuffer(desc, nullptr);
     sizes[index] = buffers[index] ? size : 0;
     return buffers[index];
@@ -451,8 +499,9 @@ bool FullscreenEffectRunner::create(rhi::RenderDevice &device,
   const float vertices[] = {
       -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f,
   };
-  const rhi::BufferDesc quadDesc{sizeof(vertices), rhi::BufferUsage::Vertex,
-                                 false};
+  rhi::BufferDesc quadDesc;
+  quadDesc.size = sizeof(vertices);
+  quadDesc.usage = rhi::BufferUsage::Vertex;
   this->impl->quadBuffer = device.createBuffer(quadDesc, vertices);
   if (!this->impl->quadBuffer) {
     this->destroy();
@@ -553,6 +602,7 @@ RenderGraph::TextureHandle FullscreenEffectRunner::apply(
 
       for (const EffectInputDesc &inputDesc : pass.inputs) {
         ResolvedTexture resolved;
+        resolved.uniform = inputDesc.uniform;
 
         if (inputDesc.source == EffectInputSource::Previous) {
           resolved.kind = ResolvedTexture::Kind::Previous;

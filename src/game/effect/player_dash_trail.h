@@ -13,11 +13,14 @@ class CanvasSpace;
 
 namespace celeste::game {
 
+class Player;
+
 class PlayerDashTrail final : public render::CanvasItem {
 private:
   static constexpr float DURATION = 1.0f;
   static constexpr float INITIAL_ALPHA = 0.75f;
   static constexpr int MAX_SNAPSHOTS = 64;
+  static constexpr float SECOND_DELAY = .08f;
 
   struct Snapshot {
     PlayerSnapshot visual;
@@ -25,18 +28,28 @@ private:
     float elapsed = 0.0f;
   };
 
+  Player &player;
   std::vector<Snapshot> snapshots;
+
+  bool pendingFirst = false;
+  bool pendingSecond = false;
+  bool dashB = false;
+  float secondDelay = 0.0f;
+
+  void capture();
+  void add(const PlayerSnapshot &visual, const render::Color &color);
+  void clear();
 
   static void drawVisual(render::Canvas2D &canvas,
                          const PlayerSnapshot &visual,
                          const render::Color &color);
 
 public:
-  PlayerDashTrail(render::CanvasSpace &space, int order);
+  PlayerDashTrail(Player &player, render::CanvasSpace &space, int order);
 
-  void add(const PlayerSnapshot &visual, const render::Color &color);
+  void onDash(bool dashB);
+  void onDead();
   void update(float dt);
-  void clear();
 
   void draw(render::Canvas2D &canvas) override;
 };

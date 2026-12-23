@@ -2,6 +2,8 @@
 
 #include "engine/rhi/types.h"
 
+#include <span>
+
 namespace celeste::rhi {
 
 class CommandList {
@@ -11,37 +13,40 @@ public:
   virtual void begin() = 0;
   virtual void end() = 0;
 
-  virtual void beginRenderTarget(RenderTargetHandle target,
-                                 const ClearDesc &clear) = 0;
-  virtual void endRenderTarget() = 0;
-  virtual void transitionRenderTarget(RenderTargetHandle target,
-                                      ResourceState before,
-                                      ResourceState after) = 0;
+  virtual void beginRenderPass(const RenderPassDesc &desc) = 0;
+  virtual void endRenderPass() = 0;
+
   virtual void setViewport(int x, int y, int width, int height) = 0;
   virtual void enableScissor(int x, int y, int width, int height) = 0;
   virtual void disableScissor() = 0;
 
   virtual void bindPipeline(PipelineHandle pipeline) = 0;
 
-  virtual void bindVertexBuffer(BufferHandle buffer) = 0;
+  virtual void bindVertexBuffer(std::uint32_t binding, BufferHandle buffer,
+                                std::uint64_t offset = 0) = 0;
 
-  virtual void bindIndexBuffer(BufferHandle buffer,
+  virtual void bindIndexBuffer(BufferHandle buffer, std::uint64_t offset = 0,
                                IndexFormat format = IndexFormat::UInt32) = 0;
 
-  virtual void bindUniformBuffer(uint32_t slot, BufferHandle buffer) = 0;
+  virtual void bindDescriptorSet(
+      std::uint32_t set, DescriptorSetHandle descriptorSet,
+      std::span<const std::uint32_t> dynamicOffsets = {}) = 0;
 
-  virtual void bindTexture(uint32_t slot, TextureHandle texture) = 0;
+  virtual void pushConstants(ShaderStageMask stages, std::uint32_t offset,
+                             const void *data, std::uint32_t size) = 0;
 
-  virtual void bindSampler(uint32_t slot, SamplerHandle sampler) = 0;
+  virtual void draw(std::uint32_t vertexCount,
+                    std::uint32_t firstVertex = 0) = 0;
 
-  virtual void setPushConstants(const void *data, uint32_t size) = 0;
+  virtual void drawIndexed(std::uint32_t indexCount,
+                           std::uint32_t firstIndex = 0) = 0;
 
-  virtual void draw(uint32_t vertexCount, uint32_t firstVertex = 0) = 0;
+  virtual void updateBuffer(BufferHandle buffer, std::uint64_t offset,
+                            const void *data, std::uint64_t size) = 0;
 
-  virtual void drawIndexed(uint32_t indexCount, uint32_t firstIndex = 0) = 0;
-
-  virtual void updateBuffer(BufferHandle buffer, uint64_t offset,
-                            const void *data, uint64_t size) = 0;
+  virtual void transitionTexture(TextureHandle texture,
+                                 ResourceState before,
+                                 ResourceState after) = 0;
 };
 
 } // namespace celeste::rhi

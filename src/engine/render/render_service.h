@@ -2,6 +2,7 @@
 
 #include "engine/render/render_frame.h"
 #include "engine/render/render_pipeline.h"
+#include "engine/render/render_config.h"
 #include "engine/render/render_resource_api.h"
 #include "engine/render/view_renderer.h"
 #include "engine/service/service.h"
@@ -21,6 +22,7 @@ class RenderThread;
 class RenderService : public service::Service, public RenderResourceApi {
 private:
   std::string assetRoot;
+  RenderConfig renderConfig;
   std::unique_ptr<RenderThread> renderThread;
 
   std::atomic<std::uint32_t> nextTextureId{1};
@@ -33,7 +35,8 @@ private:
   int lastFrameBufferHeight = 0;
 
 public:
-  explicit RenderService(std::string assetRoot);
+  explicit RenderService(std::string assetRoot,
+                         RenderConfig renderConfig = {});
   ~RenderService() override;
 
   RenderService(const RenderService &) = delete;

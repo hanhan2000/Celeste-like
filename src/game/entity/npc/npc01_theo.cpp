@@ -1,4 +1,4 @@
-#include "game/entity/npc01_theo.h"
+#include "game/entity/npc/npc01_theo.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/physics/body2d.h"

@@ -34,7 +34,6 @@ struct ShaderUniformBlock {
 
 struct ShaderTextureBinding {
   std::string name;
-  std::uint32_t slot = 0;
 };
 
 struct ShaderReflection {

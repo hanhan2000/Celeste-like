@@ -5,8 +5,8 @@
 #include "engine/render/render_view.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
-#include "game/effect/backdrop_context.h"
-#include "game/effect/snow_backdrop.h"
+#include "game/scene/game/backdrop_context.h"
+#include "game/scene/game/snow_backdrop.h"
 
 #include <variant>
 #include <vector>

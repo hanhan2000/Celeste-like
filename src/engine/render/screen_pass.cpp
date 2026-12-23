@@ -1,6 +1,7 @@
 #include "engine/render/screen_pass.h"
 
 #include "engine/render/blur_pass.h"
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/render/render_target.h"
 #include "engine/render/screen_effect_internal.h"
 #include "engine/rhi/command_list.h"
@@ -114,40 +115,70 @@ public:
       return;
 
     rhi::CommandList &commandList = context.getCommandList();
-    rhi::ClearDesc clearDesc;
-    clearDesc.color = this->clear;
-    clearDesc.r = clearDesc.g = clearDesc.b = clearDesc.a = 0.0f;
-    commandList.beginRenderTarget(renderTarget.handle, clearDesc);
+    rhi::RenderPassDesc passDesc;
+    passDesc.target = renderTarget.handle;
+    passDesc.colorLoad = this->clear ? rhi::LoadOp::Clear : rhi::LoadOp::Load;
+    passDesc.colorStore = rhi::StoreOp::Store;
+    passDesc.colorClear = rhi::ClearColor{0.0f, 0.0f, 0.0f, 0.0f};
+    commandList.beginRenderPass(passDesc);
     commandList.bindPipeline(impl.pipeline);
-    commandList.bindVertexBuffer(impl.quadBuffer);
+    commandList.bindVertexBuffer(0, impl.quadBuffer);
 
-    for (std::size_t i = 0; i < impl.textures.size(); ++i) {
-      const rhi::ShaderTextureBinding &texture = impl.textures[i];
-      const auto binding =
-          std::find_if(this->textures.begin(), this->textures.end(),
-                       [&texture](const ScreenPassTexture &candidate) {
-                         return candidate.uniform == texture.name;
-                       });
-      if (binding != this->textures.end()) {
-        const RenderTargetRef &source = context.getTarget(binding->source);
-        commandList.bindTexture(texture.slot, source.colorTexture);
-        commandList.bindSampler(texture.slot, source.sampler);
-        continue;
+    const rhi::DescriptorSetLayoutHandle setLayout =
+        impl.shader.getDescriptorSetLayout(0);
+    if (setLayout) {
+      rhi::DescriptorSetDesc setDesc;
+      setDesc.layout = setLayout;
+      for (std::size_t i = 0; i < impl.textures.size(); ++i) {
+        const rhi::ShaderTextureBinding &texture = impl.textures[i];
+        rhi::TextureHandle textureHandle;
+        rhi::SamplerHandle sampler;
+
+        const auto binding =
+            std::find_if(this->textures.begin(), this->textures.end(),
+                         [&texture](const ScreenPassTexture &candidate) {
+                           return candidate.uniform == texture.name;
+                         });
+        if (binding != this->textures.end()) {
+          const RenderTargetRef &source = context.getTarget(binding->source);
+          textureHandle = source.colorTexture;
+          sampler = source.sampler;
+        } else if (impl.fixedTextures[i]) {
+          textureHandle = impl.fixedTextures[i];
+          sampler = impl.fixedSamplers[i];
+        }
+
+        if (!textureHandle || !sampler)
+          continue;
+
+        std::uint32_t set = 0;
+        std::uint32_t bindingIndex = 0;
+        if (!impl.shader.findBinding(texture.name, set, bindingIndex) ||
+            set != 0)
+          continue;
+
+        setDesc.entries.push_back(rhi::DescriptorSetEntry{
+            bindingIndex,
+            rhi::TextureSamplerBinding{textureHandle, sampler}});
       }
-      if (impl.fixedTextures[i]) {
-        commandList.bindTexture(texture.slot, impl.fixedTextures[i]);
-        commandList.bindSampler(texture.slot, impl.fixedSamplers[i]);
-      }
+
+      const rhi::DescriptorSetHandle set =
+          context.getDescriptorSets().create(setDesc);
+      if (set)
+        commandList.bindDescriptorSet(0, set);
     }
 
     for (const ScreenPassDraw &draw : this->draws) {
-      if (draw.parameters.getSize() > 0)
-        commandList.setPushConstants(draw.parameters.getData(),
-                                     draw.parameters.getSize());
+      if (draw.parameters.getSize() > 0) {
+        commandList.pushConstants(
+            rhi::ShaderStageMask::AllGraphics, 0,
+            draw.parameters.getData(),
+            draw.parameters.getSize());
+      }
       commandList.draw(4);
     }
 
-    commandList.endRenderTarget();
+    commandList.endRenderPass();
   }
 };
 
@@ -179,6 +210,7 @@ public:
       return;
 
     this->blurPass->record(context.getCommandList(),
+                           context.getDescriptorSets(),
                            context.getTarget(this->source),
                            context.getTarget(this->target),
                            this->horizontal);

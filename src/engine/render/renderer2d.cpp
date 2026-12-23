@@ -1,6 +1,7 @@
 #include "engine/render/renderer2d.h"
 
 #include "engine/render/canvas_item.h"
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/render/render_resource_manager.h"
 #include "engine/render/render_target.h"
 #include "engine/rhi/command_list.h"
@@ -43,8 +44,16 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   this->device = &device;
 
   ShaderLayout layout;
-  layout.textures = {{"uTexture", 0}};
-  layout.pushConstantSize = 16;
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("uTexture", 0, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   if (!this->shader.load(device, vertexPath, fragmentPath, layout) ||
       !this->silhouetteShader.load(device, vertexPath, silhouetteFragmentPath,
                                    layout)) {
@@ -54,40 +63,52 @@ bool Renderer2D::create(rhi::RenderDevice &device,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(GpuVertex2D),
-                        {
-                            {0, rhi::VertexFormat::Float2, 0},
-                            {1, rhi::VertexFormat::Float2, 8},
-                            {2, rhi::VertexFormat::Float4, 16},
-                        }};
+      rhi::VertexLayout{
+          .bindings = {{0, sizeof(GpuVertex2D),
+                        rhi::VertexInputRate::PerVertex}},
+          .attributes =
+              {
+                  {0, 0, rhi::VertexFormat::Float2, 0},
+                  {1, 0, rhi::VertexFormat::Float2, 8},
+                  {2, 0, rhi::VertexFormat::Float4, 16},
+              },
+      };
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
   pipelineDesc.depthWrite = false;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = false;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.target.hasDepth = false;
 
   pipelineDesc.blend = rhi::BlendMode::Alpha;
   pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.layout = this->shader.getLayout();
   this->alphaPipeline = device.createPipeline(pipelineDesc);
 
   pipelineDesc.blend = rhi::BlendMode::PremultipliedAlpha;
   pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.layout = this->shader.getLayout();
   this->premultipliedPipeline = device.createPipeline(pipelineDesc);
 
   pipelineDesc.blend = rhi::BlendMode::Alpha;
   pipelineDesc.shader = this->silhouetteShader.getHandle();
+  pipelineDesc.layout = this->silhouetteShader.getLayout();
   this->silhouettePipeline = device.createPipeline(pipelineDesc);
 
   pipelineDesc.shader = this->shader.getHandle();
+  pipelineDesc.layout = this->shader.getLayout();
   pipelineDesc.blend = rhi::BlendMode::Additive;
   this->additivePipeline = device.createPipeline(pipelineDesc);
 
-  const rhi::BufferDesc vertexDesc{MAX_VERTICES * sizeof(GpuVertex2D),
-                                   rhi::BufferUsage::Vertex, true};
-  const rhi::BufferDesc indexDesc{MAX_INDICES * sizeof(std::uint32_t),
-                                  rhi::BufferUsage::Index, true};
+  rhi::BufferDesc vertexDesc;
+  vertexDesc.size = MAX_VERTICES * sizeof(GpuVertex2D);
+  vertexDesc.usage = rhi::BufferUsage::Vertex;
+  vertexDesc.memory = rhi::MemoryAccess::HostVisible;
+  rhi::BufferDesc indexDesc;
+  indexDesc.size = MAX_INDICES * sizeof(std::uint32_t);
+  indexDesc.usage = rhi::BufferUsage::Index;
+  indexDesc.memory = rhi::MemoryAccess::HostVisible;
   for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
     this->vertexBuffers[i] = device.createBuffer(vertexDesc, nullptr);
     this->indexBuffers[i] = device.createBuffer(indexDesc, nullptr);
@@ -98,6 +119,7 @@ bool Renderer2D::create(rhi::RenderDevice &device,
   whiteDesc.width = 1;
   whiteDesc.height = 1;
   whiteDesc.format = rhi::TextureFormat::RGBA8;
+  whiteDesc.usage = rhi::TextureUsage::Sampled;
   this->whiteTexture = device.createTexture(whiteDesc, &whitePixel);
 
   rhi::SamplerDesc samplerDesc;
@@ -175,7 +197,7 @@ void Renderer2D::destroy() {
   this->batches.clear();
 }
 
-rhi::PipelineHandle Renderer2D::getCustomMaterialPipeline(
+Renderer2D::CustomPipelineBinding Renderer2D::getCustomMaterialPipeline(
     const std::string &vertexPath, const std::string &fragmentPath,
     BlendMode blendMode) {
   if (this->device == nullptr || vertexPath.empty() || fragmentPath.empty())
@@ -188,15 +210,26 @@ rhi::PipelineHandle Renderer2D::getCustomMaterialPipeline(
   if (found != this->customMaterials.end()) {
     if (!found->second->valid)
       return {};
-    return blendMode == BlendMode::Additive
-               ? found->second->additivePipeline
-               : found->second->alphaPipeline;
+    return CustomPipelineBinding{
+        .pipeline = blendMode == BlendMode::Additive
+                        ? found->second->additivePipeline
+                        : found->second->alphaPipeline,
+        .setLayout = found->second->shader.getDescriptorSetLayout(0),
+    };
   }
 
   auto material = std::make_unique<CustomMaterialPipeline>();
   ShaderLayout layout;
-  layout.textures = {{"uTexture", 0}};
-  layout.pushConstantSize = 32;
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("uTexture", 0, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   if (!material->shader.load(*this->device, vertexPath, fragmentPath, layout)) {
     this->customMaterials.emplace(key, std::move(material));
     return {};
@@ -204,20 +237,25 @@ rhi::PipelineHandle Renderer2D::getCustomMaterialPipeline(
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(GpuVertex2D),
-                        {
-                            {0, rhi::VertexFormat::Float2, 0},
-                            {1, rhi::VertexFormat::Float2, 8},
-                            {2, rhi::VertexFormat::Float4, 16},
-                        }};
+      rhi::VertexLayout{
+          .bindings = {{0, sizeof(GpuVertex2D),
+                        rhi::VertexInputRate::PerVertex}},
+          .attributes =
+              {
+                  {0, 0, rhi::VertexFormat::Float2, 0},
+                  {1, 0, rhi::VertexFormat::Float2, 8},
+                  {2, 0, rhi::VertexFormat::Float4, 16},
+              },
+      };
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
   pipelineDesc.depthWrite = false;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = false;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.target.hasDepth = false;
   pipelineDesc.shader = material->shader.getHandle();
+  pipelineDesc.layout = material->shader.getLayout();
 
   pipelineDesc.blend = rhi::BlendMode::Alpha;
   material->alphaPipeline = this->device->createPipeline(pipelineDesc);
@@ -228,8 +266,10 @@ rhi::PipelineHandle Renderer2D::getCustomMaterialPipeline(
   const rhi::PipelineHandle result =
       blendMode == BlendMode::Additive ? material->additivePipeline
                                        : material->alphaPipeline;
+  const rhi::DescriptorSetLayoutHandle setLayout =
+      material->shader.getDescriptorSetLayout(0);
   this->customMaterials.emplace(key, std::move(material));
-  return result;
+  return CustomPipelineBinding{.pipeline = result, .setLayout = setLayout};
 }
 
 void Renderer2D::resetBatchState() {
@@ -239,6 +279,7 @@ void Renderer2D::resetBatchState() {
 }
 
 void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
+                                 DescriptorSetArena &descriptorSets,
                                  rhi::BufferHandle vertexBuffer,
                                  rhi::BufferHandle indexBuffer,
                                  BlendMode blendMode, int targetWidth,
@@ -251,7 +292,7 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
   commandList.updateBuffer(indexBuffer, 0, this->indices.data(),
                            this->indices.size() * sizeof(std::uint32_t));
 
-  commandList.bindVertexBuffer(vertexBuffer);
+  commandList.bindVertexBuffer(0, vertexBuffer);
   commandList.bindIndexBuffer(indexBuffer);
 
   for (const Batch2D &batch : this->batches) {
@@ -271,6 +312,14 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
       commandList.disableScissor();
     }
 
+    rhi::DescriptorSetDesc setDesc;
+    setDesc.layout = batch.setLayout;
+    setDesc.entries.push_back(rhi::DescriptorSetEntry{
+        0, rhi::TextureSamplerBinding{batch.texture, batch.sampler}});
+    const rhi::DescriptorSetHandle set = descriptorSets.create(setDesc);
+    if (!set)
+      continue;
+
     const float push[8] = {static_cast<float>(targetWidth),
                            static_cast<float>(targetHeight),
                            0.0f,
@@ -279,11 +328,9 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
                            batch.materialParams[1],
                            batch.materialParams[2],
                            batch.materialParams[3]};
-    commandList.setPushConstants(push, batch.customPipeline
-                                            ? sizeof(push)
-                                            : sizeof(float) * 4);
-    commandList.bindTexture(0, batch.texture);
-    commandList.bindSampler(0, batch.sampler);
+    commandList.bindDescriptorSet(0, set);
+    commandList.pushConstants(rhi::ShaderStageMask::AllGraphics, 0, push,
+                              sizeof(push));
     commandList.drawIndexed(batch.indexCount, batch.indexOffset);
   }
 
@@ -291,6 +338,7 @@ void Renderer2D::flushBatchChunk(rhi::CommandList &commandList,
 }
 
 void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
+                                   DescriptorSetArena &descriptorSets,
                                    const RenderResourceManager &resources,
                                    const CanvasDisplayList &list,
                                    const CanvasRenderContext &context,
@@ -373,7 +421,8 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
 
       if (this->vertices.size() + command->vertexCount > MAX_VERTICES ||
           this->indices.size() + command->indexCount > MAX_INDICES) {
-        this->flushBatchChunk(commandList, vertexBuffer, indexBuffer,
+        this->flushBatchChunk(commandList, descriptorSets, vertexBuffer,
+                              indexBuffer,
                               first.blend, targetWidth, targetHeight);
         this->resetBatchState();
       }
@@ -388,16 +437,23 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
         }
       }
 
-      rhi::PipelineHandle customPipeline;
+      CustomPipelineBinding customBinding;
       std::array<float, 4> materialParams{};
       if (!command->silhouette &&
           !command->materialFragmentPath.empty()) {
-        customPipeline = this->getCustomMaterialPipeline(
+        customBinding = this->getCustomMaterialPipeline(
             command->materialVertexPath, command->materialFragmentPath,
             command->blend);
-        if (customPipeline)
+        if (customBinding.pipeline)
           materialParams = command->materialParams;
       }
+      const rhi::PipelineHandle customPipeline = customBinding.pipeline;
+      rhi::DescriptorSetLayoutHandle batchSetLayout =
+          this->shader.getDescriptorSetLayout(0);
+      if (customPipeline)
+        batchSetLayout = customBinding.setLayout;
+      else if (command->silhouette)
+        batchSetLayout = this->silhouetteShader.getDescriptorSetLayout(0);
 
       const bool sameBatch =
           !this->batches.empty() &&
@@ -418,6 +474,7 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
         batch.silhouette = command->silhouette;
         batch.clip = clip;
         batch.customPipeline = customPipeline;
+        batch.setLayout = batchSetLayout;
         batch.materialParams = materialParams;
         this->batches.push_back(batch);
       }
@@ -452,7 +509,8 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
       this->batches.back().indexCount += command->indexCount;
     }
 
-    this->flushBatchChunk(commandList, vertexBuffer, indexBuffer, first.blend,
+    this->flushBatchChunk(commandList, descriptorSets, vertexBuffer,
+                          indexBuffer, first.blend,
                           targetWidth, targetHeight);
     this->resetBatchState();
 
@@ -461,6 +519,7 @@ void Renderer2D::recordDisplayList(rhi::CommandList &commandList,
 }
 
 void Renderer2D::recordTargetRegion(rhi::CommandList &commandList,
+                                    DescriptorSetArena &descriptorSets,
                                     const RenderTargetRef &target,
                                     const PixelRect &destination, float u0,
                                     float v0, float u1, float v1,
@@ -498,14 +557,31 @@ void Renderer2D::recordTargetRegion(rhi::CommandList &commandList,
           ? this->premultipliedPipeline
           : this->alphaPipeline;
   commandList.bindPipeline(pipeline);
-  const float resolution[4] = {static_cast<float>(targetWidth),
-                               static_cast<float>(targetHeight), 0.0f, 0.0f};
-  commandList.setPushConstants(resolution, sizeof(resolution));
-  commandList.bindVertexBuffer(vertexBuffer);
+
+  rhi::DescriptorSetDesc setDesc;
+  setDesc.layout = this->shader.getDescriptorSetLayout(0);
+  const rhi::SamplerHandle sampler =
+      target.sampler ? target.sampler : this->whiteSampler;
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      0, rhi::TextureSamplerBinding{target.colorTexture, sampler}});
+  const rhi::DescriptorSetHandle set = descriptorSets.create(setDesc);
+  if (!set)
+    return;
+
+  const float resolution[8] = {static_cast<float>(targetWidth),
+                               static_cast<float>(targetHeight),
+                               0.0f,
+                               0.0f,
+                               0.0f,
+                               0.0f,
+                               0.0f,
+                               0.0f};
+  commandList.pushConstants(rhi::ShaderStageMask::AllGraphics, 0, resolution,
+                            sizeof(resolution));
+  commandList.bindVertexBuffer(0, vertexBuffer);
   commandList.bindIndexBuffer(indexBuffer);
   commandList.disableScissor();
-  commandList.bindTexture(0, target.colorTexture);
-  commandList.bindSampler(0, target.sampler);
+  commandList.bindDescriptorSet(0, set);
   commandList.drawIndexed(6, 0);
 }
 

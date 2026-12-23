@@ -38,9 +38,11 @@ RenderPassContext::getTarget(RenderGraph::TextureHandle handle) const {
 RenderGraph::~RenderGraph() = default;
 
 void RenderGraph::beginFrame(rhi::RenderDevice &device, RenderTargetPool &pool,
-                             std::uint64_t frameSerial) {
+                             std::uint64_t frameSerial,
+                             DescriptorSetArena *descriptorSets) {
   this->device = &device;
   this->pool = &pool;
+  this->descriptorSets = descriptorSets;
   this->frameSerial = frameSerial;
   this->resources.clear();
   this->passes.clear();
@@ -343,8 +345,12 @@ void RenderGraph::transition(std::uint32_t physicalIndex,
   if (physical.state == state)
     return;
 
-  commandList.transitionRenderTarget(physical.target.handle, physical.state,
-                                     state);
+  if (physical.target.colorTexture)
+    commandList.transitionTexture(physical.target.colorTexture,
+                                  physical.state, state);
+  if (physical.target.depthTexture)
+    commandList.transitionTexture(physical.target.depthTexture,
+                                  physical.state, state);
   physical.state = state;
 }
 
@@ -376,7 +382,8 @@ void RenderGraph::execute(rhi::CommandList &commandList,
     }
 
     if (pass.renderPass != nullptr) {
-      RenderPassContext context(commandList, *this, framePacket);
+      RenderPassContext context(commandList, *this, framePacket,
+                                this->descriptorSets);
       pass.renderPass->execute(context);
     }
   }

@@ -16,6 +16,8 @@ class CommandList;
 
 namespace celeste::render {
 
+class DescriptorSetArena;
+
 // 屏幕位移扭曲：先按 burst 生成位移贴图，再用它重新采样层颜色。
 class ScreenDistortionPass {
 private:
@@ -52,12 +54,14 @@ public:
   void destroy();
 
   void recordDisplacement(rhi::CommandList &commandList,
+                          DescriptorSetArena &descriptorSets,
                           const RenderTargetRef &target,
                           const View2D &rasterView,
                           const math::Vec2 &pixelSize,
                           const std::vector<ScreenDistortionBurst> &bursts) const;
 
   void recordDistort(rhi::CommandList &commandList,
+                     DescriptorSetArena &descriptorSets,
                      const RenderTargetRef &scene,
                      const RenderTargetRef &displacement,
                      const RenderTargetRef &target) const;

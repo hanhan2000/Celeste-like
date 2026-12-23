@@ -24,15 +24,17 @@ struct MeshData {
 
 inline rhi::VertexLayout meshVertexLayout() {
   return rhi::VertexLayout{
-      sizeof(Vertex3D),
-      {
-          {0, rhi::VertexFormat::Float3,
-           static_cast<uint32_t>(offsetof(Vertex3D, position))},
-          {1, rhi::VertexFormat::Float3,
-           static_cast<uint32_t>(offsetof(Vertex3D, normal))},
-          {2, rhi::VertexFormat::Float2,
-           static_cast<uint32_t>(offsetof(Vertex3D, uv))},
-      }};
+      .bindings = {{0, sizeof(Vertex3D), rhi::VertexInputRate::PerVertex}},
+      .attributes =
+          {
+              {0, 0, rhi::VertexFormat::Float3,
+               static_cast<uint32_t>(offsetof(Vertex3D, position))},
+              {1, 0, rhi::VertexFormat::Float3,
+               static_cast<uint32_t>(offsetof(Vertex3D, normal))},
+              {2, 0, rhi::VertexFormat::Float2,
+               static_cast<uint32_t>(offsetof(Vertex3D, uv))},
+          },
+  };
 }
 
 } // namespace celeste::render

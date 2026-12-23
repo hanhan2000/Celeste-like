@@ -1,7 +1,8 @@
 #pragma once
 
+#include "engine/math/vec.h"
 #include "engine/render/color.h"
-#include "game/render/mountain_backdrop.h"
+#include "game/map/mountain_pose.h"
 
 #include <string>
 #include <vector>

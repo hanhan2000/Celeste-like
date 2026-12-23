@@ -1,4 +1,4 @@
-#include "game/render/mountain_backdrop.h"
+#include "game/scene/overworld/mountain_backdrop.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/core/transform.h"

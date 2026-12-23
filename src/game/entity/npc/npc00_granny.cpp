@@ -1,4 +1,4 @@
-#include "game/entity/npc00_granny.h"
+#include "game/entity/npc/npc00_granny.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/event/event_manager.h"
@@ -6,7 +6,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
-#include "game/entity/npc00_granny_state.h"
+#include "game/entity/npc/npc00_granny_state.h"
 #include "game/entity/player/player.h"
 #include "game/event/granny_talk_requested.h"
 #include "game/event/set_session_flag_requested.h"

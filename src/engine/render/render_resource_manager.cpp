@@ -19,9 +19,25 @@ struct MaterialUniforms {
 
 ShaderLayout materialShaderLayout() {
   ShaderLayout layout;
-  layout.uniformBuffers = {{"Frame", 1}, {"Material", 2}};
-  layout.textures = {{"uBaseColorTexture", 0}, {"uShadowMap", 1}};
-  layout.pushConstantSize = 128;
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("Frame", 0, rhi::DescriptorType::UniformBuffer,
+                        rhi::ShaderStageMask::AllGraphics),
+      descriptorBinding("uShadowMap", 1, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("Material", 0, rhi::DescriptorType::UniformBuffer,
+                        rhi::ShaderStageMask::Fragment),
+      descriptorBinding("uBaseColorTexture", 1,
+                        rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   return layout;
 }
 
@@ -92,8 +108,7 @@ void RenderResourceManager::createTexture(TextureResourceId id,
   desc.width = upload.width;
   desc.height = upload.height;
   desc.format = upload.format;
-  desc.sampled = true;
-  desc.renderTarget = false;
+  desc.usage = rhi::TextureUsage::Sampled;
 
   const void *pixels =
       upload.pixels.empty() ? nullptr : upload.pixels.data();
@@ -162,13 +177,14 @@ void RenderResourceManager::createMesh(MeshResourceId id,
   if (data.vertices.empty() || data.indices.empty())
     return;
 
-  const rhi::BufferDesc vertexDesc{
-      data.vertices.size() * sizeof(Vertex3D), rhi::BufferUsage::Vertex, false};
+  rhi::BufferDesc vertexDesc;
+  vertexDesc.size = data.vertices.size() * sizeof(Vertex3D);
+  vertexDesc.usage = rhi::BufferUsage::Vertex;
   slot.vertexBuffer =
       this->device->createBuffer(vertexDesc, data.vertices.data());
-  const rhi::BufferDesc indexDesc{
-      data.indices.size() * sizeof(std::uint32_t), rhi::BufferUsage::Index,
-      false};
+  rhi::BufferDesc indexDesc;
+  indexDesc.size = data.indices.size() * sizeof(std::uint32_t);
+  indexDesc.usage = rhi::BufferUsage::Index;
   slot.indexBuffer =
       this->device->createBuffer(indexDesc, data.indices.data());
   if (!slot.vertexBuffer || !slot.indexBuffer) {
@@ -249,8 +265,9 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   uniforms.flags[2] = desc.textureSRGB ? 1 : 0;
   uniforms.flags[3] = 0;
 
-  const rhi::BufferDesc bufferDesc{sizeof(MaterialUniforms),
-                                   rhi::BufferUsage::Uniform, false};
+  rhi::BufferDesc bufferDesc;
+  bufferDesc.size = sizeof(MaterialUniforms);
+  bufferDesc.usage = rhi::BufferUsage::Uniform;
   material->uniformBuffer =
       this->device->createBuffer(bufferDesc, &uniforms);
 
@@ -265,6 +282,7 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = material->shader.getHandle();
+  pipelineDesc.layout = material->shader.getLayout();
   pipelineDesc.vertexLayout = meshVertexLayout();
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.blend =
@@ -272,9 +290,10 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   pipelineDesc.cull = toRHICullMode(desc.renderState.cull);
   pipelineDesc.depthTest = desc.renderState.depthTest;
   pipelineDesc.depthWrite = desc.renderState.depthWrite;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA16F;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = true;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA16F;
+  pipelineDesc.target.hasDepth = true;
+  pipelineDesc.target.depthFormat = rhi::TextureFormat::Depth24;
   material->pipeline = this->device->createPipeline(pipelineDesc);
 
   if (!material->uniformBuffer || !material->sampler || !material->pipeline) {

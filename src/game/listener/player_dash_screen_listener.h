@@ -1,27 +1,22 @@
 #pragma once
 
 #include "engine/event/event_manager.h"
-#include "game/effect/player_dash_wave.h"
 
 #include <vector>
-
-namespace celeste::render {
-class CameraShake;
-}
 
 namespace celeste::game {
 
 class Player;
 class PlayerDashEvent;
+class PlayerDashScreen;
 class PlayerDeadEvent;
 class PlayerRespawnEvent;
 
-// dash 的屏幕表现：触发引擎相机抖动，并推进游戏侧圆形波动状态。
+// dash 的屏幕表现监听：把事件转成 PlayerDashScreen 的触发调用。
 class PlayerDashScreenListener {
 private:
   Player &player;
-  render::CameraShake &shake;
-  PlayerDashWave wave;
+  PlayerDashScreen &effect;
 
   std::vector<event::EventManager::Subscription> subscriptions;
 
@@ -30,12 +25,9 @@ private:
   void onPlayerRespawn(const PlayerRespawnEvent &event);
 
 public:
-  PlayerDashScreenListener(Player &player, render::CameraShake &shake);
+  PlayerDashScreenListener(Player &player, PlayerDashScreen &effect);
 
   void subscribe(event::EventManager &events);
-  void update(float dt);
-
-  void fillBursts(std::vector<render::ScreenDistortionBurst> &out) const;
 };
 
 } // namespace celeste::game

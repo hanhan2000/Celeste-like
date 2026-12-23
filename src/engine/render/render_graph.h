@@ -19,6 +19,7 @@ namespace celeste::render {
 
 class RenderPassContext;
 class RenderPass;
+class DescriptorSetArena;
 
 class RenderGraph {
 public:
@@ -103,6 +104,7 @@ private:
 
   rhi::RenderDevice *device = nullptr;
   RenderTargetPool *pool = nullptr;
+  DescriptorSetArena *descriptorSets = nullptr;
 
   std::vector<Resource> resources;
   std::vector<Pass> passes;
@@ -131,7 +133,8 @@ public:
   RenderGraph &operator=(const RenderGraph &) = delete;
 
   void beginFrame(rhi::RenderDevice &device, RenderTargetPool &pool,
-                  std::uint64_t frameSerial);
+                  std::uint64_t frameSerial,
+                  DescriptorSetArena *descriptorSets = nullptr);
 
   TextureHandle importTexture(const RenderTargetRef &target,
                               const TextureDesc &desc);
@@ -153,14 +156,22 @@ private:
   rhi::CommandList *commandList = nullptr;
   RenderGraph *graph = nullptr;
   const RenderFramePacket *framePacket = nullptr;
+  DescriptorSetArena *descriptorSets = nullptr;
 
   RenderPassContext(rhi::CommandList &commandList, RenderGraph &graph,
-                    const RenderFramePacket &framePacket)
-      : commandList(&commandList), graph(&graph), framePacket(&framePacket) {}
+                    const RenderFramePacket &framePacket,
+                    DescriptorSetArena *descriptorSets)
+      : commandList(&commandList),
+        graph(&graph),
+        framePacket(&framePacket),
+        descriptorSets(descriptorSets) {}
 
 public:
   rhi::CommandList &getCommandList() const { return *this->commandList; }
   const RenderFramePacket &getFramePacket() const { return *this->framePacket; }
+  DescriptorSetArena &getDescriptorSets() const {
+    return *this->descriptorSets;
+  }
   RenderTargetRef &getTarget(RenderGraph::TextureHandle handle) const;
 };
 

@@ -1,7 +1,7 @@
-#include "game/effect/snow_backdrop.h"
+#include "game/scene/game/snow_backdrop.h"
 
 #include "engine/render/canvas2d.h"
-#include "game/effect/backdrop_context.h"
+#include "game/scene/game/backdrop_context.h"
 
 #include <algorithm>
 #include <cmath>

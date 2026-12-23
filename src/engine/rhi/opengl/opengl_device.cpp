@@ -7,6 +7,9 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace celeste::rhi::opengl {
@@ -14,15 +17,11 @@ namespace celeste::rhi::opengl {
 namespace {
 
 GLenum toBufferTarget(BufferUsage usage) {
-  switch (usage) {
-  case BufferUsage::Vertex:
-    return GL_ARRAY_BUFFER;
-  case BufferUsage::Index:
-    return GL_ELEMENT_ARRAY_BUFFER;
-  case BufferUsage::Uniform:
+  if (hasFlag(usage, BufferUsage::Uniform))
     return GL_UNIFORM_BUFFER;
-  }
-  return 0;
+  if (hasFlag(usage, BufferUsage::Index))
+    return GL_ELEMENT_ARRAY_BUFFER;
+  return GL_ARRAY_BUFFER;
 }
 
 GLint toGLFilter(Filter filter) {
@@ -83,6 +82,28 @@ std::optional<ShaderUniformType> toUniformType(GLenum type) {
   }
 }
 
+bool isUnsupportedSamplerType(GLenum type) {
+  switch (type) {
+  case GL_SAMPLER_1D:
+  case GL_SAMPLER_3D:
+  case GL_SAMPLER_CUBE:
+  case GL_SAMPLER_1D_SHADOW:
+  case GL_SAMPLER_2D_SHADOW:
+  case GL_SAMPLER_1D_ARRAY:
+  case GL_SAMPLER_2D_RECT:
+  case GL_SAMPLER_1D_ARRAY_SHADOW:
+  case GL_SAMPLER_2D_RECT_SHADOW:
+  case GL_SAMPLER_2D_ARRAY:
+  case GL_SAMPLER_2D_ARRAY_SHADOW:
+  case GL_SAMPLER_CUBE_SHADOW:
+  case GL_SAMPLER_2D_MULTISAMPLE:
+  case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
+    return true;
+  default:
+    return false;
+  }
+}
+
 std::string activeUniformBlockName(GLuint program, GLuint blockIndex) {
   GLint length = 0;
   glGetActiveUniformBlockiv(program, blockIndex, GL_UNIFORM_BLOCK_NAME_LENGTH,
@@ -104,9 +125,7 @@ std::string activeUniformName(GLuint program, GLuint uniformIndex) {
   return std::string(name);
 }
 
-ShaderReflection reflectProgram(GLuint program) {
-  ShaderReflection reflection;
-
+bool reflectProgram(GLuint program, ShaderReflection &reflection) {
   GLint blockCount = 0;
   glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &blockCount);
   for (GLint blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
@@ -174,40 +193,67 @@ ShaderReflection reflectProgram(GLuint program) {
     GLsizei length = 0;
     glGetActiveUniform(program, static_cast<GLuint>(i), sizeof(name),
                        &length, &size, &glType, name);
-    if (glType != GL_SAMPLER_2D)
+    if (glType == GL_SAMPLER_2D) {
+      if (size > 1) {
+        std::fprintf(stderr, "RHI: OpenGL 后端暂不支持 sampler 数组: %s\n",
+                     name);
+        return false;
+      }
+      reflection.textures.push_back(ShaderTextureBinding{name});
       continue;
-    reflection.textures.push_back(ShaderTextureBinding{name, 0});
+    }
+    if (isUnsupportedSamplerType(glType)) {
+      std::fprintf(stderr, "RHI: OpenGL 后端暂不支持 sampler 类型 0x%x: %s\n",
+                   glType, name);
+      return false;
+    }
   }
 
   std::sort(reflection.textures.begin(), reflection.textures.end(),
             [](const ShaderTextureBinding &a, const ShaderTextureBinding &b) {
               return a.name < b.name;
             });
-  for (std::uint32_t i = 0; i < reflection.textures.size(); ++i)
-    reflection.textures[i].slot = i;
-
-  return reflection;
+  return true;
 }
 
 } // namespace
 
-bool OpenGLDevice::initialize(bool vsync) {
+bool OpenGLDevice::initialize(const DeviceDesc &desc) {
+  if (desc.nativeWindow == nullptr) {
+    std::fprintf(stderr, "RHI: OpenGL 后端缺少原生窗口\n");
+    return false;
+  }
+
+  glfwMakeContextCurrent(static_cast<GLFWwindow *>(desc.nativeWindow));
+  if (glfwGetCurrentContext() == nullptr) {
+    std::fprintf(stderr, "RHI: OpenGL context 绑定失败\n");
+    return false;
+  }
   if (!gladLoadGL(glfwGetProcAddress)) {
     std::fprintf(stderr, "RHI: glad 加载失败\n");
     return false;
   }
 
-  glfwSwapInterval(vsync ? 1 : 0);
-
   GLint maxTextureUnits = 0;
   glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &maxTextureUnits);
-  this->auxTextureUnit = maxTextureUnits > 0 ? maxTextureUnits - 1 : 0;
+  GLint maxUboBindings = 0;
+  glGetIntegerv(GL_MAX_UNIFORM_BUFFER_BINDINGS, &maxUboBindings);
+  GLint maxTextureSize = 0;
+  glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+  GLint uboAlignment = 0;
+  glGetIntegerv(GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &uboAlignment);
 
-  glGenBuffers(1, &this->pushConstantBuffer);
-  glBindBuffer(GL_UNIFORM_BUFFER, this->pushConstantBuffer);
-  glBufferData(GL_UNIFORM_BUFFER, PUSH_CONSTANT_MAX_SIZE, nullptr,
-               GL_DYNAMIC_DRAW);
-  glBindBuffer(GL_UNIFORM_BUFFER, 0);
+  this->caps.maxPushConstantSize = 128;
+  this->caps.minUniformBufferOffsetAlignment =
+      uboAlignment > 0 ? static_cast<std::uint64_t>(uboAlignment) : 256;
+  this->caps.maxUniformBufferBindings =
+      static_cast<std::uint32_t>(std::max(maxUboBindings, 0));
+  this->caps.maxTextureUnits =
+      static_cast<std::uint32_t>(std::max(maxTextureUnits, 0));
+  this->caps.maxTextureSize =
+      static_cast<std::uint32_t>(std::max(maxTextureSize, 0));
+
+  this->auxTextureUnit = maxTextureUnits > 0 ? maxTextureUnits - 1 : 0;
 
   glGenVertexArrays(1, &this->scratchVao);
   return true;
@@ -245,10 +291,10 @@ OpenGLDevice::~OpenGLDevice() {
     if (sampler.id != 0)
       glDeleteSamplers(1, &sampler.id);
   }
-  if (this->pushConstantBuffer != 0)
-    glDeleteBuffers(1, &this->pushConstantBuffer);
   if (this->scratchVao != 0)
     glDeleteVertexArrays(1, &this->scratchVao);
+
+  glfwMakeContextCurrent(nullptr);
 }
 
 BufferHandle OpenGLDevice::createBuffer(const BufferDesc &desc,
@@ -262,11 +308,11 @@ BufferHandle OpenGLDevice::createBuffer(const BufferDesc &desc,
 
   GLint previousVao = 0;
   glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previousVao);
-  // Core profile 下 ELEMENT_ARRAY_BUFFER 的绑定属于 VAO 状态
   glBindVertexArray(this->scratchVao);
   glBindBuffer(target, id);
   glBufferData(target, static_cast<GLsizeiptr>(desc.size), data,
-               desc.dynamic ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+               desc.memory == MemoryAccess::HostVisible ? GL_DYNAMIC_DRAW
+                                                         : GL_STATIC_DRAW);
   glBindBuffer(target, 0);
   glBindVertexArray(static_cast<GLuint>(previousVao));
 
@@ -275,7 +321,7 @@ BufferHandle OpenGLDevice::createBuffer(const BufferDesc &desc,
   buffer.target = target;
   buffer.size = desc.size;
   this->buffers.push_back(buffer);
-  return BufferHandle{static_cast<uint32_t>(this->buffers.size() - 1)};
+  return BufferHandle{static_cast<std::uint32_t>(this->buffers.size() - 1)};
 }
 
 void OpenGLDevice::destroyBuffer(BufferHandle handle) {
@@ -325,7 +371,7 @@ TextureHandle OpenGLDevice::createTexture(const TextureDesc &desc,
   OpenGLTexture texture;
   texture.id = id;
   this->textures.push_back(texture);
-  return TextureHandle{static_cast<uint32_t>(this->textures.size() - 1)};
+  return TextureHandle{static_cast<std::uint32_t>(this->textures.size() - 1)};
 }
 
 void OpenGLDevice::destroyTexture(TextureHandle handle) {
@@ -352,7 +398,7 @@ SamplerHandle OpenGLDevice::createSampler(const SamplerDesc &desc) {
   OpenGLSampler sampler;
   sampler.id = id;
   this->samplers.push_back(sampler);
-  return SamplerHandle{static_cast<uint32_t>(this->samplers.size() - 1)};
+  return SamplerHandle{static_cast<std::uint32_t>(this->samplers.size() - 1)};
 }
 
 void OpenGLDevice::destroySampler(SamplerHandle handle) {
@@ -364,120 +410,139 @@ void OpenGLDevice::destroySampler(SamplerHandle handle) {
   *sampler = OpenGLSampler{};
 }
 
-bool OpenGLDevice::configureBindings(GLuint program, const ShaderDesc &desc,
-                                     ShaderReflection &reflection) {
-  glUseProgram(program);
+DescriptorSetLayoutHandle OpenGLDevice::createDescriptorSetLayout(
+    const DescriptorSetLayoutDesc &desc) {
+  OpenGLDescriptorSetLayout layout;
+  layout.desc = desc;
+  if (desc.bindings.empty())
+    return {};
 
-  if (desc.pushConstantSize > PUSH_CONSTANT_MAX_SIZE) {
-    std::fprintf(stderr, "RHI: push constant 超过 %u 字节\n",
-                 PUSH_CONSTANT_MAX_SIZE);
-    glUseProgram(0);
-    return false;
-  }
+  std::unordered_set<std::uint32_t> usedBindings;
+  std::unordered_set<std::string> usedNames;
+  std::uint32_t dynamicIndex = 0;
 
-  const ShaderUniformBlock *pushBlock = nullptr;
-  for (const ShaderUniformBlock &block : reflection.uniformBlocks) {
-    if (block.name == PUSH_CONSTANT_BLOCK)
-      pushBlock = &block;
-  }
-
-  if (pushBlock != nullptr) {
-    if (pushBlock->size > PUSH_CONSTANT_MAX_SIZE) {
-      std::fprintf(stderr, "RHI: push constant 超过 %u 字节\n",
-                   PUSH_CONSTANT_MAX_SIZE);
-      glUseProgram(0);
-      return false;
+  for (const DescriptorBindingDesc &binding : desc.bindings) {
+    if (binding.name.empty()) {
+      std::fprintf(stderr, "RHI: descriptor binding 缺少名字\n");
+      return {};
+    }
+    if (!usedBindings.insert(binding.binding).second) {
+      std::fprintf(stderr, "RHI: descriptor set binding 重复: %u\n",
+                   binding.binding);
+      return {};
+    }
+    if (!usedNames.insert(binding.name).second) {
+      std::fprintf(stderr, "RHI: descriptor binding 名字重复: %s\n",
+                   binding.name.c_str());
+      return {};
+    }
+    if (binding.dynamicOffset && binding.type != DescriptorType::UniformBuffer) {
+      std::fprintf(stderr, "RHI: 只有 uniform buffer 支持 dynamic offset\n");
+      return {};
     }
 
-    const GLuint index = glGetUniformBlockIndex(program, PUSH_CONSTANT_BLOCK);
-    if (index == GL_INVALID_INDEX) {
-      std::fprintf(stderr, "RHI: shader 中缺少 %s uniform block\n",
-                   PUSH_CONSTANT_BLOCK);
-      glUseProgram(0);
-      return false;
-    }
-    glUniformBlockBinding(program, index, 0);
-  } else if (desc.pushConstantSize > 0) {
-    std::fprintf(stderr, "RHI: shader 中缺少 %s uniform block\n",
-                 PUSH_CONSTANT_BLOCK);
-    glUseProgram(0);
-    return false;
+    OpenGLDescriptorSetLayoutBinding stored;
+    stored.name = binding.name;
+    stored.binding = binding.binding;
+    stored.type = binding.type;
+    stored.dynamicOffset = binding.dynamicOffset;
+    stored.dynamicIndex = dynamicIndex;
+    if (binding.dynamicOffset)
+      ++dynamicIndex;
+    layout.bindings.push_back(std::move(stored));
   }
 
-  for (const UniformBufferBindingDesc &binding : desc.uniformBuffers) {
-    if (binding.slot == 0) {
-      std::fprintf(stderr, "RHI: uniform buffer 槽 0 预留给 PushConstants\n");
-      glUseProgram(0);
-      return false;
-    }
+  std::sort(layout.bindings.begin(), layout.bindings.end(),
+            [](const OpenGLDescriptorSetLayoutBinding &a,
+               const OpenGLDescriptorSetLayoutBinding &b) {
+              return a.binding < b.binding;
+            });
 
-    const GLuint index = glGetUniformBlockIndex(program, binding.name.c_str());
-    // ShaderDesc 描述的是 pipeline
-    // layout，同一布局可复用在未使用全部绑定的变体上
-    if (index == GL_INVALID_INDEX)
-      continue;
-    glUniformBlockBinding(program, index, binding.slot);
-  }
-
-  std::vector<bool> usedSlots(
-      reflection.textures.size() + desc.textures.size() + 1, false);
-  for (const TextureBindingDesc &binding : desc.textures) {
-    if (binding.slot >= usedSlots.size())
-      usedSlots.resize(static_cast<std::size_t>(binding.slot) + 1, false);
-    usedSlots[binding.slot] = true;
-  }
-
-  for (ShaderTextureBinding &texture : reflection.textures) {
-    std::uint32_t slot = 0;
-    bool explicitBinding = false;
-    for (const TextureBindingDesc &binding : desc.textures) {
-      if (binding.name != texture.name)
-        continue;
-
-      slot = binding.slot;
-      explicitBinding = true;
-      break;
-    }
-
-    if (!explicitBinding) {
-      while (slot < usedSlots.size() && usedSlots[slot])
-        ++slot;
-      if (slot >= usedSlots.size())
-        usedSlots.push_back(true);
-      else
-        usedSlots[slot] = true;
-    }
-
-    texture.slot = slot;
-    const GLint location =
-        glGetUniformLocation(program, texture.name.c_str());
-    if (location >= 0)
-      glUniform1i(location, static_cast<GLint>(slot));
-  }
-
-  glUseProgram(0);
-  return true;
+  this->descriptorSetLayouts.push_back(std::move(layout));
+  return DescriptorSetLayoutHandle{
+      static_cast<std::uint32_t>(this->descriptorSetLayouts.size() - 1)};
 }
 
-ShaderHandle OpenGLDevice::createShader(const ShaderDesc &desc) {
-  if (desc.stages.empty())
+void OpenGLDevice::destroyDescriptorSetLayout(
+    DescriptorSetLayoutHandle handle) {
+  if (handle.id == 0 || handle.id >= this->descriptorSetLayouts.size())
+    return;
+  this->descriptorSetLayouts[handle.id] = OpenGLDescriptorSetLayout{};
+}
+
+DescriptorSetHandle
+OpenGLDevice::createDescriptorSet(const DescriptorSetDesc &desc) {
+  OpenGLDescriptorSetLayout *layout =
+      this->findDescriptorSetLayout(desc.layout);
+  if (layout == nullptr)
     return {};
+
+  OpenGLDescriptorSet set;
+  set.layout = desc.layout;
+
+  for (const DescriptorSetEntry &entry : desc.entries) {
+    const auto found = std::find_if(
+        layout->bindings.begin(), layout->bindings.end(),
+        [&entry](const OpenGLDescriptorSetLayoutBinding &binding) {
+          return binding.binding == entry.binding;
+        });
+    if (found == layout->bindings.end()) {
+      std::fprintf(stderr, "RHI: descriptor set 中存在 layout 未声明的 binding: %u\n",
+                   entry.binding);
+      return {};
+    }
+
+    const bool isBuffer = std::holds_alternative<BufferBinding>(entry.value);
+    if (isBuffer != (found->type == DescriptorType::UniformBuffer)) {
+      std::fprintf(stderr, "RHI: descriptor set binding 类型不匹配: %u\n",
+                   entry.binding);
+      return {};
+    }
+    if (!set.entries.emplace(entry.binding, entry.value).second) {
+      std::fprintf(stderr, "RHI: descriptor set binding 重复: %u\n",
+                   entry.binding);
+      return {};
+    }
+  }
+
+  if (set.entries.size() != layout->bindings.size()) {
+    std::fprintf(stderr, "RHI: descriptor set 缺少 binding\n");
+    return {};
+  }
+
+  this->descriptorSets.push_back(std::move(set));
+  return DescriptorSetHandle{
+      static_cast<std::uint32_t>(this->descriptorSets.size() - 1)};
+}
+
+void OpenGLDevice::destroyDescriptorSet(DescriptorSetHandle handle) {
+  if (handle.id == 0 || handle.id >= this->descriptorSets.size())
+    return;
+  this->descriptorSets[handle.id] = OpenGLDescriptorSet{};
+}
+
+bool OpenGLDevice::createShaderProgram(OpenGLShader &shader,
+                                       const ShaderDesc &desc) {
+  if (desc.stages.empty())
+    return false;
 
   const GLuint program = glCreateProgram();
   for (const ShaderStageDesc &stageDesc : desc.stages) {
     if (stageDesc.format != ShaderFormat::GLSL) {
       std::fprintf(stderr, "RHI: OpenGL 后端只接受 GLSL 源码\n");
       glDeleteProgram(program);
-      return {};
+      return false;
     }
 
     const GLenum type = stageDesc.stage == ShaderStage::Vertex
                             ? GL_VERTEX_SHADER
                             : GL_FRAGMENT_SHADER;
-    const GLuint stage = compileStage(type, stageDesc.source);
+    const std::string source(stageDesc.bytecode.begin(),
+                             stageDesc.bytecode.end());
+    const GLuint stage = compileStage(type, source);
     if (stage == 0) {
       glDeleteProgram(program);
-      return {};
+      return false;
     }
     glAttachShader(program, stage);
     glDeleteShader(stage);
@@ -493,20 +558,27 @@ ShaderHandle OpenGLDevice::createShader(const ShaderDesc &desc) {
     std::fprintf(stderr, "RHI: shader 链接失败:\n%.*s\n",
                  static_cast<int>(length), log);
     glDeleteProgram(program);
-    return {};
+    return false;
   }
 
-  ShaderReflection reflection = reflectProgram(program);
-  if (!this->configureBindings(program, desc, reflection)) {
+  auto reflection = std::make_shared<ShaderReflection>();
+  if (!reflectProgram(program, *reflection)) {
     glDeleteProgram(program);
-    return {};
+    return false;
   }
 
-  OpenGLShader shader;
   shader.program = program;
   shader.reflection = std::move(reflection);
+  return true;
+}
+
+ShaderHandle OpenGLDevice::createShader(const ShaderDesc &desc) {
+  OpenGLShader shader;
+  if (!this->createShaderProgram(shader, desc))
+    return {};
+
   this->shaders.push_back(std::move(shader));
-  return ShaderHandle{static_cast<uint32_t>(this->shaders.size() - 1)};
+  return ShaderHandle{static_cast<std::uint32_t>(this->shaders.size() - 1)};
 }
 
 void OpenGLDevice::destroyShader(ShaderHandle handle) {
@@ -519,41 +591,204 @@ void OpenGLDevice::destroyShader(ShaderHandle handle) {
   shader = OpenGLShader{};
 }
 
-const ShaderReflection *
+std::shared_ptr<const ShaderReflection>
 OpenGLDevice::getShaderReflection(ShaderHandle handle) const {
   if (handle.id == 0 || handle.id >= this->shaders.size())
     return nullptr;
 
   const OpenGLShader &shader = this->shaders[handle.id];
-  return shader.program != 0 ? &shader.reflection : nullptr;
+  return shader.program != 0 ? shader.reflection : nullptr;
+}
+
+PipelineLayoutHandle
+OpenGLDevice::createPipelineLayout(const PipelineLayoutDesc &desc) {
+  OpenGLPipelineLayout layout;
+  layout.desc = desc;
+  layout.setLayouts = desc.setLayouts;
+
+  std::unordered_set<std::string> usedNames;
+  std::uint32_t nextUbo = 0;
+  std::uint32_t nextTexture = 0;
+
+  for (std::uint32_t setIndex = 0; setIndex < desc.setLayouts.size();
+       ++setIndex) {
+    OpenGLDescriptorSetLayout *setLayout =
+        this->findDescriptorSetLayout(desc.setLayouts[setIndex]);
+    if (setLayout == nullptr) {
+      std::fprintf(stderr, "RHI: pipeline layout 引用了无效的 descriptor set layout\n");
+      return {};
+    }
+
+    for (const OpenGLDescriptorSetLayoutBinding &binding :
+         setLayout->bindings) {
+      if (!usedNames.insert(binding.name).second) {
+        std::fprintf(stderr, "RHI: pipeline layout 中资源名重复: %s\n",
+                     binding.name.c_str());
+        return {};
+      }
+
+      OpenGLPipelineLayoutBinding mapped;
+      mapped.name = binding.name;
+      mapped.set = setIndex;
+      mapped.binding = binding.binding;
+      mapped.type = binding.type;
+      mapped.dynamicOffset = binding.dynamicOffset;
+      mapped.dynamicIndex = binding.dynamicIndex;
+
+      if (binding.type == DescriptorType::UniformBuffer) {
+        if (nextUbo >= this->caps.maxUniformBufferBindings) {
+          std::fprintf(stderr, "RHI: uniform buffer binding 超出上限\n");
+          return {};
+        }
+        mapped.glBinding = nextUbo++;
+      } else {
+        if (nextTexture >= this->caps.maxTextureUnits) {
+          std::fprintf(stderr, "RHI: texture unit 超出上限\n");
+          return {};
+        }
+        mapped.glBinding = nextTexture++;
+      }
+
+      layout.bindings.push_back(std::move(mapped));
+    }
+  }
+
+  if (desc.pushConstants) {
+    const PushConstantRangeDesc &range = *desc.pushConstants;
+    if (range.offset != 0) {
+      std::fprintf(stderr, "RHI: OpenGL 后端暂不支持非零 push constant offset\n");
+      return {};
+    }
+    if (range.size == 0 || range.size > this->caps.maxPushConstantSize) {
+      std::fprintf(stderr, "RHI: push constant 大小无效\n");
+      return {};
+    }
+    if (nextUbo >= this->caps.maxUniformBufferBindings) {
+      std::fprintf(stderr, "RHI: push constant 缺少可用 UBO 槽位\n");
+      return {};
+    }
+    layout.pushConstantGlBinding = nextUbo++;
+    layout.pushConstants = range;
+  }
+
+  this->pipelineLayouts.push_back(std::move(layout));
+  return PipelineLayoutHandle{
+      static_cast<std::uint32_t>(this->pipelineLayouts.size() - 1)};
+}
+
+void OpenGLDevice::destroyPipelineLayout(PipelineLayoutHandle handle) {
+  if (handle.id == 0 || handle.id >= this->pipelineLayouts.size())
+    return;
+  this->pipelineLayouts[handle.id] = OpenGLPipelineLayout{};
 }
 
 PipelineHandle OpenGLDevice::createPipeline(const PipelineDesc &desc) {
-  if (!desc.shader || desc.shader.id >= this->shaders.size())
+  OpenGLShader *shader = this->findShader(desc.shader);
+  OpenGLPipelineLayout *layout = this->findPipelineLayout(desc.layout);
+  if (shader == nullptr || layout == nullptr || shader->reflection == nullptr)
     return {};
 
-  const OpenGLShader &shader = this->shaders[desc.shader.id];
-  if (shader.program == 0)
+  if (desc.target.sampleCount != 1) {
+    std::fprintf(stderr, "RHI: OpenGL 后端当前只支持单采样管线\n");
     return {};
+  }
 
-  GLuint vao = 0;
-  glGenVertexArrays(1, &vao);
-  glBindVertexArray(vao);
-  for (const VertexAttribute &attribute : desc.vertexLayout.attributes)
-    glEnableVertexAttribArray(attribute.location);
-  glBindVertexArray(0);
+  std::unordered_map<std::string, const OpenGLPipelineLayoutBinding *>
+      layoutBindings;
+  for (const OpenGLPipelineLayoutBinding &binding : layout->bindings)
+    layoutBindings.emplace(binding.name, &binding);
 
   OpenGLPipeline pipeline;
-  pipeline.program = shader.program;
-  pipeline.vao = vao;
+  pipeline.program = shader->program;
+  pipeline.layout = desc.layout;
+  pipeline.setLayouts = layout->setLayouts;
   pipeline.vertexLayout = desc.vertexLayout;
   pipeline.topology = desc.topology;
   pipeline.blend = desc.blend;
   pipeline.cull = desc.cull;
   pipeline.depthTest = desc.depthTest;
   pipeline.depthWrite = desc.depthWrite;
-  this->pipelines.push_back(pipeline);
-  return PipelineHandle{static_cast<uint32_t>(this->pipelines.size() - 1)};
+
+  for (const ShaderUniformBlock &block : shader->reflection->uniformBlocks) {
+    if (layout->pushConstants &&
+        block.name == layout->pushConstants->blockName) {
+      if (block.size > layout->pushConstants->size) {
+        std::fprintf(stderr, "RHI: push constant 超过 layout 范围\n");
+        return {};
+      }
+      const GLuint index = glGetUniformBlockIndex(shader->program, block.name.c_str());
+      if (index == GL_INVALID_INDEX) {
+        std::fprintf(stderr, "RHI: 无法定位 push constant block: %s\n",
+                     block.name.c_str());
+        return {};
+      }
+      pipeline.hasPushConstants = true;
+      pipeline.pushConstantBlockIndex = index;
+      pipeline.pushConstantGlBinding = layout->pushConstantGlBinding;
+      continue;
+    }
+
+    const auto found = layoutBindings.find(block.name);
+    if (found == layoutBindings.end() ||
+        found->second->type != DescriptorType::UniformBuffer) {
+      std::fprintf(stderr, "RHI: shader 使用的 uniform block 未在 layout 中声明: %s\n",
+                   block.name.c_str());
+      return {};
+    }
+
+    const GLuint index = glGetUniformBlockIndex(shader->program, block.name.c_str());
+    if (index == GL_INVALID_INDEX) {
+      std::fprintf(stderr, "RHI: 无法定位 uniform block: %s\n",
+                   block.name.c_str());
+      return {};
+    }
+
+    OpenGLPipelineBinding binding;
+    binding.set = found->second->set;
+    binding.binding = found->second->binding;
+    binding.type = DescriptorType::UniformBuffer;
+    binding.glBinding = found->second->glBinding;
+    binding.dynamicOffset = found->second->dynamicOffset;
+    binding.dynamicIndex = found->second->dynamicIndex;
+    binding.blockIndex = index;
+    pipeline.bindings.push_back(binding);
+  }
+
+  for (const ShaderTextureBinding &texture : shader->reflection->textures) {
+    const auto found = layoutBindings.find(texture.name);
+    if (found == layoutBindings.end() ||
+        found->second->type != DescriptorType::SampledTexture) {
+      std::fprintf(stderr, "RHI: shader 使用的 sampler 未在 layout 中声明: %s\n",
+                   texture.name.c_str());
+      return {};
+    }
+
+    const GLint location = glGetUniformLocation(shader->program,
+                                                texture.name.c_str());
+    if (location < 0) {
+      std::fprintf(stderr, "RHI: 无法定位 sampler uniform: %s\n",
+                   texture.name.c_str());
+      return {};
+    }
+
+    OpenGLPipelineBinding binding;
+    binding.set = found->second->set;
+    binding.binding = found->second->binding;
+    binding.type = DescriptorType::SampledTexture;
+    binding.glBinding = found->second->glBinding;
+    binding.location = location;
+    pipeline.bindings.push_back(binding);
+  }
+
+  glGenVertexArrays(1, &pipeline.vao);
+  glBindVertexArray(pipeline.vao);
+  for (const VertexAttribute &attribute : desc.vertexLayout.attributes)
+    glEnableVertexAttribArray(attribute.location);
+  glBindVertexArray(0);
+
+  this->pipelines.push_back(std::move(pipeline));
+  return PipelineHandle{
+      static_cast<std::uint32_t>(this->pipelines.size() - 1)};
 }
 
 void OpenGLDevice::destroyPipeline(PipelineHandle handle) {
@@ -570,6 +805,10 @@ RenderTargetHandle
 OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
   if (desc.width <= 0 || desc.height <= 0)
     return {};
+  if (desc.sampleCount != 1) {
+    std::fprintf(stderr, "RHI: OpenGL 后端当前只支持单采样渲染目标\n");
+    return {};
+  }
 
   OpenGLRenderTarget target;
   target.valid = true;
@@ -595,8 +834,11 @@ OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
   };
 
   if (desc.hasColor) {
-    const TextureDesc colorDesc{desc.width, desc.height, desc.colorFormat, true,
-                                true};
+    TextureDesc colorDesc;
+    colorDesc.width = desc.width;
+    colorDesc.height = desc.height;
+    colorDesc.format = desc.colorFormat;
+    colorDesc.usage = TextureUsage::Sampled | TextureUsage::RenderTarget;
     target.colorTexture = this->createTexture(colorDesc, nullptr);
     if (!target.colorTexture)
       return fail();
@@ -611,8 +853,11 @@ OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
 
   if (desc.hasDepth) {
     if (desc.depthSampled) {
-      const TextureDesc depthDesc{desc.width, desc.height,
-                                  TextureFormat::Depth24, true, true};
+      TextureDesc depthDesc;
+      depthDesc.width = desc.width;
+      depthDesc.height = desc.height;
+      depthDesc.format = desc.depthFormat;
+      depthDesc.usage = TextureUsage::Sampled | TextureUsage::DepthStencil;
       target.depthTexture = this->createTexture(depthDesc, nullptr);
       if (!target.depthTexture)
         return fail();
@@ -623,7 +868,10 @@ OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
     } else {
       glGenRenderbuffers(1, &target.depthRenderbuffer);
       glBindRenderbuffer(GL_RENDERBUFFER, target.depthRenderbuffer);
-      glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, desc.width,
+      GLenum internalFormat = GL_DEPTH_COMPONENT24;
+      if (desc.depthFormat == TextureFormat::Depth24)
+        internalFormat = GL_DEPTH_COMPONENT24;
+      glRenderbufferStorage(GL_RENDERBUFFER, internalFormat, desc.width,
                             desc.height);
       glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                                 GL_RENDERBUFFER, target.depthRenderbuffer);
@@ -639,7 +887,7 @@ OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
   this->renderTargets.push_back(target);
   return RenderTargetHandle{
-      static_cast<uint32_t>(this->renderTargets.size() - 1)};
+      static_cast<std::uint32_t>(this->renderTargets.size() - 1)};
 }
 
 void OpenGLDevice::destroyRenderTarget(RenderTargetHandle handle) {
@@ -694,17 +942,73 @@ std::unique_ptr<CommandList> OpenGLDevice::createCommandList() {
   return std::make_unique<OpenGLCommandList>(*this);
 }
 
-void OpenGLDevice::submit(CommandList &) { glFlush(); }
+FrameResult OpenGLDevice::acquireNextImage(SwapChainHandle handle,
+                                           std::uint32_t &imageIndex) {
+  if (this->findSwapChain(handle) == nullptr)
+    return FrameResult::Error;
+  imageIndex = 0;
+  return FrameResult::Success;
+}
 
-void OpenGLDevice::submit(CommandList &, FenceHandle) { glFlush(); }
+RenderTargetHandle OpenGLDevice::getSwapChainRenderTarget(
+    SwapChainHandle handle, std::uint32_t imageIndex) const {
+  (void)imageIndex;
+  if (handle.id == 0 || handle.id >= this->swapChains.size())
+    return {};
+  return this->swapChains[handle.id].backBufferTarget;
+}
+
+FrameResult OpenGLDevice::submit(const SubmitInfo &info) {
+  for (CommandList *commandList : info.commandLists) {
+    if (commandList == nullptr)
+      return FrameResult::Error;
+    static_cast<OpenGLCommandList *>(commandList)->replay();
+  }
+
+  if (info.fence) {
+    if (info.fence.id >= this->fences.size())
+      return FrameResult::Error;
+
+    if (this->fences[info.fence.id] != nullptr)
+      glDeleteSync(this->fences[info.fence.id]);
+    this->fences[info.fence.id] =
+        glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+  }
+
+  if (info.presentSwapChain) {
+    OpenGLSwapChain *swapChain =
+        this->findSwapChain(info.presentSwapChain);
+    if (swapChain == nullptr)
+      return FrameResult::Error;
+    if (swapChain->window != nullptr)
+      glfwSwapBuffers(swapChain->window);
+  }
+
+  return FrameResult::Success;
+}
+
+void OpenGLDevice::resizeSwapChain(SwapChainHandle handle,
+                                   std::uint32_t width,
+                                   std::uint32_t height) {
+  if (handle.id == 0 || handle.id >= this->swapChains.size() || width == 0 ||
+      height == 0)
+    return;
+
+  const RenderTargetHandle targetHandle =
+      this->swapChains[handle.id].backBufferTarget;
+  if (targetHandle.id == 0 ||
+      targetHandle.id >= this->renderTargets.size())
+    return;
+
+  this->renderTargets[targetHandle.id].width = static_cast<int>(width);
+  this->renderTargets[targetHandle.id].height = static_cast<int>(height);
+}
+
+void OpenGLDevice::waitIdle() { glFinish(); }
 
 FenceHandle OpenGLDevice::createFence() {
-  GLsync sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-  if (sync == nullptr)
-    return {};
-
-  this->fences.push_back(sync);
-  return FenceHandle{static_cast<uint32_t>(this->fences.size() - 1)};
+  this->fences.push_back(nullptr);
+  return FenceHandle{static_cast<std::uint32_t>(this->fences.size() - 1)};
 }
 
 void OpenGLDevice::destroyFence(FenceHandle fence) {
@@ -714,17 +1018,28 @@ void OpenGLDevice::destroyFence(FenceHandle fence) {
   GLsync sync = this->fences[fence.id];
   if (sync != nullptr)
     glDeleteSync(sync);
-
   this->fences[fence.id] = nullptr;
 }
 
-bool OpenGLDevice::waitFence(FenceHandle fence, uint64_t timeoutNanoseconds) {
+bool OpenGLDevice::resetFence(FenceHandle fence) {
   if (fence.id == 0 || fence.id >= this->fences.size())
-    return true;
+    return false;
+
+  GLsync sync = this->fences[fence.id];
+  if (sync != nullptr)
+    glDeleteSync(sync);
+  this->fences[fence.id] = nullptr;
+  return true;
+}
+
+bool OpenGLDevice::waitFence(FenceHandle fence,
+                             std::uint64_t timeoutNanoseconds) {
+  if (fence.id == 0 || fence.id >= this->fences.size())
+    return false;
 
   GLsync sync = this->fences[fence.id];
   if (sync == nullptr)
-    return true;
+    return false;
 
   const GLenum status = glClientWaitSync(
       sync, GL_SYNC_FLUSH_COMMANDS_BIT,
@@ -734,11 +1049,11 @@ bool OpenGLDevice::waitFence(FenceHandle fence, uint64_t timeoutNanoseconds) {
 
 bool OpenGLDevice::isFenceSignaled(FenceHandle fence) {
   if (fence.id == 0 || fence.id >= this->fences.size())
-    return true;
+    return false;
 
   GLsync sync = this->fences[fence.id];
   if (sync == nullptr)
-    return true;
+    return false;
 
   GLint status = GL_UNSIGNALED;
   glGetSynciv(sync, GL_SYNC_STATUS, sizeof(status), nullptr, &status);
@@ -750,8 +1065,10 @@ SwapChainHandle OpenGLDevice::createSwapChain(const SwapChainDesc &desc) {
   if (window == nullptr)
     return {};
 
-  int width = desc.width;
-  int height = desc.height;
+  glfwSwapInterval(desc.vsync ? 1 : 0);
+
+  int width = static_cast<int>(desc.width);
+  int height = static_cast<int>(desc.height);
   if (width <= 0 || height <= 0)
     glfwGetFramebufferSize(window, &width, &height);
 
@@ -768,9 +1085,9 @@ SwapChainHandle OpenGLDevice::createSwapChain(const SwapChainDesc &desc) {
   OpenGLSwapChain swapChain;
   swapChain.window = window;
   swapChain.backBufferTarget =
-      RenderTargetHandle{static_cast<uint32_t>(this->renderTargets.size() - 1)};
+      RenderTargetHandle{static_cast<std::uint32_t>(this->renderTargets.size() - 1)};
   this->swapChains.push_back(swapChain);
-  return SwapChainHandle{static_cast<uint32_t>(this->swapChains.size() - 1)};
+  return SwapChainHandle{static_cast<std::uint32_t>(this->swapChains.size() - 1)};
 }
 
 void OpenGLDevice::destroySwapChain(SwapChainHandle handle) {
@@ -782,52 +1099,6 @@ void OpenGLDevice::destroySwapChain(SwapChainHandle handle) {
       swapChain.backBufferTarget.id < this->renderTargets.size())
     this->renderTargets[swapChain.backBufferTarget.id] = OpenGLRenderTarget{};
   swapChain = OpenGLSwapChain{};
-}
-
-RenderTargetHandle
-OpenGLDevice::getSwapChainRenderTarget(SwapChainHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->swapChains.size())
-    return {};
-  return this->swapChains[handle.id].backBufferTarget;
-}
-
-bool OpenGLDevice::beginFrame(SwapChainHandle handle) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size())
-    return false;
-
-  OpenGLSwapChain &swapChain = this->swapChains[handle.id];
-  if (swapChain.window == nullptr || swapChain.backBufferTarget.id == 0 ||
-      swapChain.backBufferTarget.id >= this->renderTargets.size())
-    return false;
-
-  OpenGLRenderTarget &target =
-      this->renderTargets[swapChain.backBufferTarget.id];
-  return target.width > 0 && target.height > 0;
-}
-
-void OpenGLDevice::resizeSwapChain(SwapChainHandle handle, int width,
-                                   int height) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size() ||
-      width <= 0 || height <= 0)
-    return;
-
-  const RenderTargetHandle targetHandle =
-      this->swapChains[handle.id].backBufferTarget;
-  if (targetHandle.id == 0 ||
-      targetHandle.id >= this->renderTargets.size())
-    return;
-
-  this->renderTargets[targetHandle.id].width = width;
-  this->renderTargets[targetHandle.id].height = height;
-}
-
-void OpenGLDevice::present(SwapChainHandle handle) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size())
-    return;
-
-  GLFWwindow *window = this->swapChains[handle.id].window;
-  if (window != nullptr)
-    glfwSwapBuffers(window);
 }
 
 OpenGLBuffer *OpenGLDevice::findBuffer(BufferHandle handle) {
@@ -851,6 +1122,35 @@ OpenGLSampler *OpenGLDevice::findSampler(SamplerHandle handle) {
   return &this->samplers[handle.id];
 }
 
+OpenGLShader *OpenGLDevice::findShader(ShaderHandle handle) {
+  if (handle.id == 0 || handle.id >= this->shaders.size() ||
+      this->shaders[handle.id].program == 0)
+    return nullptr;
+  return &this->shaders[handle.id];
+}
+
+OpenGLPipelineLayout *OpenGLDevice::findPipelineLayout(
+    PipelineLayoutHandle handle) {
+  if (handle.id == 0 || handle.id >= this->pipelineLayouts.size())
+    return nullptr;
+  return &this->pipelineLayouts[handle.id];
+}
+
+OpenGLDescriptorSetLayout *OpenGLDevice::findDescriptorSetLayout(
+    DescriptorSetLayoutHandle handle) {
+  if (handle.id == 0 || handle.id >= this->descriptorSetLayouts.size() ||
+      this->descriptorSetLayouts[handle.id].bindings.empty())
+    return nullptr;
+  return &this->descriptorSetLayouts[handle.id];
+}
+
+OpenGLDescriptorSet *OpenGLDevice::findDescriptorSet(
+    DescriptorSetHandle handle) {
+  if (handle.id == 0 || handle.id >= this->descriptorSets.size())
+    return nullptr;
+  return &this->descriptorSets[handle.id];
+}
+
 OpenGLPipeline *OpenGLDevice::findPipeline(PipelineHandle handle) {
   if (handle.id == 0 || handle.id >= this->pipelines.size() ||
       this->pipelines[handle.id].vao == 0)
@@ -865,18 +1165,31 @@ OpenGLRenderTarget *OpenGLDevice::findRenderTarget(RenderTargetHandle handle) {
   return &this->renderTargets[handle.id];
 }
 
+OpenGLSwapChain *OpenGLDevice::findSwapChain(SwapChainHandle handle) {
+  if (handle.id == 0 || handle.id >= this->swapChains.size() ||
+      this->swapChains[handle.id].window == nullptr)
+    return nullptr;
+  return &this->swapChains[handle.id];
+}
+
+GLsync OpenGLDevice::findFence(FenceHandle fence) const {
+  if (fence.id == 0 || fence.id >= this->fences.size())
+    return nullptr;
+  return this->fences[fence.id];
+}
+
 } // namespace celeste::rhi::opengl
 
 namespace celeste::rhi {
 
-std::unique_ptr<RenderDevice> createRenderDevice(Backend backend, bool vsync) {
-  if (backend != Backend::OpenGL) {
+std::unique_ptr<RenderDevice> createRenderDevice(const DeviceDesc &desc) {
+  if (desc.backend != Backend::OpenGL) {
     std::fprintf(stderr, "RHI: 暂不支持该渲染后端\n");
     return nullptr;
   }
 
   auto device = std::make_unique<opengl::OpenGLDevice>();
-  if (!device->initialize(vsync))
+  if (!device->initialize(desc))
     return nullptr;
   return device;
 }

@@ -14,6 +14,7 @@ class CommandList;
 namespace celeste::render {
 
 struct RenderFeatureInit;
+class DescriptorSetArena;
 
 class BlurPass {
 private:
@@ -33,8 +34,10 @@ public:
   bool create(RenderFeatureInit &init);
   void destroy();
 
-  void record(rhi::CommandList &commandList, const RenderTargetRef &source,
-              const RenderTargetRef &target, bool horizontal) const;
+  void record(rhi::CommandList &commandList,
+              DescriptorSetArena &descriptorSets,
+              const RenderTargetRef &source, const RenderTargetRef &target,
+              bool horizontal) const;
 };
 
 } // namespace celeste::render

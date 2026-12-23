@@ -9,8 +9,11 @@
 #include "engine/scene/scene.h"
 #include "game/asset/map_asset.h"
 #include "game/asset/texture_atlas.h"
-#include "game/effect/backdrop_context.h"
+#include "game/effect/player_dash_screen.h"
+#include "game/effect/player_dash_trail.h"
+#include "game/effect/player_death_effect.h"
 #include "game/effect/screen_fade.h"
+#include "game/effect/strawberry_pulse.h"
 #include "game/entity/player/player.h"
 #include "game/listener/player_dash_screen_listener.h"
 #include "game/listener/player_dash_trail_listener.h"
@@ -18,6 +21,7 @@
 #include "game/listener/strawberry_pulse_listener.h"
 #include "game/map/level.h"
 #include "game/map/room.h"
+#include "game/scene/game/backdrop_context.h"
 #include "game/render/camera_zoom.h"
 #include "game/render/lighting/bloom_source.h"
 #include "game/render/lighting/light_source.h"
@@ -83,13 +87,17 @@ bool GamePresentation::load(const MapAsset &map, Level &level,
 
   Player &player = level.getPlayer();
 
-  this->playerDeathEffectListener = std::make_unique<PlayerDeathEffectListener>(
+  this->playerDeathEffect = std::make_unique<PlayerDeathEffect>(
       this->scene.getAssets(), this->scene.getCanvasSpace(),
       player.getOrder() + 1);
+  this->playerDeathEffectListener =
+      std::make_unique<PlayerDeathEffectListener>(*this->playerDeathEffect);
   this->playerDeathEffectListener->subscribe(*events);
 
-  this->playerDashTrailListener = std::make_unique<PlayerDashTrailListener>(
+  this->playerDashTrail = std::make_unique<PlayerDashTrail>(
       player, this->scene.getCanvasSpace(), player.getOrder() - 1);
+  this->playerDashTrailListener =
+      std::make_unique<PlayerDashTrailListener>(*this->playerDashTrail);
   this->playerDashTrailListener->subscribe(*events);
 
   CameraShake *cameraShake = nullptr;
@@ -97,14 +105,19 @@ bool GamePresentation::load(const MapAsset &map, Level &level,
     cameraShake =
         this->scene.getViews().front().cameraEffects.get<CameraShake>();
   if (cameraShake != nullptr) {
-    this->playerDashScreenListener = std::make_unique<PlayerDashScreenListener>(
-        player, *cameraShake);
+    this->playerDashScreen =
+        std::make_unique<PlayerDashScreen>(*cameraShake);
+    this->playerDashScreenListener =
+        std::make_unique<PlayerDashScreenListener>(player,
+                                                   *this->playerDashScreen);
     this->playerDashScreenListener->subscribe(*events);
   }
 
   this->screenEffects = std::make_unique<effect::ScreenEffects>(
       this->scene.getUiLayer().getCanvasSpace());
-  this->strawberryPulseListener = std::make_unique<StrawberryPulseListener>();
+  this->strawberryPulse = std::make_unique<StrawberryPulse>();
+  this->strawberryPulseListener =
+      std::make_unique<StrawberryPulseListener>(*this->strawberryPulse);
   this->strawberryPulseListener->subscribe(*events);
   this->screenFade =
       std::make_unique<ScreenFade>(this->scene.getUiLayer().getCanvasSpace());
@@ -121,13 +134,13 @@ void GamePresentation::enter() {
 
 void GamePresentation::update(float dt, Level &level,
                               const std::set<std::string> &sessionFlags) {
-  if (this->playerDashTrailListener != nullptr)
-    this->playerDashTrailListener->update(dt);
+  if (this->playerDashTrail != nullptr)
+    this->playerDashTrail->update(dt);
 
-  if (this->playerDashScreenListener != nullptr)
-    this->playerDashScreenListener->update(dt);
-  if (this->strawberryPulseListener != nullptr)
-    this->strawberryPulseListener->update(dt);
+  if (this->playerDashScreen != nullptr)
+    this->playerDashScreen->update(dt);
+  if (this->strawberryPulse != nullptr)
+    this->strawberryPulse->update(dt);
 
   if (this->cameraOverride.has_value()) {
     this->camera.setPosition(*this->cameraOverride);
@@ -146,8 +159,8 @@ void GamePresentation::update(float dt, Level &level,
   this->backdropBackground.update(dt, backdropContext);
   this->backdropForeground.update(dt, backdropContext);
 
-  if (this->playerDeathEffectListener != nullptr)
-    this->playerDeathEffectListener->update(dt);
+  if (this->playerDeathEffect != nullptr)
+    this->playerDeathEffect->update(dt);
 
   if (this->screenEffects != nullptr)
     this->screenEffects->update(dt);
@@ -185,11 +198,11 @@ void GamePresentation::present(const FrameInfo &frame, Level &level,
     }
   }
   if (gameplayLayer != nullptr) {
-    if (this->playerDashScreenListener != nullptr)
-      this->playerDashScreenListener->fillBursts(
+    if (this->playerDashScreen != nullptr)
+      this->playerDashScreen->fillBursts(
           gameplayLayer->postProcess.distortionBursts);
-    if (this->strawberryPulseListener != nullptr)
-      this->strawberryPulseListener->appendBursts(
+    if (this->strawberryPulse != nullptr)
+      this->strawberryPulse->appendBursts(
           gameplayLayer->postProcess.distortionBursts);
   }
 

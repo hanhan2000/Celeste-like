@@ -27,10 +27,14 @@ namespace celeste::game {
 class Level;
 class MapAsset;
 class ParticleCanvasItem;
+class PlayerDashScreen;
 class PlayerDashScreenListener;
+class PlayerDashTrail;
 class PlayerDashTrailListener;
+class PlayerDeathEffect;
 class PlayerDeathEffectListener;
 class ScreenFade;
+class StrawberryPulse;
 class StrawberryPulseListener;
 class TextureAtlas;
 
@@ -46,6 +50,10 @@ private:
   std::unique_ptr<ParticleCanvasItem> particleCanvasItem;
   std::unique_ptr<effect::ScreenEffects> screenEffects;
   std::unique_ptr<ScreenFade> screenFade;
+  std::unique_ptr<PlayerDashTrail> playerDashTrail;
+  std::unique_ptr<PlayerDashScreen> playerDashScreen;
+  std::unique_ptr<PlayerDeathEffect> playerDeathEffect;
+  std::unique_ptr<StrawberryPulse> strawberryPulse;
   std::unique_ptr<StrawberryPulseListener> strawberryPulseListener;
   std::unique_ptr<PlayerDeathEffectListener> playerDeathEffectListener;
   std::unique_ptr<PlayerDashTrailListener> playerDashTrailListener;

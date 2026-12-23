@@ -37,14 +37,30 @@ double nowSeconds() {
   return std::chrono::duration<double>(now.time_since_epoch()).count();
 }
 
+window::GraphicsApi toGraphicsApi(rhi::Backend backend) {
+  switch (backend) {
+  case rhi::Backend::OpenGL:
+    return window::GraphicsApi::OpenGL;
+  }
+  return window::GraphicsApi::OpenGL;
+}
+
 } // namespace
 
 Engine::Engine(EngineConfig config)
     : config(std::move(config)), sceneManager(*this) {
-  this->addService<Window>(this->config.windowWidth, this->config.windowHeight,
-                           this->config.title);
+  window::WindowDesc windowDesc;
+  windowDesc.width = this->config.windowWidth;
+  windowDesc.height = this->config.windowHeight;
+  windowDesc.title = this->config.title;
+  windowDesc.graphicsApi = toGraphicsApi(this->config.renderBackend);
+  this->addService<Window>(std::move(windowDesc));
+
+  RenderConfig renderConfig;
+  renderConfig.backend = this->config.renderBackend;
+  renderConfig.vsync = this->config.vsync;
   RenderService &renderService =
-      this->addService<RenderService>(this->config.assetRoot);
+      this->addService<RenderService>(this->config.assetRoot, renderConfig);
 
   AssetManager &assetManager =
       this->addService<AssetManager>(this->config.assetRoot);

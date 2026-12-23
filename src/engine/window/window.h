@@ -8,21 +8,30 @@
 
 namespace celeste::window {
 
+enum class GraphicsApi {
+  OpenGL,
+};
+
+struct WindowDesc {
+  int width = 0;
+  int height = 0;
+  std::string title;
+  GraphicsApi graphicsApi = GraphicsApi::OpenGL;
+};
+
 class Window : public service::Service {
 private:
   struct Impl;
 
   std::unique_ptr<Impl> impl;
 
-  int width = 0;
-  int height = 0;
-  std::string title;
+  WindowDesc desc;
 
   bool createWindow(int width, int height, const std::string &title);
   void destroy();
 
 public:
-  Window(int width, int height, std::string title);
+  explicit Window(WindowDesc desc);
   ~Window() override;
 
   Window(const Window &) = delete;
@@ -38,10 +47,6 @@ public:
   void pollEvents();
 
   void *getNativeHandle() const;
-
-  bool makeContextCurrent();
-
-  void releaseContext();
 
   bool isKeyPressed(input::KeyCode key) const;
 

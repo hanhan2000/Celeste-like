@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/entity/state.h"
-#include "game/entity/npc00_granny.h"
+#include "game/entity/npc/npc00_granny.h"
 
 #include <memory>
 

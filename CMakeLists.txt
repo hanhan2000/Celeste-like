@@ -52,6 +52,12 @@ add_library(engine STATIC
 
   src/engine/render/shader.cpp
   src/engine/render/shader.h
+  src/engine/render/shader_layout.h
+  src/engine/render/shader_compiler.cpp
+  src/engine/render/shader_compiler.h
+  src/engine/render/descriptor_set_arena.cpp
+  src/engine/render/descriptor_set_arena.h
+  src/engine/render/render_config.h
   src/engine/rhi/types.h
   src/engine/rhi/command_list.h
   src/engine/rhi/reflection.h
@@ -347,8 +353,8 @@ add_executable(Celeste-like
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
   src/game/entity/restorable_entity.h
-  src/game/entity/bird_npc.cpp
-  src/game/entity/bird_npc.h
+  src/game/entity/npc/bird_npc.cpp
+  src/game/entity/npc/bird_npc.h
   src/game/entity/bridge/bridge.cpp
   src/game/entity/bridge/bridge.h
   src/game/entity/bridge/bridge_tile.cpp
@@ -398,10 +404,10 @@ add_executable(Celeste-like
   src/game/entity/obstacle/spring.h
   src/game/entity/obstacle/zip_mover.cpp
   src/game/entity/obstacle/zip_mover.h
-  src/game/entity/npc00_granny.cpp
-  src/game/entity/npc00_granny.h
-  src/game/entity/npc00_granny_state.cpp
-  src/game/entity/npc00_granny_state.h
+  src/game/entity/npc/npc00_granny.cpp
+  src/game/entity/npc/npc00_granny.h
+  src/game/entity/npc/npc00_granny_state.cpp
+  src/game/entity/npc/npc00_granny_state.h
   src/game/entity/vehicle/car.cpp
   src/game/entity/vehicle/car.h
   src/game/entity/collectible/strawberry.cpp
@@ -412,8 +418,8 @@ add_executable(Celeste-like
   src/game/entity/collectible/cassette.h
   src/game/entity/collectible/heart_gem.cpp
   src/game/entity/collectible/heart_gem.h
-  src/game/entity/npc01_theo.cpp
-  src/game/entity/npc01_theo.h
+  src/game/entity/npc/npc01_theo.cpp
+  src/game/entity/npc/npc01_theo.h
 
   src/game/event/player_wall_slide.h
   src/game/event/player_dash.h
@@ -477,8 +483,6 @@ add_executable(Celeste-like
   src/game/render/lighting/lighting_data.h
   src/game/render/render_layer.h
   src/game/render/depth.h
-  src/game/render/mountain_backdrop.cpp
-  src/game/render/mountain_backdrop.h
   src/game/render/level_painter.cpp
   src/game/render/level_painter.h
 
@@ -539,6 +543,7 @@ add_executable(Celeste-like
 
   src/game/map/chapter_catalog.cpp
   src/game/map/chapter_catalog.h
+  src/game/map/mountain_pose.h
   src/game/map/level.cpp
   src/game/map/level.h
   src/game/map/level_loader.cpp
@@ -558,9 +563,6 @@ add_executable(Celeste-like
 
   src/game/effect/hires_snow.cpp
   src/game/effect/hires_snow.h
-  src/game/effect/backdrop_context.h
-  src/game/effect/snow_backdrop.cpp
-  src/game/effect/snow_backdrop.h
   src/game/effect/snowfall.cpp
   src/game/effect/snowfall.h
   src/game/effect/title_overlay.cpp
@@ -575,18 +577,25 @@ add_executable(Celeste-like
   src/game/effect/player_dash_trail.h
   src/game/effect/player_dash_wave.cpp
   src/game/effect/player_dash_wave.h
+  src/game/effect/player_dash_screen.cpp
+  src/game/effect/player_dash_screen.h
   src/game/effect/displacement_bursts.cpp
   src/game/effect/displacement_bursts.h
   src/game/effect/screen_fade.cpp
   src/game/effect/screen_fade.h
+  src/game/effect/strawberry_pulse.cpp
+  src/game/effect/strawberry_pulse.h
 
   src/game/ui/menu.cpp
   src/game/ui/menu.h
   src/game/ui/ui_config.h
   src/game/ui/ui_draw.h
 
+  src/game/scene/game/backdrop_context.h
   src/game/scene/game/backdrop_painter.cpp
   src/game/scene/game/backdrop_painter.h
+  src/game/scene/game/snow_backdrop.cpp
+  src/game/scene/game/snow_backdrop.h
   src/game/scene/game/game_scene.cpp
   src/game/scene/game/game_scene.h
   src/game/scene/game/game_presentation.cpp
@@ -607,6 +616,8 @@ add_executable(Celeste-like
   src/game/scene/overworld/file_select/file_select_layer.h
   src/game/scene/overworld/file_select/name_entry_panel.cpp
   src/game/scene/overworld/file_select/name_entry_panel.h
+  src/game/scene/overworld/mountain_backdrop.cpp
+  src/game/scene/overworld/mountain_backdrop.h
   src/game/scene/overworld/overworld_scene.cpp
   src/game/scene/overworld/overworld_scene.h
   src/game/scene/overworld/title/logo_layer.cpp

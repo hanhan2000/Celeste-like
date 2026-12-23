@@ -10,7 +10,7 @@
 #include "game/cutscene/prologue_ending_layer.h"
 #include "game/effect/hires_snow.h"
 #include "game/effect/title_overlay.h"
-#include "game/entity/bird_npc.h"
+#include "game/entity/npc/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
 #include "game/entity/player/player.h"
 #include "game/map/room.h"

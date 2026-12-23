@@ -87,14 +87,14 @@ bool ScreenEffect::create(RenderFeatureInit &init,
   auto impl = std::make_unique<Impl>();
   impl->device = &init.device;
 
-  ShaderLayout layout;
-  if (!impl->shader.loadFullscreen(
-          init.device, init.assetRoot + "/" + desc.fragmentPath, layout)) {
+  if (!impl->shader.loadFullscreenAuto(
+          init.device, init.assetRoot + "/" + desc.fragmentPath)) {
     impl->destroy();
     return false;
   }
 
-  const rhi::ShaderReflection *reflection = impl->shader.getReflection();
+  const std::shared_ptr<const rhi::ShaderReflection> reflection =
+      impl->shader.getReflection();
   if (reflection == nullptr) {
     std::fprintf(stderr, "ScreenEffect: shader 反射为空\n");
     impl->destroy();
@@ -106,7 +106,7 @@ bool ScreenEffect::create(RenderFeatureInit &init,
   impl->fixedSamplers.assign(impl->textures.size(), {});
 
   for (const rhi::ShaderUniformBlock &block : reflection->uniformBlocks) {
-    if (block.name != rhi::PUSH_CONSTANT_BLOCK)
+    if (block.name != "PushConstants")
       continue;
 
     impl->parameterLayout = createParameterLayout(block);
@@ -152,8 +152,7 @@ bool ScreenEffect::create(RenderFeatureInit &init,
     gpuTextureDesc.width = width;
     gpuTextureDesc.height = height;
     gpuTextureDesc.format = rhi::TextureFormat::RGBA8;
-    gpuTextureDesc.sampled = true;
-    gpuTextureDesc.renderTarget = false;
+    gpuTextureDesc.usage = rhi::TextureUsage::Sampled;
     const rhi::TextureHandle texture =
         init.device.createTexture(gpuTextureDesc, pixels);
     stbi_image_free(pixels);
@@ -180,16 +179,21 @@ bool ScreenEffect::create(RenderFeatureInit &init,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = impl->shader.getHandle();
+  pipelineDesc.layout = impl->shader.getLayout();
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
+      rhi::VertexLayout{
+          .bindings = {{0, sizeof(float) * 2,
+                        rhi::VertexInputRate::PerVertex}},
+          .attributes = {{0, 0, rhi::VertexFormat::Float2, 0}},
+      };
   pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
   pipelineDesc.blend = toRHIBlendMode(desc.blend);
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
   pipelineDesc.depthWrite = false;
-  pipelineDesc.colorFormat = toRHITextureFormat(desc.colorFormat);
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = false;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = toRHITextureFormat(desc.colorFormat);
+  pipelineDesc.target.hasDepth = false;
   impl->pipeline = init.device.createPipeline(pipelineDesc);
   if (!impl->pipeline) {
     impl->destroy();
@@ -198,8 +202,9 @@ bool ScreenEffect::create(RenderFeatureInit &init,
 
   const float quadVertices[] = {-1.0f, -1.0f, 1.0f, -1.0f,
                                 -1.0f, 1.0f,  1.0f, 1.0f};
-  const rhi::BufferDesc quadDesc{sizeof(quadVertices), rhi::BufferUsage::Vertex,
-                                 false};
+  rhi::BufferDesc quadDesc;
+  quadDesc.size = sizeof(quadVertices);
+  quadDesc.usage = rhi::BufferUsage::Vertex;
   impl->quadBuffer = init.device.createBuffer(quadDesc, quadVertices);
   if (!impl->quadBuffer) {
     impl->destroy();

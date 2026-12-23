@@ -4,6 +4,7 @@
 #include "engine/math/vec.h"
 #include "engine/render/mesh_instance.h"
 #include "engine/render/render_view.h"
+#include "game/map/mountain_pose.h"
 
 namespace celeste::asset {
 class AssetScope;
@@ -15,11 +16,6 @@ class RenderWorld;
 }
 
 namespace celeste::game {
-
-struct MountainPose {
-  math::Vec3 position;
-  math::Vec3 target;
-};
 
 // 标题和 Overworld 共用的山体场景：负责资源挂载、相机运镜和雾效。
 class MountainBackdrop {

@@ -9,11 +9,12 @@
 namespace celeste::render {
 
 bool RenderThread::start(window::Window &window, std::string assetRoot,
-                         int width, int height) {
+                         int width, int height, RenderConfig renderConfig) {
   this->window = &window;
   this->assetRoot = std::move(assetRoot);
   this->frameBufferWidth = width;
   this->frameBufferHeight = height;
+  this->renderConfig = renderConfig;
 
   this->thread = std::thread([this] { this->loop(); });
 
@@ -29,7 +30,8 @@ bool RenderThread::start(window::Window &window, std::string assetRoot,
 
 void RenderThread::loop() {
   RenderCore core;
-  const bool ok = core.initialize(*this->window, this->assetRoot,
+  const bool ok = core.initialize(*this->window, this->renderConfig,
+                                  this->assetRoot,
                                   this->frameBufferWidth,
                                   this->frameBufferHeight);
   {
@@ -40,7 +42,6 @@ void RenderThread::loop() {
   this->readyCv.notify_all();
 
   if (!ok) {
-    this->window->releaseContext();
     return;
   }
 
@@ -72,7 +73,6 @@ void RenderThread::loop() {
 
   core.waitIdle();
   core.shutdown();
-  this->window->releaseContext();
 }
 
 void RenderThread::shutdown() {

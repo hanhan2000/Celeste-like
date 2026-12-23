@@ -1,4 +1,4 @@
-#include "game/entity/bird_npc.h"
+#include "game/entity/npc/bird_npc.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/audio/audio_clip.h"
