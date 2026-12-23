@@ -260,37 +260,36 @@ bool OpenGLDevice::initialize(const DeviceDesc &desc) {
 }
 
 OpenGLDevice::~OpenGLDevice() {
-  for (GLsync &sync : this->fences) {
+  this->fences.forEach([](GLsync sync) {
     if (sync != nullptr)
       glDeleteSync(sync);
-  }
-  this->fences.clear();
-  for (const OpenGLPipeline &pipeline : this->pipelines) {
+  });
+  this->pipelines.forEach([](OpenGLPipeline &pipeline) {
     if (pipeline.vao != 0)
       glDeleteVertexArrays(1, &pipeline.vao);
-  }
-  for (const OpenGLShader &shader : this->shaders) {
+  });
+  this->shaders.forEach([](OpenGLShader &shader) {
     if (shader.program != 0)
       glDeleteProgram(shader.program);
-  }
-  for (const OpenGLRenderTarget &target : this->renderTargets) {
+  });
+  this->renderTargets.forEach([](OpenGLRenderTarget &target) {
     if (target.depthRenderbuffer != 0)
       glDeleteRenderbuffers(1, &target.depthRenderbuffer);
     if (target.fbo != 0)
       glDeleteFramebuffers(1, &target.fbo);
-  }
-  for (const OpenGLTexture &texture : this->textures) {
+  });
+  this->textures.forEach([](OpenGLTexture &texture) {
     if (texture.id != 0)
       glDeleteTextures(1, &texture.id);
-  }
-  for (const OpenGLBuffer &buffer : this->buffers) {
+  });
+  this->buffers.forEach([](OpenGLBuffer &buffer) {
     if (buffer.id != 0)
       glDeleteBuffers(1, &buffer.id);
-  }
-  for (const OpenGLSampler &sampler : this->samplers) {
+  });
+  this->samplers.forEach([](OpenGLSampler &sampler) {
     if (sampler.id != 0)
       glDeleteSamplers(1, &sampler.id);
-  }
+  });
   if (this->scratchVao != 0)
     glDeleteVertexArrays(1, &this->scratchVao);
 
@@ -320,8 +319,7 @@ BufferHandle OpenGLDevice::createBuffer(const BufferDesc &desc,
   buffer.id = id;
   buffer.target = target;
   buffer.size = desc.size;
-  this->buffers.push_back(buffer);
-  return BufferHandle{static_cast<std::uint32_t>(this->buffers.size() - 1)};
+  return this->buffers.create(buffer);
 }
 
 void OpenGLDevice::destroyBuffer(BufferHandle handle) {
@@ -330,7 +328,7 @@ void OpenGLDevice::destroyBuffer(BufferHandle handle) {
     return;
 
   glDeleteBuffers(1, &buffer->id);
-  *buffer = OpenGLBuffer{};
+  this->buffers.erase(handle);
 }
 
 TextureHandle OpenGLDevice::createTexture(const TextureDesc &desc,
@@ -370,8 +368,7 @@ TextureHandle OpenGLDevice::createTexture(const TextureDesc &desc,
 
   OpenGLTexture texture;
   texture.id = id;
-  this->textures.push_back(texture);
-  return TextureHandle{static_cast<std::uint32_t>(this->textures.size() - 1)};
+  return this->textures.create(texture);
 }
 
 void OpenGLDevice::destroyTexture(TextureHandle handle) {
@@ -380,7 +377,7 @@ void OpenGLDevice::destroyTexture(TextureHandle handle) {
     return;
 
   glDeleteTextures(1, &texture->id);
-  *texture = OpenGLTexture{};
+  this->textures.erase(handle);
 }
 
 SamplerHandle OpenGLDevice::createSampler(const SamplerDesc &desc) {
@@ -397,8 +394,7 @@ SamplerHandle OpenGLDevice::createSampler(const SamplerDesc &desc) {
 
   OpenGLSampler sampler;
   sampler.id = id;
-  this->samplers.push_back(sampler);
-  return SamplerHandle{static_cast<std::uint32_t>(this->samplers.size() - 1)};
+  return this->samplers.create(sampler);
 }
 
 void OpenGLDevice::destroySampler(SamplerHandle handle) {
@@ -407,7 +403,7 @@ void OpenGLDevice::destroySampler(SamplerHandle handle) {
     return;
 
   glDeleteSamplers(1, &sampler->id);
-  *sampler = OpenGLSampler{};
+  this->samplers.erase(handle);
 }
 
 DescriptorSetLayoutHandle OpenGLDevice::createDescriptorSetLayout(
@@ -458,16 +454,12 @@ DescriptorSetLayoutHandle OpenGLDevice::createDescriptorSetLayout(
               return a.binding < b.binding;
             });
 
-  this->descriptorSetLayouts.push_back(std::move(layout));
-  return DescriptorSetLayoutHandle{
-      static_cast<std::uint32_t>(this->descriptorSetLayouts.size() - 1)};
+  return this->descriptorSetLayouts.create(std::move(layout));
 }
 
 void OpenGLDevice::destroyDescriptorSetLayout(
     DescriptorSetLayoutHandle handle) {
-  if (handle.id == 0 || handle.id >= this->descriptorSetLayouts.size())
-    return;
-  this->descriptorSetLayouts[handle.id] = OpenGLDescriptorSetLayout{};
+  this->descriptorSetLayouts.erase(handle);
 }
 
 DescriptorSetHandle
@@ -510,15 +502,11 @@ OpenGLDevice::createDescriptorSet(const DescriptorSetDesc &desc) {
     return {};
   }
 
-  this->descriptorSets.push_back(std::move(set));
-  return DescriptorSetHandle{
-      static_cast<std::uint32_t>(this->descriptorSets.size() - 1)};
+  return this->descriptorSets.create(std::move(set));
 }
 
 void OpenGLDevice::destroyDescriptorSet(DescriptorSetHandle handle) {
-  if (handle.id == 0 || handle.id >= this->descriptorSets.size())
-    return;
-  this->descriptorSets[handle.id] = OpenGLDescriptorSet{};
+  this->descriptorSets.erase(handle);
 }
 
 bool OpenGLDevice::createShaderProgram(OpenGLShader &shader,
@@ -577,27 +565,24 @@ ShaderHandle OpenGLDevice::createShader(const ShaderDesc &desc) {
   if (!this->createShaderProgram(shader, desc))
     return {};
 
-  this->shaders.push_back(std::move(shader));
-  return ShaderHandle{static_cast<std::uint32_t>(this->shaders.size() - 1)};
+  return this->shaders.create(std::move(shader));
 }
 
 void OpenGLDevice::destroyShader(ShaderHandle handle) {
-  if (handle.id == 0 || handle.id >= this->shaders.size())
+  OpenGLShader *shader = this->shaders.find(handle);
+  if (shader == nullptr)
     return;
 
-  OpenGLShader &shader = this->shaders[handle.id];
-  if (shader.program != 0)
-    glDeleteProgram(shader.program);
-  shader = OpenGLShader{};
+  if (shader->program != 0)
+    glDeleteProgram(shader->program);
+  this->shaders.erase(handle);
 }
 
 std::shared_ptr<const ShaderReflection>
 OpenGLDevice::getShaderReflection(ShaderHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->shaders.size())
-    return nullptr;
-
-  const OpenGLShader &shader = this->shaders[handle.id];
-  return shader.program != 0 ? shader.reflection : nullptr;
+  const OpenGLShader *shader = this->shaders.find(handle);
+  return shader != nullptr && shader->program != 0 ? shader->reflection
+                                                   : nullptr;
 }
 
 PipelineLayoutHandle
@@ -671,15 +656,11 @@ OpenGLDevice::createPipelineLayout(const PipelineLayoutDesc &desc) {
     layout.pushConstants = range;
   }
 
-  this->pipelineLayouts.push_back(std::move(layout));
-  return PipelineLayoutHandle{
-      static_cast<std::uint32_t>(this->pipelineLayouts.size() - 1)};
+  return this->pipelineLayouts.create(std::move(layout));
 }
 
 void OpenGLDevice::destroyPipelineLayout(PipelineLayoutHandle handle) {
-  if (handle.id == 0 || handle.id >= this->pipelineLayouts.size())
-    return;
-  this->pipelineLayouts[handle.id] = OpenGLPipelineLayout{};
+  this->pipelineLayouts.erase(handle);
 }
 
 PipelineHandle OpenGLDevice::createPipeline(const PipelineDesc &desc) {
@@ -786,9 +767,7 @@ PipelineHandle OpenGLDevice::createPipeline(const PipelineDesc &desc) {
     glEnableVertexAttribArray(attribute.location);
   glBindVertexArray(0);
 
-  this->pipelines.push_back(std::move(pipeline));
-  return PipelineHandle{
-      static_cast<std::uint32_t>(this->pipelines.size() - 1)};
+  return this->pipelines.create(std::move(pipeline));
 }
 
 void OpenGLDevice::destroyPipeline(PipelineHandle handle) {
@@ -798,7 +777,7 @@ void OpenGLDevice::destroyPipeline(PipelineHandle handle) {
 
   if (pipeline->vao != 0)
     glDeleteVertexArrays(1, &pipeline->vao);
-  *pipeline = OpenGLPipeline{};
+  this->pipelines.erase(handle);
 }
 
 RenderTargetHandle
@@ -885,9 +864,7 @@ OpenGLDevice::createRenderTarget(const RenderTargetDesc &desc) {
   }
 
   glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  this->renderTargets.push_back(target);
-  return RenderTargetHandle{
-      static_cast<std::uint32_t>(this->renderTargets.size() - 1)};
+  return this->renderTargets.create(target);
 }
 
 void OpenGLDevice::destroyRenderTarget(RenderTargetHandle handle) {
@@ -905,37 +882,37 @@ void OpenGLDevice::destroyRenderTarget(RenderTargetHandle handle) {
     if (target->depthTexture)
       this->destroyTexture(target->depthTexture);
   }
-  *target = OpenGLRenderTarget{};
+  this->renderTargets.erase(handle);
 }
 
 TextureHandle
 OpenGLDevice::getRenderTargetColorTexture(RenderTargetHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->renderTargets.size())
+  const OpenGLRenderTarget *target = this->renderTargets.find(handle);
+  if (target == nullptr)
     return {};
-  const OpenGLRenderTarget &target = this->renderTargets[handle.id];
-  return target.valid ? target.colorTexture : TextureHandle{};
+  return target->valid ? target->colorTexture : TextureHandle{};
 }
 
 TextureHandle
 OpenGLDevice::getRenderTargetDepthTexture(RenderTargetHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->renderTargets.size())
+  const OpenGLRenderTarget *target = this->renderTargets.find(handle);
+  if (target == nullptr)
     return {};
-  const OpenGLRenderTarget &target = this->renderTargets[handle.id];
-  return target.valid ? target.depthTexture : TextureHandle{};
+  return target->valid ? target->depthTexture : TextureHandle{};
 }
 
 int OpenGLDevice::getRenderTargetWidth(RenderTargetHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->renderTargets.size())
+  const OpenGLRenderTarget *target = this->renderTargets.find(handle);
+  if (target == nullptr)
     return 0;
-  const OpenGLRenderTarget &target = this->renderTargets[handle.id];
-  return target.valid ? target.width : 0;
+  return target->valid ? target->width : 0;
 }
 
 int OpenGLDevice::getRenderTargetHeight(RenderTargetHandle handle) const {
-  if (handle.id == 0 || handle.id >= this->renderTargets.size())
+  const OpenGLRenderTarget *target = this->renderTargets.find(handle);
+  if (target == nullptr)
     return 0;
-  const OpenGLRenderTarget &target = this->renderTargets[handle.id];
-  return target.valid ? target.height : 0;
+  return target->valid ? target->height : 0;
 }
 
 std::unique_ptr<CommandList> OpenGLDevice::createCommandList() {
@@ -953,9 +930,10 @@ FrameResult OpenGLDevice::acquireNextImage(SwapChainHandle handle,
 RenderTargetHandle OpenGLDevice::getSwapChainRenderTarget(
     SwapChainHandle handle, std::uint32_t imageIndex) const {
   (void)imageIndex;
-  if (handle.id == 0 || handle.id >= this->swapChains.size())
+  const OpenGLSwapChain *swapChain = this->swapChains.find(handle);
+  if (swapChain == nullptr)
     return {};
-  return this->swapChains[handle.id].backBufferTarget;
+  return swapChain->backBufferTarget;
 }
 
 FrameResult OpenGLDevice::submit(const SubmitInfo &info) {
@@ -966,13 +944,13 @@ FrameResult OpenGLDevice::submit(const SubmitInfo &info) {
   }
 
   if (info.fence) {
-    if (info.fence.id >= this->fences.size())
+    GLsync *sync = this->fences.find(info.fence);
+    if (sync == nullptr)
       return FrameResult::Error;
 
-    if (this->fences[info.fence.id] != nullptr)
-      glDeleteSync(this->fences[info.fence.id]);
-    this->fences[info.fence.id] =
-        glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (*sync != nullptr)
+      glDeleteSync(*sync);
+    *sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
   }
 
   if (info.presentSwapChain) {
@@ -990,54 +968,45 @@ FrameResult OpenGLDevice::submit(const SubmitInfo &info) {
 void OpenGLDevice::resizeSwapChain(SwapChainHandle handle,
                                    std::uint32_t width,
                                    std::uint32_t height) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size() || width == 0 ||
-      height == 0)
+  OpenGLSwapChain *swapChain = this->findSwapChain(handle);
+  if (swapChain == nullptr || width == 0 || height == 0)
     return;
 
-  const RenderTargetHandle targetHandle =
-      this->swapChains[handle.id].backBufferTarget;
-  if (targetHandle.id == 0 ||
-      targetHandle.id >= this->renderTargets.size())
+  OpenGLRenderTarget *target =
+      this->findRenderTarget(swapChain->backBufferTarget);
+  if (target == nullptr)
     return;
 
-  this->renderTargets[targetHandle.id].width = static_cast<int>(width);
-  this->renderTargets[targetHandle.id].height = static_cast<int>(height);
+  target->width = static_cast<int>(width);
+  target->height = static_cast<int>(height);
 }
 
 void OpenGLDevice::waitIdle() { glFinish(); }
 
 FenceHandle OpenGLDevice::createFence() {
-  this->fences.push_back(nullptr);
-  return FenceHandle{static_cast<std::uint32_t>(this->fences.size() - 1)};
+  return this->fences.create(nullptr);
 }
 
 void OpenGLDevice::destroyFence(FenceHandle fence) {
-  if (fence.id == 0 || fence.id >= this->fences.size())
-    return;
-
-  GLsync sync = this->fences[fence.id];
-  if (sync != nullptr)
-    glDeleteSync(sync);
-  this->fences[fence.id] = nullptr;
+  std::optional<GLsync> sync = this->fences.erase(fence);
+  if (sync.has_value() && *sync != nullptr)
+    glDeleteSync(*sync);
 }
 
 bool OpenGLDevice::resetFence(FenceHandle fence) {
-  if (fence.id == 0 || fence.id >= this->fences.size())
+  GLsync *sync = this->fences.find(fence);
+  if (sync == nullptr)
     return false;
 
-  GLsync sync = this->fences[fence.id];
-  if (sync != nullptr)
-    glDeleteSync(sync);
-  this->fences[fence.id] = nullptr;
+  if (*sync != nullptr)
+    glDeleteSync(*sync);
+  *sync = nullptr;
   return true;
 }
 
 bool OpenGLDevice::waitFence(FenceHandle fence,
                              std::uint64_t timeoutNanoseconds) {
-  if (fence.id == 0 || fence.id >= this->fences.size())
-    return false;
-
-  GLsync sync = this->fences[fence.id];
+  GLsync sync = this->findFence(fence);
   if (sync == nullptr)
     return false;
 
@@ -1048,10 +1017,7 @@ bool OpenGLDevice::waitFence(FenceHandle fence,
 }
 
 bool OpenGLDevice::isFenceSignaled(FenceHandle fence) {
-  if (fence.id == 0 || fence.id >= this->fences.size())
-    return false;
-
-  GLsync sync = this->fences[fence.id];
+  GLsync sync = this->findFence(fence);
   if (sync == nullptr)
     return false;
 
@@ -1080,102 +1046,81 @@ SwapChainHandle OpenGLDevice::createSwapChain(const SwapChainDesc &desc) {
   backBuffer.height = height;
   backBuffer.hasColor = true;
   backBuffer.hasDepth = false;
-  this->renderTargets.push_back(backBuffer);
+  const RenderTargetHandle target = this->renderTargets.create(backBuffer);
 
   OpenGLSwapChain swapChain;
   swapChain.window = window;
-  swapChain.backBufferTarget =
-      RenderTargetHandle{static_cast<std::uint32_t>(this->renderTargets.size() - 1)};
-  this->swapChains.push_back(swapChain);
-  return SwapChainHandle{static_cast<std::uint32_t>(this->swapChains.size() - 1)};
+  swapChain.backBufferTarget = target;
+  return this->swapChains.create(swapChain);
 }
 
 void OpenGLDevice::destroySwapChain(SwapChainHandle handle) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size())
+  OpenGLSwapChain *swapChain = this->findSwapChain(handle);
+  if (swapChain == nullptr)
     return;
 
-  OpenGLSwapChain &swapChain = this->swapChains[handle.id];
-  if (swapChain.backBufferTarget.id != 0 &&
-      swapChain.backBufferTarget.id < this->renderTargets.size())
-    this->renderTargets[swapChain.backBufferTarget.id] = OpenGLRenderTarget{};
-  swapChain = OpenGLSwapChain{};
+  const RenderTargetHandle target = swapChain->backBufferTarget;
+  if (target)
+    this->destroyRenderTarget(target);
+  this->swapChains.erase(handle);
 }
 
 OpenGLBuffer *OpenGLDevice::findBuffer(BufferHandle handle) {
-  if (handle.id == 0 || handle.id >= this->buffers.size() ||
-      this->buffers[handle.id].id == 0)
-    return nullptr;
-  return &this->buffers[handle.id];
+  OpenGLBuffer *buffer = this->buffers.find(handle);
+  return buffer != nullptr && buffer->id != 0 ? buffer : nullptr;
 }
 
 OpenGLTexture *OpenGLDevice::findTexture(TextureHandle handle) {
-  if (handle.id == 0 || handle.id >= this->textures.size() ||
-      this->textures[handle.id].id == 0)
-    return nullptr;
-  return &this->textures[handle.id];
+  OpenGLTexture *texture = this->textures.find(handle);
+  return texture != nullptr && texture->id != 0 ? texture : nullptr;
 }
 
 OpenGLSampler *OpenGLDevice::findSampler(SamplerHandle handle) {
-  if (handle.id == 0 || handle.id >= this->samplers.size() ||
-      this->samplers[handle.id].id == 0)
-    return nullptr;
-  return &this->samplers[handle.id];
+  OpenGLSampler *sampler = this->samplers.find(handle);
+  return sampler != nullptr && sampler->id != 0 ? sampler : nullptr;
 }
 
 OpenGLShader *OpenGLDevice::findShader(ShaderHandle handle) {
-  if (handle.id == 0 || handle.id >= this->shaders.size() ||
-      this->shaders[handle.id].program == 0)
-    return nullptr;
-  return &this->shaders[handle.id];
+  OpenGLShader *shader = this->shaders.find(handle);
+  return shader != nullptr && shader->program != 0 ? shader : nullptr;
 }
 
 OpenGLPipelineLayout *OpenGLDevice::findPipelineLayout(
     PipelineLayoutHandle handle) {
-  if (handle.id == 0 || handle.id >= this->pipelineLayouts.size())
-    return nullptr;
-  return &this->pipelineLayouts[handle.id];
+  return this->pipelineLayouts.find(handle);
 }
 
 OpenGLDescriptorSetLayout *OpenGLDevice::findDescriptorSetLayout(
     DescriptorSetLayoutHandle handle) {
-  if (handle.id == 0 || handle.id >= this->descriptorSetLayouts.size() ||
-      this->descriptorSetLayouts[handle.id].bindings.empty())
-    return nullptr;
-  return &this->descriptorSetLayouts[handle.id];
+  OpenGLDescriptorSetLayout *layout =
+      this->descriptorSetLayouts.find(handle);
+  return layout != nullptr && !layout->bindings.empty() ? layout : nullptr;
 }
 
 OpenGLDescriptorSet *OpenGLDevice::findDescriptorSet(
     DescriptorSetHandle handle) {
-  if (handle.id == 0 || handle.id >= this->descriptorSets.size())
-    return nullptr;
-  return &this->descriptorSets[handle.id];
+  return this->descriptorSets.find(handle);
 }
 
 OpenGLPipeline *OpenGLDevice::findPipeline(PipelineHandle handle) {
-  if (handle.id == 0 || handle.id >= this->pipelines.size() ||
-      this->pipelines[handle.id].vao == 0)
-    return nullptr;
-  return &this->pipelines[handle.id];
+  OpenGLPipeline *pipeline = this->pipelines.find(handle);
+  return pipeline != nullptr && pipeline->vao != 0 ? pipeline : nullptr;
 }
 
 OpenGLRenderTarget *OpenGLDevice::findRenderTarget(RenderTargetHandle handle) {
-  if (handle.id == 0 || handle.id >= this->renderTargets.size() ||
-      !this->renderTargets[handle.id].valid)
-    return nullptr;
-  return &this->renderTargets[handle.id];
+  OpenGLRenderTarget *target = this->renderTargets.find(handle);
+  return target != nullptr && target->valid ? target : nullptr;
 }
 
 OpenGLSwapChain *OpenGLDevice::findSwapChain(SwapChainHandle handle) {
-  if (handle.id == 0 || handle.id >= this->swapChains.size() ||
-      this->swapChains[handle.id].window == nullptr)
-    return nullptr;
-  return &this->swapChains[handle.id];
+  OpenGLSwapChain *swapChain = this->swapChains.find(handle);
+  return swapChain != nullptr && swapChain->window != nullptr ? swapChain
+                                                              : nullptr;
 }
 
 GLsync OpenGLDevice::findFence(FenceHandle fence) const {
-  if (fence.id == 0 || fence.id >= this->fences.size())
-    return nullptr;
-  return this->fences[fence.id];
+  const GLsync *sync = this->fences.find(fence);
+  return sync != nullptr ? *sync : nullptr;
 }
 
 } // namespace celeste::rhi::opengl

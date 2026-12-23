@@ -4,9 +4,7 @@
 #include "engine/audio/audio_types.h"
 #include "engine/service/service.h"
 
-#include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace celeste::audio {
 
@@ -14,21 +12,11 @@ class AudioClip;
 
 class AudioManager : public service::Service {
 private:
-  struct GroupedVoice {
-    AudioHandle handle = INVALID_AUDIO_HANDLE;
-    AudioGroup group = AudioGroup::Gameplay;
-  };
-
   AudioBackendFactory factory;
 
   std::unique_ptr<AudioBackend> backend;
 
-  std::vector<GroupedVoice> voices;
-  std::uint32_t pausedGroups = 0;
-
   bool available = false;
-
-  static std::uint32_t groupMask(AudioGroup group);
 
 public:
   explicit AudioManager(AudioBackendFactory factory = {});

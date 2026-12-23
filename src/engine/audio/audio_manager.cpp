@@ -57,13 +57,7 @@ void AudioManager::shutdown() {
     this->backend.reset();
   }
 
-  this->voices.clear();
-  this->pausedGroups = 0;
   this->available = false;
-}
-
-std::uint32_t AudioManager::groupMask(AudioGroup group) {
-  return 1u << static_cast<std::uint32_t>(group);
 }
 
 bool AudioManager::preload(const AudioClip &clip) {
@@ -78,15 +72,7 @@ AudioHandle AudioManager::play(const AudioClip &clip,
   if (!this->available || this->backend == nullptr)
     return INVALID_AUDIO_HANDLE;
 
-  const AudioHandle handle = this->backend->play(makeSource(clip), options);
-  if (handle == INVALID_AUDIO_HANDLE)
-    return handle;
-
-  this->voices.push_back({handle, options.group});
-  if ((this->pausedGroups & AudioManager::groupMask(options.group)) != 0)
-    this->backend->pause(handle);
-
-  return handle;
+  return this->backend->play(makeSource(clip), options);
 }
 
 void AudioManager::stop(AudioHandle handle) {
@@ -149,30 +135,14 @@ void AudioManager::pauseGroup(AudioGroup group) {
   if (!this->available || this->backend == nullptr)
     return;
 
-  const std::uint32_t mask = AudioManager::groupMask(group);
-  if ((this->pausedGroups & mask) != 0)
-    return;
-
-  this->pausedGroups |= mask;
-  for (const GroupedVoice &voice : this->voices) {
-    if (voice.group == group)
-      this->backend->pause(voice.handle);
-  }
+  this->backend->pauseGroup(group);
 }
 
 void AudioManager::resumeGroup(AudioGroup group) {
   if (!this->available || this->backend == nullptr)
     return;
 
-  const std::uint32_t mask = AudioManager::groupMask(group);
-  if ((this->pausedGroups & mask) == 0)
-    return;
-
-  this->pausedGroups &= ~mask;
-  for (const GroupedVoice &voice : this->voices) {
-    if (voice.group == group)
-      this->backend->resume(voice.handle);
-  }
+  this->backend->resumeGroup(group);
 }
 
 bool AudioManager::isPlaying(AudioHandle handle) const {
@@ -194,15 +164,6 @@ bool AudioManager::isAvailable() const { return this->available; }
 void AudioManager::update() {
   if (this->backend == nullptr)
     return;
-
-  for (auto it = this->voices.begin(); it != this->voices.end();) {
-    const bool paused =
-        (this->pausedGroups & AudioManager::groupMask(it->group)) != 0;
-    if (!paused && !this->backend->isPlaying(it->handle))
-      it = this->voices.erase(it);
-    else
-      ++it;
-  }
 
   this->backend->update();
 }

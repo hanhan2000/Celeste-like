@@ -9,7 +9,7 @@
 namespace celeste::rhi {
 
 template <typename Tag> struct Handle {
-  std::uint32_t id = 0;
+  std::uint64_t id = 0;
 
   explicit operator bool() const { return this->id != 0; }
   bool operator==(const Handle &) const = default;

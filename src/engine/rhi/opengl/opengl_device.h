@@ -2,6 +2,7 @@
 
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
+#include "engine/rhi/resource_table.h"
 
 #include <glad/gl.h>
 
@@ -119,18 +120,18 @@ struct OpenGLSwapChain {
 
 class OpenGLDevice final : public RenderDevice {
 private:
-  std::vector<OpenGLBuffer> buffers{OpenGLBuffer{}};
-  std::vector<OpenGLTexture> textures{OpenGLTexture{}};
-  std::vector<OpenGLSampler> samplers{OpenGLSampler{}};
-  std::vector<OpenGLShader> shaders{OpenGLShader{}};
-  std::vector<OpenGLPipelineLayout> pipelineLayouts{OpenGLPipelineLayout{}};
-  std::vector<OpenGLDescriptorSetLayout> descriptorSetLayouts{
-      OpenGLDescriptorSetLayout{}};
-  std::vector<OpenGLDescriptorSet> descriptorSets{OpenGLDescriptorSet{}};
-  std::vector<OpenGLPipeline> pipelines{OpenGLPipeline{}};
-  std::vector<OpenGLRenderTarget> renderTargets{OpenGLRenderTarget{}};
-  std::vector<OpenGLSwapChain> swapChains{OpenGLSwapChain{}};
-  std::vector<GLsync> fences{nullptr};
+  ResourceTable<OpenGLBuffer, BufferTag> buffers;
+  ResourceTable<OpenGLTexture, TextureTag> textures;
+  ResourceTable<OpenGLSampler, SamplerTag> samplers;
+  ResourceTable<OpenGLShader, ShaderTag> shaders;
+  ResourceTable<OpenGLPipelineLayout, PipelineLayoutTag> pipelineLayouts;
+  ResourceTable<OpenGLDescriptorSetLayout, DescriptorSetLayoutTag>
+      descriptorSetLayouts;
+  ResourceTable<OpenGLDescriptorSet, DescriptorSetTag> descriptorSets;
+  ResourceTable<OpenGLPipeline, PipelineTag> pipelines;
+  ResourceTable<OpenGLRenderTarget, RenderTargetTag> renderTargets;
+  ResourceTable<OpenGLSwapChain, SwapChainTag> swapChains;
+  ResourceTable<GLsync, FenceTag> fences;
 
   RenderDeviceCaps caps;
   GLint auxTextureUnit = 0;

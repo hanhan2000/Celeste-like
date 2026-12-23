@@ -158,6 +158,14 @@ void DefaultAudioBackend::resume(AudioHandle handle) {
   this->impl->mixer.resume(handle);
 }
 
+void DefaultAudioBackend::pauseGroup(AudioGroup group) {
+  this->impl->mixer.pauseGroup(group);
+}
+
+void DefaultAudioBackend::resumeGroup(AudioGroup group) {
+  this->impl->mixer.resumeGroup(group);
+}
+
 void DefaultAudioBackend::setVolume(AudioHandle handle, float volume) {
   this->impl->mixer.setVolume(handle, volume);
 }

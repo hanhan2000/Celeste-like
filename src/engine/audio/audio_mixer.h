@@ -29,6 +29,8 @@ public:
   void fadeOut(AudioHandle handle, float fadeOutSeconds);
   void pause(AudioHandle handle);
   void resume(AudioHandle handle);
+  void pauseGroup(AudioGroup group);
+  void resumeGroup(AudioGroup group);
 
   void setVolume(AudioHandle handle, float volume);
   void setPitch(AudioHandle handle, float pitch);

@@ -62,6 +62,7 @@ add_library(engine STATIC
   src/engine/rhi/command_list.h
   src/engine/rhi/reflection.h
   src/engine/rhi/device.h
+  src/engine/rhi/resource_table.h
   src/engine/rhi/opengl/opengl_device.h
   src/engine/rhi/opengl/opengl_device.cpp
   src/engine/rhi/opengl/opengl_command_list.h
