@@ -7,7 +7,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/bridge/bridge_tile.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/bridge_collapse.h"
 #include "game/event/bridge_collapse_end.h"
 #include "game/event/bridge_support_break.h"
@@ -117,6 +117,12 @@ void Bridge::deactivate() {
   for (auto &tile : this->tiles)
     tile->detach();
 }
+
+void Bridge::onRoomActivate(Room &room) {
+  this->activate(room.getScene().getPhysicsSpace().getWorld2D());
+}
+
+void Bridge::onRoomDeactivate() { this->deactivate(); }
 
 void Bridge::scheduleLeftTile(float delay) {
   if (this->liveTiles.empty())

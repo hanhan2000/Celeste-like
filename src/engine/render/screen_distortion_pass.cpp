@@ -2,6 +2,7 @@
 
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
+#include "engine/render/descriptor_set_arena.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,8 +19,16 @@ bool ScreenDistortionPass::create(rhi::RenderDevice &device,
   this->device = &device;
 
   ShaderLayout displacementLayout;
-  displacementLayout.textures = {{"uTexture", 0}};
-  displacementLayout.pushConstantSize = 16;
+  displacementLayout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("uTexture", 0, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  displacementLayout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   if (!this->displacementShader.load(
           device, assetRoot + "/shaders/component.vert",
           assetRoot + "/shaders/component.frag", displacementLayout)) {
@@ -28,47 +37,65 @@ bool ScreenDistortionPass::create(rhi::RenderDevice &device,
   }
 
   ShaderLayout distortLayout;
-  distortLayout.textures = {{"uScene", 0}, {"uDisplacement", 1}};
-  if (!this->distortShader.load(device, assetRoot + "/shaders/post/quad.vert",
-                                assetRoot + "/shaders/post/distort.frag",
-                                distortLayout)) {
+  distortLayout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("uScene", 0, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+      descriptorBinding("uDisplacement", 1,
+                        rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  if (!this->distortShader.loadFullscreen(
+          device, assetRoot + "/shaders/post/distort.frag", distortLayout)) {
     this->destroy();
     return false;
   }
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->displacementShader.getHandle();
-  pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(BurstVertex),
-                        {{0, rhi::VertexFormat::Float2, 0},
-                         {1, rhi::VertexFormat::Float2, 8},
-                         {2, rhi::VertexFormat::Float4, 16}}};
+  pipelineDesc.layout = this->displacementShader.getLayout();
+  pipelineDesc.vertexLayout = rhi::VertexLayout{
+      .bindings = {{0, sizeof(BurstVertex),
+                    rhi::VertexInputRate::PerVertex}},
+      .attributes =
+          {
+              {0, 0, rhi::VertexFormat::Float2, 0},
+              {1, 0, rhi::VertexFormat::Float2, 8},
+              {2, 0, rhi::VertexFormat::Float4, 16},
+          },
+  };
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.blend = rhi::BlendMode::Alpha;
   pipelineDesc.cull = rhi::CullMode::None;
   pipelineDesc.depthTest = false;
   pipelineDesc.depthWrite = false;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA8;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = false;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA8;
+  pipelineDesc.target.hasDepth = false;
   this->displacementPipeline = device.createPipeline(pipelineDesc);
 
   pipelineDesc.shader = this->distortShader.getHandle();
+  pipelineDesc.layout = this->distortShader.getLayout();
   pipelineDesc.vertexLayout =
-      rhi::VertexLayout{sizeof(float) * 2, {{0, rhi::VertexFormat::Float2, 0}}};
+      rhi::VertexLayout{
+          .bindings = {{0, sizeof(float) * 2,
+                        rhi::VertexInputRate::PerVertex}},
+          .attributes = {{0, 0, rhi::VertexFormat::Float2, 0}},
+      };
   pipelineDesc.topology = rhi::PrimitiveTopology::TriangleStrip;
   pipelineDesc.blend = rhi::BlendMode::None;
   this->distortPipeline = device.createPipeline(pipelineDesc);
 
-  const rhi::BufferDesc burstDesc{
-      sizeof(BurstVertex) * ScreenDistortionPass::MAX_BURSTS * 6,
-      rhi::BufferUsage::Vertex, true};
+  rhi::BufferDesc burstDesc;
+  burstDesc.size = sizeof(BurstVertex) * ScreenDistortionPass::MAX_BURSTS * 6;
+  burstDesc.usage = rhi::BufferUsage::Vertex;
+  burstDesc.memory = rhi::MemoryAccess::HostVisible;
   this->burstVertexBuffer = device.createBuffer(burstDesc, nullptr);
 
   const float quadVertices[] = {-1.0f, -1.0f, 1.0f, -1.0f,
                                 -1.0f, 1.0f,  1.0f, 1.0f};
-  const rhi::BufferDesc quadDesc{sizeof(quadVertices), rhi::BufferUsage::Vertex,
-                                 false};
+  rhi::BufferDesc quadDesc;
+  quadDesc.size = sizeof(quadVertices);
+  quadDesc.usage = rhi::BufferUsage::Vertex;
   this->fullscreenQuad = device.createBuffer(quadDesc, quadVertices);
 
   int width = 0;
@@ -82,8 +109,7 @@ bool ScreenDistortionPass::create(rhi::RenderDevice &device,
     textureDesc.width = width;
     textureDesc.height = height;
     textureDesc.format = rhi::TextureFormat::RGBA8;
-    textureDesc.sampled = true;
-    textureDesc.renderTarget = false;
+    textureDesc.usage = rhi::TextureUsage::Sampled;
     this->circleTexture = device.createTexture(textureDesc, pixels);
     stbi_image_free(pixels);
   }
@@ -134,19 +160,19 @@ void ScreenDistortionPass::destroy() {
 }
 
 void ScreenDistortionPass::recordDisplacement(
-    rhi::CommandList &commandList, const RenderTargetRef &target,
+    rhi::CommandList &commandList, DescriptorSetArena &descriptorSets,
+    const RenderTargetRef &target,
     const View2D &rasterView, const math::Vec2 &pixelSize,
     const std::vector<ScreenDistortionBurst> &bursts) const {
   if (!this->displacementPipeline || !target.handle)
     return;
 
-  rhi::ClearDesc clear;
-  clear.color = true;
-  clear.r = 0.5f;
-  clear.g = 0.5f;
-  clear.b = 0.0f;
-  clear.a = 1.0f;
-  commandList.beginRenderTarget(target.handle, clear);
+  rhi::RenderPassDesc passDesc;
+  passDesc.target = target.handle;
+  passDesc.colorLoad = rhi::LoadOp::Clear;
+  passDesc.colorStore = rhi::StoreOp::Store;
+  passDesc.colorClear = rhi::ClearColor{0.5f, 0.5f, 0.0f, 1.0f};
+  commandList.beginRenderPass(passDesc);
 
   const float scaleX = 1.0f / std::max(pixelSize.getX(), 0.000001f);
   const float scaleY = 1.0f / std::max(pixelSize.getY(), 0.000001f);
@@ -188,36 +214,61 @@ void ScreenDistortionPass::recordDisplacement(
 
   if (!vertices.empty()) {
     commandList.bindPipeline(this->displacementPipeline);
+    rhi::DescriptorSetDesc setDesc;
+    setDesc.layout = this->displacementShader.getDescriptorSetLayout(0);
+    setDesc.entries.push_back(rhi::DescriptorSetEntry{
+        0, rhi::TextureSamplerBinding{this->circleTexture,
+                                      this->circleSampler}});
+    const rhi::DescriptorSetHandle set = descriptorSets.create(setDesc);
+    if (!set) {
+      commandList.endRenderPass();
+      return;
+    }
+    commandList.bindDescriptorSet(0, set);
     const float resolution[4] = {static_cast<float>(target.width),
                                  static_cast<float>(target.height), 0.0f, 0.0f};
-    commandList.setPushConstants(resolution, sizeof(resolution));
-    commandList.bindTexture(0, this->circleTexture);
-    commandList.bindSampler(0, this->circleSampler);
+    commandList.pushConstants(rhi::ShaderStageMask::AllGraphics, 0, resolution,
+                              sizeof(resolution));
     commandList.updateBuffer(this->burstVertexBuffer, 0, vertices.data(),
                              vertices.size() * sizeof(BurstVertex));
-    commandList.bindVertexBuffer(this->burstVertexBuffer);
+    commandList.bindVertexBuffer(0, this->burstVertexBuffer);
     commandList.draw(static_cast<std::uint32_t>(vertices.size()));
   }
 
-  commandList.endRenderTarget();
+  commandList.endRenderPass();
 }
 
 void ScreenDistortionPass::recordDistort(
-    rhi::CommandList &commandList, const RenderTargetRef &scene,
+    rhi::CommandList &commandList, DescriptorSetArena &descriptorSets,
+    const RenderTargetRef &scene,
     const RenderTargetRef &displacement, const RenderTargetRef &target) const {
   if (!this->distortPipeline || !target.handle || !scene.colorTexture ||
       !displacement.colorTexture)
     return;
 
-  commandList.beginRenderTarget(target.handle, rhi::ClearDesc{});
+  rhi::RenderPassDesc passDesc;
+  passDesc.target = target.handle;
+  passDesc.colorLoad = rhi::LoadOp::Load;
+  passDesc.colorStore = rhi::StoreOp::Store;
+  commandList.beginRenderPass(passDesc);
   commandList.bindPipeline(this->distortPipeline);
-  commandList.bindVertexBuffer(this->fullscreenQuad);
-  commandList.bindTexture(0, scene.colorTexture);
-  commandList.bindSampler(0, scene.sampler);
-  commandList.bindTexture(1, displacement.colorTexture);
-  commandList.bindSampler(1, displacement.sampler);
+
+  rhi::DescriptorSetDesc setDesc;
+  setDesc.layout = this->distortShader.getDescriptorSetLayout(0);
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      0, rhi::TextureSamplerBinding{scene.colorTexture, scene.sampler}});
+  setDesc.entries.push_back(rhi::DescriptorSetEntry{
+      1, rhi::TextureSamplerBinding{displacement.colorTexture,
+                                    displacement.sampler}});
+  const rhi::DescriptorSetHandle set = descriptorSets.create(setDesc);
+  if (!set) {
+    commandList.endRenderPass();
+    return;
+  }
+  commandList.bindVertexBuffer(0, this->fullscreenQuad);
+  commandList.bindDescriptorSet(0, set);
   commandList.draw(4);
-  commandList.endRenderTarget();
+  commandList.endRenderPass();
 }
 
 } // namespace celeste::render

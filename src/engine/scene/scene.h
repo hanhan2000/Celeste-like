@@ -4,6 +4,7 @@
 #include "engine/entity/entity.h"
 #include "engine/entity/entity_tracker.h"
 #include "engine/physics/physics_space.h"
+#include "engine/script/task_runner.h"
 #include "engine/render/canvas_layer.h"
 #include "engine/render/render_frame.h"
 #include "engine/render/render_layer.h"
@@ -33,6 +34,7 @@ private:
   SceneContext *context = nullptr;
 
   service::ServiceHost services;
+  script::TaskRunner taskRunner;
 
   render::RenderWorld renderWorld;
   std::vector<std::unique_ptr<render::RenderLayer>> renderLayers;
@@ -58,12 +60,18 @@ private:
 public:
   explicit Scene(render::ViewportConfig uiViewport, int uiLayoutView = 0);
 
-  virtual ~Scene() = default;
+  virtual ~Scene();
 
   Scene(const Scene &) = delete;
   Scene &operator=(const Scene &) = delete;
 
   template <typename T> T *getService() { return this->services.get<T>(); }
+
+  script::TaskRunner &getTaskRunner() { return this->taskRunner; }
+
+  script::TaskHandle startTask(script::Task task) {
+    return this->taskRunner.start(std::move(task));
+  }
 
   template <typename T, typename... Args> T &createEntity(Args &&...args) {
     static_assert(std::is_base_of_v<entity::Entity, T>);
@@ -83,6 +91,7 @@ public:
       if (it->get() != &entity)
         continue;
 
+      entity.cancelTasks();
       entity.onDetach();
       this->entityTracker.untrack(entity);
       this->entities.erase(it);
@@ -168,6 +177,9 @@ protected:
   }
 
   void clearEntities() {
+    for (auto &entity : this->entities)
+      entity->cancelTasks();
+
     this->entityTracker.clear();
     this->entities.clear();
   }

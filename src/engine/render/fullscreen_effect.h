@@ -62,6 +62,7 @@ struct EffectInputDesc {
 };
 
 struct FullscreenEffectPassDesc {
+  // 为空时使用引擎内置的全屏顶点着色器。
   std::string vertexPath;
   std::string fragmentPath;
   std::vector<EffectInputDesc> inputs;

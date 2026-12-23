@@ -2,6 +2,12 @@
 
 #include "engine/math/vec.h"
 
+#include <vector>
+
+namespace celeste::entity {
+class Entity2D;
+}
+
 namespace celeste::physics {
 class Body2D;
 }
@@ -18,6 +24,17 @@ public:
 
   // 仅影响渲染的抖动偏移，不改变逻辑位置。
   virtual math::Vec2 getShakeOffset() const { return {}; }
+
+  void addAttached(entity::Entity2D &entity) {
+    this->attached.push_back(&entity);
+  }
+
+  const std::vector<entity::Entity2D *> &getAttached() const {
+    return this->attached;
+  }
+
+private:
+  std::vector<entity::Entity2D *> attached;
 };
 
 } // namespace celeste::game

@@ -63,13 +63,14 @@ public:
     if (!out.handle || out.width <= 0 || out.height <= 0)
       return;
 
-    rhi::ClearDesc clear;
-    clear.color = true;
-    clear.r = framePacket.clearColor.x;
-    clear.g = framePacket.clearColor.y;
-    clear.b = framePacket.clearColor.z;
-    clear.a = 1.0f;
-    commandList.beginRenderTarget(out.handle, clear);
+    rhi::RenderPassDesc passDesc;
+    passDesc.target = out.handle;
+    passDesc.colorLoad = rhi::LoadOp::Clear;
+    passDesc.colorStore = rhi::StoreOp::Store;
+    passDesc.colorClear = rhi::ClearColor{
+        framePacket.clearColor.x, framePacket.clearColor.y,
+        framePacket.clearColor.z, 1.0f};
+    commandList.beginRenderPass(passDesc);
 
     for (const PresentLayer &layer : this->presentLayers) {
       if (!layer.color || layer.targetWidth <= 0 || layer.targetHeight <= 0)
@@ -91,8 +92,9 @@ public:
           1.0f - (sourceRect.y + sourceRect.height) * invHeight;
 
       this->renderer2D->recordTargetRegion(
-          commandList, source, destination, u0, v0, u1, v1, out.width,
-          out.height, this->frameSlot, rhi::BlendMode::PremultipliedAlpha);
+          commandList, context.getDescriptorSets(), source, destination, u0, v0,
+          u1, v1, out.width, out.height, this->frameSlot,
+          rhi::BlendMode::PremultipliedAlpha);
     }
 
     const PixelRect outputRect{
@@ -120,11 +122,12 @@ public:
       const CanvasRenderContext renderContext = makeCanvasRenderContext(
           layer.view, destination, layer.viewport.pixelSnap);
       this->renderer2D->recordDisplayList(
-          commandList, *this->resourceManager, layer.displayList,
+          commandList, context.getDescriptorSets(), *this->resourceManager,
+          layer.displayList,
           renderContext, out.width, out.height, this->frameSlot);
     }
 
-    commandList.endRenderTarget();
+    commandList.endRenderPass();
   }
 };
 

@@ -24,6 +24,7 @@ class CommandList;
 
 namespace celeste::render {
 
+class DescriptorSetArena;
 class RenderResourceManager;
 
 struct CanvasRenderContext {
@@ -64,6 +65,7 @@ private:
     bool silhouette = false;
     ClipState clip;
     rhi::PipelineHandle customPipeline;
+    rhi::DescriptorSetLayoutHandle setLayout;
     std::array<float, 4> materialParams{};
   };
 
@@ -96,12 +98,18 @@ private:
   std::vector<std::uint32_t> indices;
   std::vector<Batch2D> batches;
 
-  rhi::PipelineHandle getCustomMaterialPipeline(
+  struct CustomPipelineBinding {
+    rhi::PipelineHandle pipeline;
+    rhi::DescriptorSetLayoutHandle setLayout;
+  };
+
+  CustomPipelineBinding getCustomMaterialPipeline(
       const std::string &vertexPath, const std::string &fragmentPath,
       BlendMode blendMode);
 
   void resetBatchState();
   void flushBatchChunk(rhi::CommandList &commandList,
+                       DescriptorSetArena &descriptorSets,
                        rhi::BufferHandle vertexBuffer,
                        rhi::BufferHandle indexBuffer, BlendMode blendMode,
                        int targetWidth, int targetHeight);
@@ -114,12 +122,14 @@ public:
   void destroy();
 
   void recordDisplayList(rhi::CommandList &commandList,
+                         DescriptorSetArena &descriptorSets,
                          const RenderResourceManager &resources,
                          const CanvasDisplayList &list,
                          const CanvasRenderContext &context, int targetWidth,
                          int targetHeight, std::uint32_t frameSlot);
 
   void recordTargetRegion(rhi::CommandList &commandList,
+                          DescriptorSetArena &descriptorSets,
                           const RenderTargetRef &target,
                           const PixelRect &destination, float u0, float v0,
                           float u1, float v1, int targetWidth, int targetHeight,

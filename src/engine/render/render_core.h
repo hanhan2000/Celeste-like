@@ -2,11 +2,13 @@
 
 #include "engine/render/frame_renderer.h"
 #include "engine/render/render_command.h"
+#include "engine/render/render_config.h"
 #include "engine/render/render_constants.h"
 #include "engine/render/render_resource_manager.h"
 #include "engine/render/render_target_pool.h"
 #include "engine/rhi/types.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -27,9 +29,14 @@ namespace celeste::render {
 
 class RenderCore {
 private:
-  struct InFlightFrame {
+  struct FrameSlot {
+    std::unique_ptr<rhi::CommandList> commandList;
     rhi::FenceHandle fence;
+  };
+
+  struct InFlightFrame {
     std::uint64_t serial = 0;
+    std::uint32_t slot = 0;
   };
 
   struct DeferredDelete {
@@ -37,10 +44,11 @@ private:
     std::function<void(RenderCore &)> execute;
   };
 
-  window::Window *window = nullptr;
   rhi::RenderDevice *device = nullptr;
   rhi::SwapChainHandle swapChain;
-  std::unique_ptr<rhi::CommandList> commandList;
+  std::array<FrameSlot, MAX_FRAMES_IN_FLIGHT> frameSlots{};
+  std::uint32_t swapChainWidth = 0;
+  std::uint32_t swapChainHeight = 0;
 
   RenderResourceManager resources;
   RenderTargetPool targetPool;
@@ -66,8 +74,8 @@ public:
   RenderCore(const RenderCore &) = delete;
   RenderCore &operator=(const RenderCore &) = delete;
 
-  bool initialize(window::Window &window, const std::string &assetRoot,
-                  int width, int height);
+  bool initialize(window::Window &window, const RenderConfig &renderConfig,
+                  const std::string &assetRoot, int width, int height);
   void shutdown();
 
   void applyResourceCommand(RenderCommand &command);

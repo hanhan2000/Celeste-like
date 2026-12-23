@@ -4,24 +4,15 @@
 #include "engine/event/event_manager.h"
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
-#include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
-#include "game/entity/checkpoint.h"
-#include "game/entity/decorator/decorator.h"
-#include "game/entity/npc00_granny.h"
-#include "game/entity/obstacle/obstacle.h"
 #include "game/entity/obstacle/platform.h"
-#include "game/entity/obstacle/spikes.h"
-#include "game/entity/player.h"
-#include "game/entity/vehicle/car.h"
+#include "game/entity/player/player.h"
 #include "game/event/room_activated.h"
 #include "game/map/level_loader.h"
 #include "game/map/trigger.h"
-#include "game/physics_layers.h"
 #include "game/render/render_layer.h"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <utility>
 
@@ -39,101 +30,10 @@ constexpr float CAMERA_OFFSET_Y_INTERVAL = 32.0f;
 constexpr int LEGACY_LEVEL_HEIGHT = 184;
 constexpr int NORMALIZED_LEVEL_HEIGHT = 180;
 
-struct WorldCell {
-  bool covered = false;
-  char tile = '0';
-};
-
-WorldCell findWorldCell(const LevelAsset &asset,
-                        const std::vector<const LevelAsset *> &neighbors,
-                        int worldCol, int worldRow) {
-  const float cellX = static_cast<float>(worldCol) * 8.0f;
-  const float cellY = static_cast<float>(worldRow) * 8.0f;
-  WorldCell result;
-
-  auto check = [&](const LevelAsset &source) {
-    if (cellX < static_cast<float>(source.getX()) ||
-        cellX >= static_cast<float>(source.getX() + source.getWidth()) ||
-        cellY < static_cast<float>(source.getY()) ||
-        cellY >= static_cast<float>(source.getY() + source.getHeight()))
-      return false;
-
-    result.covered = true;
-
-    const int col =
-        static_cast<int>((cellX - static_cast<float>(source.getX())) / 8.0f);
-    const int row =
-        static_cast<int>((cellY - static_cast<float>(source.getY())) / 8.0f);
-    const char tile = source.getCell(col, row);
-    if (tile == '0')
-      return false;
-
-    result.tile = tile;
-    return true;
-  };
-
-  if (check(asset))
-    return result;
-
-  for (const LevelAsset *neighbor : neighbors)
-    if (check(*neighbor))
-      return result;
-
-  return result;
-}
-
-bool isWorldCellSolid(const LevelAsset &asset,
-                      const std::vector<const LevelAsset *> &neighbors,
-                      int worldCol, int worldRow) {
-  const WorldCell cell = findWorldCell(asset, neighbors, worldCol, worldRow);
-
-  // 没被任何房间覆盖的格子是空气，房间边界不在这里建模
-  return cell.covered && cell.tile != '0';
-}
-
-struct StaticRect {
-  Vec2 topLeft;
-  Vec2 size;
-};
-
-std::vector<StaticRect>
-buildStaticShapes(const LevelAsset &asset,
-                  const std::vector<const LevelAsset *> &neighbors) {
-  std::vector<StaticRect> shapes;
-
-  int left = asset.getX() / 8;
-  int top = asset.getY() / 8;
-  int right = (asset.getX() + asset.getWidth()) / 8;
-  int bottom = (asset.getY() + asset.getHeight()) / 8;
-
-  for (const LevelAsset *neighbor : neighbors) {
-    if (neighbor == nullptr)
-      continue;
-
-    left = std::min(left, neighbor->getX() / 8);
-    top = std::min(top, neighbor->getY() / 8);
-    right = std::max(right, (neighbor->getX() + neighbor->getWidth()) / 8);
-    bottom = std::max(bottom, (neighbor->getY() + neighbor->getHeight()) / 8);
-  }
-
-  for (int row = top; row < bottom; row++) {
-    for (int col = left; col < right; col++) {
-      if (!isWorldCellSolid(asset, neighbors, col, row))
-        continue;
-
-      shapes.push_back(
-          {{static_cast<float>(col) * 8.0f, static_cast<float>(row) * 8.0f},
-           {8.0f, 8.0f}});
-    }
-  }
-
-  return shapes;
-}
-
 } // namespace
 
 Room::Room(const LevelAsset &asset, Scene &scene)
-    : asset(asset), scene(scene) {
+    : asset(asset), scene(scene), terrain(asset) {
   this->cameraOffset = {asset.getCameraOffsetX() * CAMERA_OFFSET_X_INTERVAL,
                         asset.getCameraOffsetY() * CAMERA_OFFSET_Y_INTERVAL};
   this->updateRespawnPoint(
@@ -179,20 +79,34 @@ void Room::clipEntity(entity::Entity2D &entity) {
                      static_cast<float>(this->asset.getHeight()));
 }
 
+void Room::schedule(entity::Entity2D &entity) {
+  RoomEntity *roomEntity = dynamic_cast<RoomEntity *>(&entity);
+  if (roomEntity == nullptr)
+    return;
+
+  const auto phase = static_cast<std::size_t>(roomEntity->getRoomPhase());
+  this->scheduled[phase].push_back({&entity, roomEntity});
+}
+
+void Room::unschedule(entity::Entity2D &entity) {
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled) {
+    const auto it =
+        std::find_if(bucket.begin(), bucket.end(),
+                     [&entity](const ScheduledEntity &entry) {
+                       return entry.entity == &entity;
+                     });
+    if (it == bucket.end())
+      continue;
+
+    bucket.erase(it);
+    return;
+  }
+}
+
 void Room::activateEntities() {
-  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
-
-  for (Car *car : this->getEntities<Car>())
-    car->activate(world);
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->attach(world);
-
-  for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
-    checkpoint->onRoomActivated(this->asset.getName());
-
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->activate(world);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomActivate(*this);
 
   event::EventManager *events =
       this->scene.getService<event::EventManager>();
@@ -201,30 +115,17 @@ void Room::activateEntities() {
 }
 
 void Room::deactivateEntities() {
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->deactivate();
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->detach();
-
-  for (Car *car : this->getEntities<Car>())
-    car->deactivate();
+  for (auto bucket = this->scheduled.rbegin();
+       bucket != this->scheduled.rend(); ++bucket)
+    for (const ScheduledEntity &entry : *bucket)
+      entry.roomEntity->onRoomDeactivate();
 }
 
 void Room::activate() {
   if (this->active)
     return;
 
-  this->terrainBody.clearColliders();
-  this->terrainBody.setMode(BodyMode::Static);
-  this->terrainBody.getFilter() = CollisionFilter{LayerWorld, 0xFFFFFFFFu};
-  this->terrainBody.setTransform(Transform2D{});
-
-  for (const StaticRect &rect :
-       buildStaticShapes(this->asset, this->terrainNeighbors))
-    this->terrainBody.addBoxColliderFromTopLeft(rect.size, rect.topLeft);
-
-  this->terrainBody.attach(this->scene.getPhysicsSpace().getWorld2D());
+  this->terrain.activate(this->scene);
   this->cameraOffset = {this->asset.getCameraOffsetX() * CAMERA_OFFSET_X_INTERVAL,
                         this->asset.getCameraOffsetY() * CAMERA_OFFSET_Y_INTERVAL};
   this->active = true;
@@ -240,7 +141,7 @@ void Room::deactivate() {
   if (this->entitiesLoaded)
     this->deactivateEntities();
 
-  this->terrainBody.detach();
+  this->terrain.deactivate();
   this->active = false;
 }
 
@@ -262,6 +163,8 @@ void Room::unloadEntities() {
   this->pendingDespawns.clear();
   std::vector<entity::Entity2D *> loaded = std::move(this->entities);
   this->entities.clear();
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    bucket.clear();
   this->triggers.clear();
   this->entitiesLoaded = false;
 
@@ -296,6 +199,7 @@ void Room::flushDespawns() {
         continue;
 
       this->entities.erase(it);
+      this->unschedule(*entity);
       this->scene.destroyEntity(*entity);
     }
   }
@@ -308,16 +212,16 @@ void Room::despawn(entity::Entity2D &entity) {
     return;
 
   if (Platform *platform = dynamic_cast<Platform *>(&entity)) {
-    for (Spikes *spikes : this->getEntities<Spikes>())
-      if (spikes->isAttachedTo(*platform))
-        this->despawn(*spikes);
+    const std::vector<entity::Entity2D *> attached = platform->getAttached();
+    for (entity::Entity2D *dependent : attached)
+      this->despawn(*dependent);
   }
 
   this->pendingDespawns.push_back(&entity);
 }
 
 void Room::addTerrainNeighbor(const LevelAsset &neighbor) {
-  this->terrainNeighbors.push_back(&neighbor);
+  this->terrain.addNeighbor(neighbor);
 }
 
 void Room::addTrigger(std::unique_ptr<Trigger> trigger) {
@@ -328,30 +232,15 @@ void Room::addTrigger(std::unique_ptr<Trigger> trigger) {
 }
 
 bool Room::isSolid(int col, int row) const {
-  if (col < 0 || row < 0 || col >= this->asset.getCols() ||
-      row >= this->asset.getRows())
-    return false;
-
-  return this->asset.getCell(col, row) != '0';
+  return this->terrain.isSolid(col, row);
 }
 
 bool Room::isSolidAt(int worldX, int worldY) const {
-  return isWorldCellSolid(
-      this->asset, this->terrainNeighbors,
-      static_cast<int>(std::floor(static_cast<float>(worldX) / 8.0f)),
-      static_cast<int>(std::floor(static_cast<float>(worldY) / 8.0f)));
+  return this->terrain.isSolidAt(worldX, worldY);
 }
 
 SurfaceType Room::getSurfaceAt(const Vec2 &point) const {
-  const WorldCell cell =
-      findWorldCell(this->asset, this->terrainNeighbors,
-                    static_cast<int>(std::floor(point.getX() / 8.0f)),
-                    static_cast<int>(std::floor(point.getY() / 8.0f)));
-
-  if (!cell.covered || cell.tile == '0')
-    return SurfaceType::None;
-
-  return surfaceFromTile(cell.tile);
+  return this->terrain.getSurfaceAt(point);
 }
 
 SurfaceType Room::getStepSurface(const Vec2 &foot, float halfWidth) const {
@@ -363,7 +252,7 @@ SurfaceType Room::getStepSurface(const Vec2 &foot, float halfWidth) const {
   };
 
   for (const Vec2 &point : points) {
-    const SurfaceType surface = this->getSurfaceAt(point);
+    const SurfaceType surface = this->terrain.getSurfaceAt(point);
     if (surface != SurfaceType::None)
       return surface;
   }
@@ -386,29 +275,17 @@ void Room::update(float dt, Player &player) {
     for (const std::unique_ptr<Trigger> &trigger : this->triggers)
       trigger->update(player);
 
-  for (Car *car : this->getEntities<Car>())
-    car->update(dt);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled) {
+    // 记录快照数量，更新期间同阶段新生成的实体本帧不参与更新。
+    const std::size_t count = bucket.size();
+    for (std::size_t i = 0; i < count; i++) {
+      ScheduledEntity &entry = bucket[i];
+      if (this->isPendingDespawn(*entry.entity))
+        continue;
 
-  for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
-    if (this->isPendingDespawn(*obstacle))
-      continue;
-
-    if (!player.isDead())
-      obstacle->checkTrigger(player);
-    obstacle->update(dt);
+      entry.roomEntity->onRoomUpdate(dt, player);
+    }
   }
-
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->update(dt);
-
-  for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
-    npc->update(dt);
-
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->update(dt);
-
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->update(dt);
 
   this->levelPainter.update(dt);
   this->flushDespawns();
@@ -418,16 +295,15 @@ void Room::updateVisuals(float dt) {
   if (!this->active)
     return;
 
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->updateVisuals(dt);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomVisualUpdate(dt);
 }
 
 void Room::present(float alpha) {
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->present(alpha);
-
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->present(alpha);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomPresent(alpha);
 }
 
 void Room::setVisible(bool visible) {

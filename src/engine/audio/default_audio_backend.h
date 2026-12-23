@@ -39,6 +39,8 @@ public:
   void fadeOut(AudioHandle handle, float fadeOutSeconds) override;
   void pause(AudioHandle handle) override;
   void resume(AudioHandle handle) override;
+  void pauseGroup(AudioGroup group) override;
+  void resumeGroup(AudioGroup group) override;
 
   void setVolume(AudioHandle handle, float volume) override;
   void setPitch(AudioHandle handle, float pitch) override;

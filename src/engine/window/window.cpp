@@ -155,14 +155,14 @@ struct Window::Impl {
   bool glfwInitialized = false;
 };
 
-Window::Window(int width, int height, std::string title)
-    : impl(std::make_unique<Impl>()), width(width), height(height),
-      title(std::move(title)) {}
+Window::Window(WindowDesc desc)
+    : impl(std::make_unique<Impl>()), desc(std::move(desc)) {}
 
 Window::~Window() { this->destroy(); }
 
 bool Window::initialize(ServiceHost &) {
-  return this->createWindow(this->width, this->height, this->title);
+  return this->createWindow(this->desc.width, this->desc.height,
+                            this->desc.title);
 }
 
 void Window::shutdown() { this->destroy(); }
@@ -177,9 +177,11 @@ bool Window::createWindow(int width, int height, const std::string &title) {
 
   this->impl->glfwInitialized = true;
 
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-  glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-  glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  if (this->desc.graphicsApi == GraphicsApi::OpenGL) {
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+  }
 
   this->impl->handle =
       glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr);
@@ -192,8 +194,6 @@ bool Window::createWindow(int width, int height, const std::string &title) {
     this->destroy();
     return false;
   }
-
-  glfwMakeContextCurrent(this->impl->handle);
 
   return true;
 }
@@ -227,18 +227,6 @@ void Window::destroy() {
 }
 
 void *Window::getNativeHandle() const { return this->impl->handle; }
-
-bool Window::makeContextCurrent() {
-  if (this->impl->handle == nullptr)
-    return false;
-
-  glfwMakeContextCurrent(this->impl->handle);
-  return true;
-}
-
-void Window::releaseContext() {
-  glfwMakeContextCurrent(nullptr);
-}
 
 bool Window::isKeyPressed(KeyCode key) const {
   if (this->impl->handle == nullptr)

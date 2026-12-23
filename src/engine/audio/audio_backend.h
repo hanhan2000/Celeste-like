@@ -25,6 +25,8 @@ public:
   virtual void fadeOut(AudioHandle handle, float fadeOutSeconds) = 0;
   virtual void pause(AudioHandle handle) = 0;
   virtual void resume(AudioHandle handle) = 0;
+  virtual void pauseGroup(AudioGroup group) = 0;
+  virtual void resumeGroup(AudioGroup group) = 0;
 
   virtual void setVolume(AudioHandle handle, float volume) = 0;
   virtual void setPitch(AudioHandle handle, float pitch) = 0;

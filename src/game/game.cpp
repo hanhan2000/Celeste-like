@@ -16,7 +16,7 @@
 #include "game/render/game_renderers.h"
 #include "game/render/lighting/lighting_feature.h"
 #include "game/save/save_manager.h"
-#include "game/overworld/overworld_scene.h"
+#include "game/scene/overworld/overworld_scene.h"
 
 #include <cstdio>
 #include <cstdlib>

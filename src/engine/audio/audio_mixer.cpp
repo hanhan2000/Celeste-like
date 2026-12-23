@@ -40,6 +40,7 @@ struct VoiceSlot {
   std::atomic<float> lowPassCutoff{0.0f};
 
   std::shared_ptr<const AudioBuffer> buffer;
+  AudioGroup group = AudioGroup::Gameplay;
 
   std::uint32_t generation = 0;
 
@@ -56,6 +57,10 @@ struct VoiceSlot {
 AudioHandle makeHandle(std::size_t slotIndex, std::uint32_t generation) {
   return (static_cast<std::uint64_t>(generation) << 32) |
          static_cast<std::uint64_t>(slotIndex + 1);
+}
+
+std::uint32_t groupMask(AudioGroup group) {
+  return 1u << static_cast<std::uint32_t>(group);
 }
 
 void beginEnvelopeFade(VoiceEnvelope &envelope, double target, double seconds,
@@ -99,7 +104,7 @@ void releaseVoice(VoiceSlot &slot) {
 }
 
 void mixVoice(VoiceSlot &slot, const AudioOutputConfig &config, float *output,
-              std::uint32_t frameCount) {
+              std::uint32_t frameCount, std::uint32_t pausedGroups) {
   const VoiceState state = slot.state.load(std::memory_order_acquire);
   if (state == VoiceState::Free)
     return;
@@ -147,7 +152,8 @@ void mixVoice(VoiceSlot &slot, const AudioOutputConfig &config, float *output,
     return;
   }
 
-  if (slot.paused.load(std::memory_order_acquire)) {
+  if (slot.paused.load(std::memory_order_acquire) ||
+      (pausedGroups & groupMask(slot.group)) != 0) {
     advanceEnvelope(slot.envelope, frameCount);
 
     if (slot.envelope.remaining == 0 && slot.envelope.stopAfter)
@@ -248,6 +254,7 @@ struct AudioMixer::Impl {
   AudioOutputConfig config;
   std::unique_ptr<VoiceSlot[]> voices;
   std::atomic<float> masterVolume{1.0f};
+  std::atomic<std::uint32_t> pausedGroups{0};
   std::uint32_t nextGeneration = 1;
 
   explicit Impl(const AudioOutputConfig &config)
@@ -303,6 +310,7 @@ AudioHandle AudioMixer::play(std::shared_ptr<const AudioBuffer> buffer,
       slot.generation = this->impl->nextGeneration++;
 
     slot.buffer = std::move(buffer);
+    slot.group = options.group;
     slot.cursor = 0.0;
     slot.fadeInSeconds =
         std::isfinite(options.fadeInSeconds)
@@ -369,6 +377,16 @@ void AudioMixer::resume(AudioHandle handle) {
   slot->paused.store(false, std::memory_order_release);
 }
 
+void AudioMixer::pauseGroup(AudioGroup group) {
+  this->impl->pausedGroups.fetch_or(groupMask(group),
+                                    std::memory_order_release);
+}
+
+void AudioMixer::resumeGroup(AudioGroup group) {
+  this->impl->pausedGroups.fetch_and(~groupMask(group),
+                                     std::memory_order_release);
+}
+
 void AudioMixer::setVolume(AudioHandle handle, float volume) {
   VoiceSlot *slot = this->impl->find(handle);
   if (slot == nullptr)
@@ -411,8 +429,7 @@ bool AudioMixer::isPlaying(AudioHandle handle) const {
   if (slot == nullptr)
     return false;
 
-  if (slot->stopRequested.load(std::memory_order_acquire) ||
-      slot->paused.load(std::memory_order_acquire))
+  if (slot->stopRequested.load(std::memory_order_acquire))
     return false;
 
   const VoiceState state = slot->state.load(std::memory_order_acquire);
@@ -435,8 +452,11 @@ void AudioMixer::render(float *output, std::uint32_t frameCount) {
 
   std::fill(output, output + sampleCount, 0.0f);
 
+  const std::uint32_t pausedGroups =
+      this->impl->pausedGroups.load(std::memory_order_acquire);
   for (std::size_t i = 0; i < MAX_VOICES; i++)
-    mixVoice(this->impl->voices[i], this->impl->config, output, frameCount);
+    mixVoice(this->impl->voices[i], this->impl->config, output, frameCount,
+             pausedGroups);
 
   const float master =
       this->impl->masterVolume.load(std::memory_order_relaxed);
@@ -447,6 +467,7 @@ void AudioMixer::render(float *output, std::uint32_t frameCount) {
 
 void AudioMixer::clear() {
   this->impl->voices = std::make_unique<VoiceSlot[]>(MAX_VOICES);
+  this->impl->pausedGroups.store(0, std::memory_order_release);
 }
 
 } // namespace celeste::audio

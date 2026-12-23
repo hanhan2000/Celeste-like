@@ -11,10 +11,16 @@ namespace celeste::script {
 class Task;
 class TaskAwaiter;
 
+enum class TaskPhase {
+  Frame,
+  Fixed,
+};
+
 class Awaiter {
 public:
   virtual ~Awaiter() = default;
   virtual bool tick(float dt) = 0;
+  virtual TaskPhase getPhase() const { return TaskPhase::Frame; }
 };
 
 struct TaskPromise {
@@ -68,6 +74,14 @@ public:
 
   bool isDone() const { return this->handle == nullptr || this->handle.done(); }
 
+  TaskPhase getPhase() const {
+    if (this->handle == nullptr || this->handle.done())
+      return TaskPhase::Frame;
+
+    Awaiter *waiter = this->handle.promise().waiter;
+    return waiter != nullptr ? waiter->getPhase() : TaskPhase::Frame;
+  }
+
   void cancel() { this->destroy(); }
 
   TaskAwaiter operator co_await() &&;
@@ -108,6 +122,8 @@ public:
   void await_resume() noexcept {}
 
   bool tick(float dt) override { return this->task.update(dt); }
+
+  TaskPhase getPhase() const override { return this->task.getPhase(); }
 };
 
 inline TaskAwaiter Task::operator co_await() && {
@@ -117,9 +133,11 @@ inline TaskAwaiter Task::operator co_await() && {
 class DelayAwaiter : public Awaiter {
 private:
   float remaining;
+  TaskPhase phase;
 
 public:
-  explicit DelayAwaiter(float seconds) : remaining(std::max(seconds, 0.0f)) {}
+  explicit DelayAwaiter(float seconds, TaskPhase phase = TaskPhase::Frame)
+      : remaining(std::max(seconds, 0.0f)), phase(phase) {}
 
   bool await_ready() const noexcept { return this->remaining <= 0.0f; }
 
@@ -133,9 +151,15 @@ public:
     this->remaining -= dt;
     return this->remaining <= 0.0f;
   }
+
+  TaskPhase getPhase() const override { return this->phase; }
 };
 
 inline DelayAwaiter wait(float seconds) { return DelayAwaiter(seconds); }
+
+inline DelayAwaiter waitFixed(float seconds) {
+  return DelayAwaiter(seconds, TaskPhase::Fixed);
+}
 
 class NextFrameAwaiter : public Awaiter {
 public:
@@ -152,13 +176,32 @@ public:
 
 inline NextFrameAwaiter nextFrame() { return NextFrameAwaiter{}; }
 
+class NextFixedAwaiter : public Awaiter {
+public:
+  bool await_ready() const noexcept { return false; }
+
+  void await_suspend(std::coroutine_handle<TaskPromise> handle) noexcept {
+    handle.promise().waiter = this;
+  }
+
+  void await_resume() const noexcept {}
+
+  bool tick(float) override { return true; }
+
+  TaskPhase getPhase() const override { return TaskPhase::Fixed; }
+};
+
+inline NextFixedAwaiter nextFixed() { return NextFixedAwaiter{}; }
+
 class WaitUntilAwaiter : public Awaiter {
 private:
   std::function<bool()> predicate;
+  TaskPhase phase;
 
 public:
-  explicit WaitUntilAwaiter(std::function<bool()> predicate)
-      : predicate(std::move(predicate)) {}
+  explicit WaitUntilAwaiter(std::function<bool()> predicate,
+                            TaskPhase phase = TaskPhase::Frame)
+      : predicate(std::move(predicate)), phase(phase) {}
 
   bool await_ready() const {
     return this->predicate == nullptr || this->predicate();
@@ -173,10 +216,16 @@ public:
   bool tick(float) override {
     return this->predicate == nullptr || this->predicate();
   }
+
+  TaskPhase getPhase() const override { return this->phase; }
 };
 
 inline WaitUntilAwaiter waitUntil(std::function<bool()> predicate) {
   return WaitUntilAwaiter(std::move(predicate));
+}
+
+inline WaitUntilAwaiter waitUntilFixed(std::function<bool()> predicate) {
+  return WaitUntilAwaiter(std::move(predicate), TaskPhase::Fixed);
 }
 
 } // namespace celeste::script

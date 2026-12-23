@@ -8,7 +8,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/audio/sfx.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/crumble_block_dust.h"
 #include "game/map/room.h"
 #include "game/physics_layers.h"
@@ -477,8 +477,6 @@ void CrumbleBlock::update(float dt) {
     break;
   }
 }
-
-void CrumbleBlock::present(float) {}
 
 void CrumbleBlock::draw(Canvas2D &canvas) {
   const Vec2 origin = this->body->getPosition();

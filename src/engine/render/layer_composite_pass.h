@@ -13,6 +13,8 @@ class CommandList;
 
 namespace celeste::render {
 
+class DescriptorSetArena;
+
 // 把层的预乘 alpha 结果合成到当前 View 画面。
 class LayerCompositePass {
 private:
@@ -31,8 +33,9 @@ public:
   bool create(rhi::RenderDevice &device, const std::string &assetRoot);
   void destroy();
 
-  void record(rhi::CommandList &commandList, const RenderTargetRef &base,
-              const RenderTargetRef &layer,
+  void record(rhi::CommandList &commandList,
+              DescriptorSetArena &descriptorSets,
+              const RenderTargetRef &base, const RenderTargetRef &layer,
               const RenderTargetRef &target) const;
 };
 

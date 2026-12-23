@@ -1,5 +1,6 @@
 #pragma once
 
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/render/fullscreen_effect_runner.h"
 #include "engine/render/render_graph.h"
 #include "engine/render/render_pipeline.h"
@@ -7,6 +8,7 @@
 #include "engine/render/renderer3d.h"
 #include "engine/render/view_renderer.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -29,6 +31,7 @@ private:
   Renderer3D renderer3D;
   FullscreenEffectRunner fullscreenEffects;
   ViewRendererRegistry viewRenderers;
+  std::array<DescriptorSetArena, MAX_FRAMES_IN_FLIGHT> descriptorSets{};
   RenderGraph graph;
   std::unique_ptr<RenderPipeline> defaultPipeline;
   std::unordered_map<std::uint32_t, std::unique_ptr<RenderPipeline>>

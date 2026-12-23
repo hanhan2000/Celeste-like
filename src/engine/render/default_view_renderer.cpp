@@ -70,15 +70,17 @@ public:
     const RenderTargetRef &target = context.getTarget(this->target);
     rhi::CommandList &commandList = context.getCommandList();
 
-    rhi::ClearDesc clear;
-    clear.color = true;
+    rhi::RenderPassDesc passDesc;
+    passDesc.target = target.handle;
+    passDesc.colorLoad = rhi::LoadOp::Clear;
+    passDesc.colorStore = rhi::StoreOp::Store;
     // 组目标按预乘 alpha 保存。
-    clear.r = background.x * background.w;
-    clear.g = background.y * background.w;
-    clear.b = background.z * background.w;
-    clear.a = background.w;
-    commandList.beginRenderTarget(target.handle, clear);
-    commandList.endRenderTarget();
+    passDesc.colorClear = rhi::ClearColor{background.x * background.w,
+                                          background.y * background.w,
+                                          background.z * background.w,
+                                          background.w};
+    commandList.beginRenderPass(passDesc);
+    commandList.endRenderPass();
   }
 };
 
@@ -102,6 +104,7 @@ public:
 
   void execute(RenderPassContext &context) override {
     this->renderer3D->recordShadowPass(context.getCommandList(),
+                                       context.getDescriptorSets(),
                                        *this->frame,
                                        context.getTarget(this->target));
   }
@@ -137,7 +140,7 @@ public:
     const RenderTargetRef *shadowTarget =
         this->shadow ? &context.getTarget(this->shadow) : nullptr;
     this->renderer3D->recordForwardPass(
-        context.getCommandList(), *this->frame,
+        context.getCommandList(), context.getDescriptorSets(), *this->frame,
         context.getTarget(this->scene), shadowTarget, *this->resourceManager);
   }
 };
@@ -164,6 +167,7 @@ public:
 
   void execute(RenderPassContext &context) override {
     this->blurPass->record(context.getCommandList(),
+                           context.getDescriptorSets(),
                            context.getTarget(this->source),
                            context.getTarget(this->target),
                            this->horizontal);
@@ -212,7 +216,8 @@ public:
     const RenderTargetRef *glow =
         this->glow ? &context.getTarget(this->glow) : nullptr;
     this->compositePass->record(
-        context.getCommandList(), context.getTarget(this->target),
+        context.getCommandList(), context.getDescriptorSets(),
+        context.getTarget(this->target),
         &context.getTarget(this->scene), nullptr, glow,
         math::Vec3{background.x, background.y, background.z},
         layer.postProcess);
@@ -259,13 +264,12 @@ public:
     const RenderTargetRef &target = context.getTarget(this->target);
     rhi::CommandList &commandList = context.getCommandList();
 
-    rhi::ClearDesc clear;
-    clear.color = true;
-    clear.r = 0.0f;
-    clear.g = 0.0f;
-    clear.b = 0.0f;
-    clear.a = 0.0f;
-    commandList.beginRenderTarget(target.handle, clear);
+    rhi::RenderPassDesc passDesc;
+    passDesc.target = target.handle;
+    passDesc.colorLoad = rhi::LoadOp::Clear;
+    passDesc.colorStore = rhi::StoreOp::Store;
+    passDesc.colorClear = rhi::ClearColor{0.0f, 0.0f, 0.0f, 0.0f};
+    commandList.beginRenderPass(passDesc);
 
     const PixelRect baseRect{
         0.0f, 0.0f, static_cast<float>(this->raster.baseWidth),
@@ -277,9 +281,10 @@ public:
         makeCanvasRenderContext(this->raster.rasterView, baseRect, false);
     renderContext.clipRect = targetRect;
     this->renderer2D->recordDisplayList(
-        commandList, *this->resourceManager, layer.canvas, renderContext,
+        commandList, context.getDescriptorSets(),
+        *this->resourceManager, layer.canvas, renderContext,
         this->raster.targetWidth, this->raster.targetHeight, this->frameSlot);
-    commandList.endRenderTarget();
+    commandList.endRenderPass();
   }
 };
 
@@ -314,7 +319,8 @@ public:
     const ViewLayerPacket &layer =
         view.groups[this->groupIndex].layers[this->layerIndex];
     this->distortionPass->recordDisplacement(
-        context.getCommandList(), context.getTarget(this->target),
+        context.getCommandList(), context.getDescriptorSets(),
+        context.getTarget(this->target),
         this->raster.rasterView, this->raster.pixelSize,
         layer.postProcess.distortionBursts);
   }
@@ -345,7 +351,8 @@ public:
 
   void execute(RenderPassContext &context) override {
     this->distortionPass->recordDistort(
-        context.getCommandList(), context.getTarget(this->scene),
+        context.getCommandList(), context.getDescriptorSets(),
+        context.getTarget(this->scene),
         context.getTarget(this->displacement), context.getTarget(this->target));
   }
 };
@@ -375,6 +382,7 @@ public:
 
   void execute(RenderPassContext &context) override {
     this->compositePass->record(context.getCommandList(),
+                                context.getDescriptorSets(),
                                 context.getTarget(this->base),
                                 context.getTarget(this->layer),
                                 context.getTarget(this->target));

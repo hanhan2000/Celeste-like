@@ -19,6 +19,8 @@ Scene::Scene(render::ViewportConfig uiViewport, int uiLayoutView) {
   this->addRenderLayer();
 }
 
+Scene::~Scene() { this->taskRunner.clear(); }
+
 ProcessMode Scene::resolveProcessMode(ProcessMode mode) const {
   return celeste::scene::resolveProcessMode(mode, this->processMode);
 }
@@ -31,6 +33,7 @@ void Scene::updateFixed(double fixedDt) {
   this->onFixedUpdate(fixedDt);
   this->physicsSpace.step(static_cast<float>(fixedDt));
   this->onPostFixedUpdate(fixedDt);
+  this->taskRunner.updateFixed(static_cast<float>(fixedDt));
 }
 
 void Scene::updateFrame(const core::FrameInfo &frame) {
@@ -44,6 +47,9 @@ void Scene::updateFrame(const core::FrameInfo &frame) {
 
   if (this->layers != nullptr)
     this->layers->update(frame.realDelta, paused, mode);
+
+  if (allowsProcess(mode, paused))
+    this->taskRunner.updateFrame(frame.realDelta);
 }
 
 void Scene::buildFrame(const core::FrameInfo &frame,

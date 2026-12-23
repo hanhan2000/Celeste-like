@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/audio/audio_backend.h"
+#include "engine/render/render_config.h"
 #include "engine/scene/scene_manager.h"
 #include "engine/service/service_host.h"
 
@@ -26,6 +27,8 @@ struct EngineConfig {
   int windowHeight = 600;
   std::string assetRoot;
   float fixedUpdateDelta = 1.0f / 60.0f;
+  rhi::Backend renderBackend = rhi::Backend::OpenGL;
+  bool vsync = true;
 
   audio::AudioBackendFactory audioBackendFactory;
 };

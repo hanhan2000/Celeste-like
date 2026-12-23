@@ -138,9 +138,8 @@ bool FullscreenEffect::create(asset::AssetManager &assetManager,
     }
 
     FullscreenEffectPassDesc pass = source;
-    const std::string vertexPath =
-        pass.vertexPath.empty() ? "shaders/post/quad.vert" : pass.vertexPath;
-    pass.vertexPath = assetManager.getPath(vertexPath);
+    if (!pass.vertexPath.empty())
+      pass.vertexPath = assetManager.getPath(pass.vertexPath);
     pass.fragmentPath = assetManager.getPath(pass.fragmentPath);
 
     for (const EffectInputDesc &input : pass.inputs) {

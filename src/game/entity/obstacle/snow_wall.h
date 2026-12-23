@@ -40,6 +40,8 @@ private:
 
   bool playerInTrigger(const physics::Body2D &body) const;
 
+  void startShaking();
+
   void startFalling();
 
 public:
@@ -55,11 +57,9 @@ public:
 
   void checkTrigger(Player &player) override;
 
-  void trigger() override;
-
   void update(float dt) override;
 
-  void present(float alpha);
+  void present(float alpha) override;
 
   void draw(render::Canvas2D &canvas) override;
 };

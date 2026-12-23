@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/script/task_runner.h"
+
 namespace celeste::scene {
 class Scene;
 }
@@ -9,6 +11,8 @@ namespace celeste::entity {
 class Entity {
 private:
   friend class scene::Scene;
+
+  script::TaskScope tasks;
 
 protected:
   scene::Scene *scene = nullptr;
@@ -27,6 +31,10 @@ public:
   virtual void onDetach() {}
 
   scene::Scene *getScene() const { return this->scene; }
+
+  script::TaskHandle startTask(script::Task task);
+
+  void cancelTasks();
 };
 
 } // namespace celeste::entity

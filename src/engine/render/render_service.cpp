@@ -10,8 +10,8 @@
 
 namespace celeste::render {
 
-RenderService::RenderService(std::string assetRoot)
-    : assetRoot(std::move(assetRoot)) {}
+RenderService::RenderService(std::string assetRoot, RenderConfig renderConfig)
+    : assetRoot(std::move(assetRoot)), renderConfig(renderConfig) {}
 
 RenderService::~RenderService() = default;
 
@@ -26,13 +26,10 @@ bool RenderService::initialize(service::ServiceHost &host) {
   this->lastFrameBufferWidth = width;
   this->lastFrameBufferHeight = height;
 
-  // GL context 交给 RenderThread 独占；主线程之后不再执行 GL。
-  window->releaseContext();
-
   this->renderThread = std::make_unique<RenderThread>();
-  if (!this->renderThread->start(*window, this->assetRoot, width, height)) {
+  if (!this->renderThread->start(*window, this->assetRoot, width, height,
+                                 this->renderConfig)) {
     this->renderThread.reset();
-    window->makeContextCurrent();
     return false;
   }
 

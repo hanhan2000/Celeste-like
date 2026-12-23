@@ -6,18 +6,18 @@
 #include "game/cutscene/cs01_ending.h"
 #include "game/cutscene/cutscene_runner.h"
 #include "game/dialogue/dialogue.h"
-#include "game/entity/bird_npc.h"
+#include "game/entity/npc/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
 #include "game/entity/decorator/bonfire.h"
-#include "game/entity/player.h"
-#include "game/entity/npc00_granny.h"
+#include "game/entity/player/player.h"
+#include "game/entity/npc/npc00_granny.h"
 #include "game/event/bird_ending_requested.h"
 #include "game/event/granny_talk_requested.h"
 #include "game/event/map_event_triggered.h"
 #include "game/map/room.h"
 #include "game/map/level.h"
 #include "game/render/camera_zoom.h"
-#include "game/scene/scene.h"
+#include "game/scene/game/game_scene.h"
 
 namespace celeste::game {
 
@@ -26,7 +26,7 @@ CutsceneDirector::CutsceneDirector(GameScene &scene, Dialogue &dialogue,
                                    input::InputRouter &input,
                                    event::EventManager &events)
     : scene(scene), dialogue(dialogue), camera(camera), time(time),
-      runner(std::make_unique<CutsceneRunner>(input)) {
+      runner(std::make_unique<CutsceneRunner>(input, scene.getTaskRunner())) {
   this->subscriptions.push_back(events.subscribe<GrannyTalkRequestedEvent>(
       [this](const GrannyTalkRequestedEvent &event) {
         this->onGrannyTalkRequested(event);
@@ -85,7 +85,7 @@ void CutsceneDirector::onMapEventTriggered(
                                    bonfire));
 }
 
-void CutsceneDirector::update(float dt) { this->runner->update(dt); }
+void CutsceneDirector::update() { this->runner->update(); }
 
 void CutsceneDirector::skip() { this->runner->skip(); }
 

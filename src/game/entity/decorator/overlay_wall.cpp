@@ -6,7 +6,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
 #include "game/audio/sfx.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/map/room.h"
 
 #include <algorithm>

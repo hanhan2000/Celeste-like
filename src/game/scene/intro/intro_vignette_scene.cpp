@@ -1,9 +1,5 @@
 #include "game/scene/intro/intro_vignette_scene.h"
 
-#if __has_include("game/scene/title/title_scene.h")
-#include "game/scene/title/title_scene.h"
-#endif
-
 #include "engine/asset/asset_scope.h"
 #include "engine/audio/audio_clip.h"
 #include "engine/audio/audio_manager.h"
@@ -23,13 +19,13 @@
 #include "game/audio/audio_tracks.h"
 #include "game/effect/hires_snow.h"
 #include "game/effect/title_overlay.h"
-#include "game/overworld/overworld_scene.h"
+#include "game/scene/overworld/overworld_scene.h"
 #include "game/save/save.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
-#include "game/scene/scene.h"
-#include "game/scene/ui_config.h"
-#include "game/scene/ui_draw.h"
+#include "game/scene/game/game_scene.h"
+#include "game/ui/ui_config.h"
+#include "game/ui/ui_draw.h"
 
 #include <algorithm>
 #include <array>
@@ -480,15 +476,6 @@ void IntroVignetteScene::requestScene(bool toGame) {
         std::fprintf(stderr, "保存进度失败\n");
     }
 
-#if __has_include("game/scene/title/title_scene.h")
-    // 兼容尚未合入的 Overworld 标题重构：独立标题场景存在时走旧布局。
-    const bool requested =
-        scenes.requestChange([prologueCompleted]() -> std::unique_ptr<scene::Scene> {
-          if (prologueCompleted)
-            return std::make_unique<OverworldScene>();
-          return std::make_unique<TitleScene>();
-        });
-#else
     // 原版 IntroVignette.ReturnToMap：序章已完成回章节选择，否则回标题。
     const bool requested =
         scenes.requestChange([prologueCompleted]() -> std::unique_ptr<scene::Scene> {
@@ -496,7 +483,6 @@ void IntroVignetteScene::requestScene(bool toGame) {
               prologueCompleted ? OverworldScene::StartStage::ChapterSelect
                                 : OverworldScene::StartStage::Title);
         });
-#endif
     if (requested)
       return;
   }

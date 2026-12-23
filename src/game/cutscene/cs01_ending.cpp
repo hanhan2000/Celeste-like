@@ -3,8 +3,8 @@
 #include "engine/script/task.h"
 #include "game/dialogue/dialogue.h"
 #include "game/entity/decorator/bonfire.h"
-#include "game/entity/player.h"
-#include "game/scene/scene.h"
+#include "game/entity/player/player.h"
+#include "game/scene/game/game_scene.h"
 
 namespace celeste::game {
 

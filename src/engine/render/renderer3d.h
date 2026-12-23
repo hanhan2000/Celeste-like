@@ -22,6 +22,7 @@ class CommandList;
 
 namespace celeste::render {
 
+class DescriptorSetArena;
 class RenderResourceManager;
 struct GpuMesh;
 struct GpuMaterial;
@@ -68,6 +69,8 @@ private:
   Shader shadowShader;
   rhi::PipelineHandle shadowPipeline;
   std::array<rhi::BufferHandle, MAX_FRAMES_IN_FLIGHT> frameUniformBuffers{};
+  rhi::TextureHandle fallbackTexture;
+  rhi::SamplerHandle fallbackSampler;
 
   bool computeLightSpace(FrameData &frame) const;
   void uploadFrameUniforms(rhi::CommandList &commandList,
@@ -84,10 +87,12 @@ public:
                     std::uint32_t frameSlot, FrameData &out) const;
 
   void recordShadowPass(rhi::CommandList &commandList,
+                        DescriptorSetArena &descriptorSets,
                         const FrameData &frame,
                         const RenderTargetRef &shadowTarget) const;
 
   void recordForwardPass(rhi::CommandList &commandList,
+                         DescriptorSetArena &descriptorSets,
                          const FrameData &frame,
                          const RenderTargetRef &target,
                          const RenderTargetRef *shadowTarget,

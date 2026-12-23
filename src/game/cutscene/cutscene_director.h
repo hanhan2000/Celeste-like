@@ -46,7 +46,7 @@ public:
   CutsceneDirector(const CutsceneDirector &) = delete;
   CutsceneDirector &operator=(const CutsceneDirector &) = delete;
 
-  void update(float dt);
+  void update();
   void skip();
   bool isPlaying() const;
 };

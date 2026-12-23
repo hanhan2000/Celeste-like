@@ -2,6 +2,7 @@
 
 #include "engine/entity/entity2d.h"
 #include "engine/math/vec.h"
+#include "game/map/room_entity.h"
 #include "game/physics/one_way_platform_interaction.h"
 
 #include <memory>
@@ -24,7 +25,7 @@ class Player;
 class TextureAtlas;
 struct EntityData;
 
-class Bridge : public entity::Entity2D {
+class Bridge : public entity::Entity2D, public RoomEntity {
 private:
   const Player *player = nullptr;
 
@@ -53,6 +54,16 @@ public:
          float gapEndX, float levelBottom, const TextureAtlas &atlas);
 
   static void spawn(Room &room, const EntityData &data);
+
+  RoomEntityPhase getRoomPhase() const override {
+    return RoomEntityPhase::Bridge;
+  }
+
+  void onRoomUpdate(float dt, Player &) override { this->update(dt); }
+
+  void onRoomActivate(Room &room) override;
+
+  void onRoomDeactivate() override;
 
   void activate(physics::PhysicsWorld2D &world);
 

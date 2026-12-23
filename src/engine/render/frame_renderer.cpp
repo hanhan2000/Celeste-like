@@ -19,6 +19,9 @@ bool FrameRenderer::create(rhi::RenderDevice &device,
   this->device = &device;
   this->assetRoot = assetRoot;
 
+  for (DescriptorSetArena &arena : this->descriptorSets)
+    arena.initialize(device);
+
   if (!this->renderer2D.create(device, assetRoot + "/shaders/component.vert",
                                assetRoot + "/shaders/component.frag",
                                assetRoot +
@@ -60,6 +63,9 @@ bool FrameRenderer::create(rhi::RenderDevice &device,
 
 void FrameRenderer::destroy() {
   this->activePipeline = nullptr;
+
+  for (DescriptorSetArena &arena : this->descriptorSets)
+    arena.reset();
 
   for (auto &entry : this->pipelines) {
     if (entry.second != nullptr)
@@ -156,7 +162,11 @@ void FrameRenderer::renderFrame(const RenderFramePacket &frame,
   if (this->activePipeline == nullptr)
     return;
 
-  this->graph.beginFrame(*this->device, targetPool, frameSerial);
+  DescriptorSetArena &descriptorSets =
+      this->descriptorSets[frameSlot % MAX_FRAMES_IN_FLIGHT];
+  descriptorSets.reset();
+  this->graph.beginFrame(*this->device, targetPool, frameSerial,
+                         &descriptorSets);
 
   const RenderGraph::TextureHandle outputHandle =
       this->graph.importTexture(output, RenderGraph::TextureDesc{

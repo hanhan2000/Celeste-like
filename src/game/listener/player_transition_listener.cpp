@@ -1,6 +1,6 @@
 #include "game/listener/player_transition_listener.h"
 
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/room_transition.h"
 
 namespace celeste::game {

@@ -10,7 +10,7 @@
 
 #include <cstdint>
 #include <memory>
-#include <vector>
+#include <unordered_map>
 
 namespace celeste::render {
 
@@ -45,9 +45,9 @@ struct GpuMaterial {
 class RenderResourceManager {
 private:
   rhi::RenderDevice *device = nullptr;
-  std::vector<GpuTexture> textures;
-  std::vector<GpuMesh> meshes;
-  std::vector<std::unique_ptr<GpuMaterial>> materials;
+  std::unordered_map<std::uint32_t, GpuTexture> textures;
+  std::unordered_map<std::uint32_t, GpuMesh> meshes;
+  std::unordered_map<std::uint32_t, std::unique_ptr<GpuMaterial>> materials;
 
   void destroyMaterial(GpuMaterial &material);
 

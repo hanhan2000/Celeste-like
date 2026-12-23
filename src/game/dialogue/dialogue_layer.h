@@ -6,7 +6,7 @@
 #include "game/dialogue/dialogue.h"
 #include "game/dialogue/portrait_player.h"
 
-#include "engine/script/task.h"
+#include "engine/script/task_runner.h"
 #include "engine/scene/scene_layer.h"
 
 #include <cstddef>
@@ -45,7 +45,9 @@ private:
 
   std::size_t index = 0;
   const Page *visiblePage = nullptr;
-  script::Task triggerTask;
+  script::TaskScope tasks;
+  script::TaskHandle triggerTask;
+  script::TaskRunner *taskRunner = nullptr;
   bool triggerRunning = false;
   bool boxVisible = false;
   bool done = false;
@@ -79,6 +81,7 @@ private:
 
 public:
   DialogueLayer(DialogueScript script, DialogueTriggerHandler onTrigger);
+  ~DialogueLayer() override;
 
   bool isDone() const { return this->done; }
 

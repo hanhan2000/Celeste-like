@@ -2,7 +2,7 @@
 
 #include "engine/event/event_manager.h"
 #include "engine/input/input_router.h"
-#include "engine/script/task.h"
+#include "engine/script/task_runner.h"
 
 #include <optional>
 #include <vector>
@@ -26,8 +26,10 @@ private:
   effect::ScreenEffects &screenEffects;
   input::InputRouter &inputRouter;
   Level &level;
+  script::TaskRunner &taskRunner;
 
-  script::Task task;
+  script::TaskScope tasks;
+  script::TaskHandle task;
   std::optional<input::InputRouter::Barrier> inputBarrier;
   std::vector<event::EventManager::Subscription> subscriptions;
 
@@ -36,11 +38,11 @@ private:
 public:
   PlayerDeathTransitionListener(asset::AssetScope &assets,
                                 effect::ScreenEffects &screenEffects,
-                                input::InputRouter &inputRouter, Level &level);
+                                input::InputRouter &inputRouter, Level &level,
+                                script::TaskRunner &taskRunner);
+  ~PlayerDeathTransitionListener();
 
   void subscribe(event::EventManager &events);
-
-  void update(float dt);
 };
 
 } // namespace celeste::game

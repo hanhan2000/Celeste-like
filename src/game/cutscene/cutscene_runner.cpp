@@ -4,8 +4,9 @@
 
 namespace celeste::game {
 
-CutsceneRunner::CutsceneRunner(input::InputRouter &inputRouter)
-    : inputRouter(inputRouter) {}
+CutsceneRunner::CutsceneRunner(input::InputRouter &inputRouter,
+                               script::TaskRunner &taskRunner)
+    : inputRouter(inputRouter), taskRunner(taskRunner) {}
 
 CutsceneRunner::~CutsceneRunner() {
   this->finish(true);
@@ -17,10 +18,11 @@ bool CutsceneRunner::play(std::unique_ptr<script::Script> script) {
 
   auto active = std::make_unique<Active>();
   active->script = std::move(script);
-  active->task = active->script->run();
   active->inputBarrier.emplace(this->inputRouter.barrier());
-  this->skipRequested = false;
   this->active = std::move(active);
+  this->active->task =
+      this->taskRunner.start(this->active->script->run());
+  this->skipRequested = false;
   return true;
 }
 
@@ -31,7 +33,7 @@ void CutsceneRunner::skip() {
   this->skipRequested = true;
 }
 
-void CutsceneRunner::update(float dt) {
+void CutsceneRunner::update() {
   if (this->active == nullptr)
     return;
 
@@ -41,15 +43,7 @@ void CutsceneRunner::update(float dt) {
     return;
   }
 
-  const bool finished = this->active->task.update(dt);
-
-  if (this->skipRequested) {
-    this->skipRequested = false;
-    this->finish(true);
-    return;
-  }
-
-  if (finished)
+  if (this->active->task.isDone())
     this->finish(false);
 }
 

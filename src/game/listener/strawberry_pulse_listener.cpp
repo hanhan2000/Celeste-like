@@ -1,6 +1,6 @@
 #include "game/listener/strawberry_pulse_listener.h"
 
-#include "engine/render/post_process.h"
+#include "game/effect/strawberry_pulse.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_respawn.h"
 #include "game/event/strawberry_pulse.h"
@@ -8,15 +8,9 @@
 namespace celeste::game {
 
 using namespace celeste::event;
-using namespace celeste::render;
 
-namespace {
-
-constexpr float STRAWBERRY_PULSE_DURATION = 0.6f;
-constexpr float STRAWBERRY_PULSE_RADIUS_FROM = 4.0f;
-constexpr float STRAWBERRY_PULSE_RADIUS_TO = 28.0f;
-
-} // namespace
+StrawberryPulseListener::StrawberryPulseListener(StrawberryPulse &effect)
+    : effect(effect) {}
 
 void StrawberryPulseListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
@@ -35,24 +29,15 @@ void StrawberryPulseListener::subscribe(EventManager &events) {
 
 void StrawberryPulseListener::onStrawberryPulse(
     const StrawberryPulseEvent &event) {
-  this->bursts.add(event.getPosition(), STRAWBERRY_PULSE_DURATION,
-                   STRAWBERRY_PULSE_RADIUS_FROM,
-                   STRAWBERRY_PULSE_RADIUS_TO, event.getAlpha());
+  this->effect.play(event.getPosition(), event.getAlpha());
 }
 
 void StrawberryPulseListener::onPlayerDead(const PlayerDeadEvent &) {
-  this->bursts.clear();
+  this->effect.clear();
 }
 
 void StrawberryPulseListener::onPlayerRespawn(const PlayerRespawnEvent &) {
-  this->bursts.clear();
-}
-
-void StrawberryPulseListener::update(float dt) { this->bursts.update(dt); }
-
-void StrawberryPulseListener::appendBursts(
-    std::vector<ScreenDistortionBurst> &out) const {
-  this->bursts.appendBursts(out);
+  this->effect.clear();
 }
 
 } // namespace celeste::game

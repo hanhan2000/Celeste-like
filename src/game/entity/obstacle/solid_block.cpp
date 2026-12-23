@@ -4,7 +4,7 @@
 #include "engine/physics/body2d.h"
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/physics_layers.h"
 #include "game/render/depth.h"
 

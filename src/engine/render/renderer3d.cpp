@@ -1,6 +1,7 @@
 #include "engine/render/renderer3d.h"
 
 #include "engine/render/mesh_data.h"
+#include "engine/render/descriptor_set_arena.h"
 #include "engine/render/render_resource_manager.h"
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
@@ -38,8 +39,16 @@ bool Renderer3D::create(rhi::RenderDevice &device,
   this->device = &device;
 
   ShaderLayout shadowLayout;
-  shadowLayout.uniformBuffers = {{"Frame", 1}};
-  shadowLayout.pushConstantSize = 128;
+  shadowLayout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("Frame", 0, rhi::DescriptorType::UniformBuffer,
+                        rhi::ShaderStageMask::AllGraphics),
+  }});
+  shadowLayout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   if (!this->shadowShader.load(device, assetRoot + "/shaders/3d/shadow.vert",
                                assetRoot + "/shaders/3d/shadow.frag",
                                shadowLayout)) {
@@ -49,22 +58,36 @@ bool Renderer3D::create(rhi::RenderDevice &device,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = this->shadowShader.getHandle();
+  pipelineDesc.layout = this->shadowShader.getLayout();
   pipelineDesc.vertexLayout = meshVertexLayout();
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.blend = rhi::BlendMode::None;
   pipelineDesc.cull = rhi::CullMode::Back;
   pipelineDesc.depthTest = true;
   pipelineDesc.depthWrite = true;
-  pipelineDesc.hasColor = false;
-  pipelineDesc.hasDepth = true;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA16F;
+  pipelineDesc.target.hasColor = false;
+  pipelineDesc.target.hasDepth = true;
+  pipelineDesc.target.depthFormat = rhi::TextureFormat::Depth24;
   this->shadowPipeline = device.createPipeline(pipelineDesc);
 
-  const rhi::BufferDesc frameDesc{sizeof(FrameUniforms),
-                                  rhi::BufferUsage::Uniform, true};
+  rhi::BufferDesc frameDesc;
+  frameDesc.size = sizeof(FrameUniforms);
+  frameDesc.usage = rhi::BufferUsage::Uniform;
+  frameDesc.memory = rhi::MemoryAccess::HostVisible;
   for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
     this->frameUniformBuffers[i] = device.createBuffer(frameDesc, nullptr);
   }
+
+  const std::uint32_t whitePixel = 0xFFFFFFFFu;
+  rhi::TextureDesc fallbackDesc;
+  fallbackDesc.width = 1;
+  fallbackDesc.height = 1;
+  fallbackDesc.format = rhi::TextureFormat::RGBA8;
+  fallbackDesc.usage = rhi::TextureUsage::Sampled;
+  this->fallbackTexture = device.createTexture(fallbackDesc, &whitePixel);
+
+  rhi::SamplerDesc fallbackSamplerDesc;
+  this->fallbackSampler = device.createSampler(fallbackSamplerDesc);
 
   if (!this->shadowPipeline) {
     this->destroy();
@@ -75,6 +98,10 @@ bool Renderer3D::create(rhi::RenderDevice &device,
       this->destroy();
       return false;
     }
+  }
+  if (!this->fallbackTexture || !this->fallbackSampler) {
+    this->destroy();
+    return false;
   }
 
   return true;
@@ -89,11 +116,17 @@ void Renderer3D::destroy() {
         this->device->destroyBuffer(this->frameUniformBuffers[i]);
       this->frameUniformBuffers[i] = {};
     }
+    if (this->fallbackTexture)
+      this->device->destroyTexture(this->fallbackTexture);
+    if (this->fallbackSampler)
+      this->device->destroySampler(this->fallbackSampler);
   }
 
   this->shadowShader.destroy();
   this->device = nullptr;
   this->shadowPipeline = {};
+  this->fallbackTexture = {};
+  this->fallbackSampler = {};
 }
 
 bool Renderer3D::computeLightSpace(FrameData &frame) const {
@@ -235,25 +268,43 @@ void Renderer3D::drawMesh(rhi::CommandList &commandList,
       .model = item.model,
       .normalMatrix = toNormalMatrix4(item.normal),
   };
-  commandList.setPushConstants(&push, sizeof(push));
-  commandList.bindVertexBuffer(item.mesh->vertexBuffer);
+  commandList.pushConstants(rhi::ShaderStageMask::AllGraphics, 0, &push,
+                            sizeof(push));
+  commandList.bindVertexBuffer(0, item.mesh->vertexBuffer);
   commandList.bindIndexBuffer(item.mesh->indexBuffer);
   commandList.drawIndexed(item.mesh->indexCount);
 }
 
 void Renderer3D::recordShadowPass(rhi::CommandList &commandList,
+                                  DescriptorSetArena &descriptorSets,
                                   const FrameData &frame,
                                   const RenderTargetRef &shadowTarget) const {
   if (!this->shadowPipeline || !shadowTarget.handle)
     return;
 
-  rhi::ClearDesc clear;
-  clear.depth = true;
-  commandList.beginRenderTarget(shadowTarget.handle, clear);
+  rhi::RenderPassDesc passDesc;
+  passDesc.target = shadowTarget.handle;
+  passDesc.colorLoad = rhi::LoadOp::Load;
+  passDesc.depthLoad = rhi::LoadOp::Clear;
+  passDesc.depthStore = rhi::StoreOp::Store;
+  passDesc.depthClear = 1.0f;
+  commandList.beginRenderPass(passDesc);
   commandList.bindPipeline(this->shadowPipeline);
   this->uploadFrameUniforms(commandList, frame);
   const std::size_t slot = frame.frameSlot % MAX_FRAMES_IN_FLIGHT;
-  commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
+
+  rhi::DescriptorSetDesc frameSetDesc;
+  frameSetDesc.layout = this->shadowShader.getDescriptorSetLayout(0);
+  frameSetDesc.entries.push_back(
+      rhi::DescriptorSetEntry{0, rhi::BufferBinding{
+                                      this->frameUniformBuffers[slot], 0, 0}});
+  const rhi::DescriptorSetHandle frameSet =
+      descriptorSets.create(frameSetDesc);
+  if (!frameSet) {
+    commandList.endRenderPass();
+    return;
+  }
+  commandList.bindDescriptorSet(0, frameSet);
 
   for (const DrawItem &item : frame.items) {
     if (item.mesh == nullptr || item.material == nullptr)
@@ -263,33 +314,36 @@ void Renderer3D::recordShadowPass(rhi::CommandList &commandList,
     this->drawMesh(commandList, item);
   }
 
-  commandList.endRenderTarget();
+  commandList.endRenderPass();
 }
 
 void Renderer3D::recordForwardPass(
-    rhi::CommandList &commandList, const FrameData &frame,
+    rhi::CommandList &commandList, DescriptorSetArena &descriptorSets,
+    const FrameData &frame,
     const RenderTargetRef &target, const RenderTargetRef *shadowTarget,
     const RenderResourceManager &resources) const {
   if (!target.handle || !target.colorTexture)
     return;
 
-  rhi::ClearDesc clear;
-  clear.color = true;
-  clear.r = frame.background.x;
-  clear.g = frame.background.y;
-  clear.b = frame.background.z;
-  clear.a = 1.0f;
-  clear.depth = true;
-
-  commandList.beginRenderTarget(target.handle, clear);
+  rhi::RenderPassDesc passDesc;
+  passDesc.target = target.handle;
+  passDesc.colorLoad = rhi::LoadOp::Clear;
+  passDesc.colorStore = rhi::StoreOp::Store;
+  passDesc.colorClear = rhi::ClearColor{
+      frame.background.x, frame.background.y, frame.background.z, 1.0f};
+  passDesc.depthLoad = rhi::LoadOp::Clear;
+  passDesc.depthStore = rhi::StoreOp::Store;
+  passDesc.depthClear = 1.0f;
+  commandList.beginRenderPass(passDesc);
   this->uploadFrameUniforms(commandList, frame);
 
   const std::size_t slot = frame.frameSlot % MAX_FRAMES_IN_FLIGHT;
-  commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
+  rhi::TextureHandle shadowTexture = this->fallbackTexture;
+  rhi::SamplerHandle shadowSampler = this->fallbackSampler;
   if (frame.shadowEnabled && shadowTarget != nullptr &&
       shadowTarget->depthTexture) {
-    commandList.bindTexture(1, shadowTarget->depthTexture);
-    commandList.bindSampler(1, shadowTarget->sampler);
+    shadowTexture = shadowTarget->depthTexture;
+    shadowSampler = shadowTarget->sampler;
   }
 
   std::vector<const DrawItem *> opaque;
@@ -316,36 +370,66 @@ void Renderer3D::recordForwardPass(
       });
 
   const GpuMaterial *currentMaterial = nullptr;
-  auto bindMaterial = [&](const GpuMaterial &material) {
+  auto bindMaterial = [&](const GpuMaterial &material) -> bool {
     if (currentMaterial == &material)
-      return;
+      return true;
 
-    currentMaterial = &material;
     commandList.bindPipeline(material.pipeline);
-    commandList.bindUniformBuffer(2, material.uniformBuffer);
-    commandList.bindSampler(0, material.sampler);
+
+    rhi::DescriptorSetDesc frameSetDesc;
+    frameSetDesc.layout = material.shader.getDescriptorSetLayout(0);
+    frameSetDesc.entries.push_back(
+        rhi::DescriptorSetEntry{0, rhi::BufferBinding{
+                                        this->frameUniformBuffers[slot], 0, 0}});
+    frameSetDesc.entries.push_back(
+        rhi::DescriptorSetEntry{1, rhi::TextureSamplerBinding{
+                                        shadowTexture, shadowSampler}});
+    const rhi::DescriptorSetHandle frameSet =
+        descriptorSets.create(frameSetDesc);
+    if (!frameSet)
+      return false;
+
+    rhi::TextureHandle baseColorTexture = this->fallbackTexture;
+    rhi::SamplerHandle baseColorSampler = material.sampler
+                                              ? material.sampler
+                                              : this->fallbackSampler;
     if (material.baseColorTexture) {
       const GpuTexture *texture =
           resources.getTexture(material.baseColorTexture);
-      commandList.bindTexture(
-          0, texture != nullptr ? texture->texture : rhi::TextureHandle{});
-    } else {
-      commandList.bindTexture(0, rhi::TextureHandle{});
+      if (texture != nullptr) {
+        baseColorTexture = texture->texture;
+        baseColorSampler = material.sampler;
+      }
     }
-    commandList.bindUniformBuffer(1, this->frameUniformBuffers[slot]);
+
+    rhi::DescriptorSetDesc materialSetDesc;
+    materialSetDesc.layout = material.shader.getDescriptorSetLayout(1);
+    materialSetDesc.entries.push_back(rhi::DescriptorSetEntry{
+        0, rhi::BufferBinding{material.uniformBuffer, 0, 0}});
+    materialSetDesc.entries.push_back(rhi::DescriptorSetEntry{
+        1, rhi::TextureSamplerBinding{baseColorTexture, baseColorSampler}});
+    const rhi::DescriptorSetHandle materialSet =
+        descriptorSets.create(materialSetDesc);
+    if (!materialSet)
+      return false;
+
+    commandList.bindDescriptorSet(0, frameSet);
+    commandList.bindDescriptorSet(1, materialSet);
+    currentMaterial = &material;
+    return true;
   };
 
   for (const DrawItem *item : opaque) {
-    bindMaterial(*item->material);
-    this->drawMesh(commandList, *item);
+    if (bindMaterial(*item->material))
+      this->drawMesh(commandList, *item);
   }
 
   for (const DrawItem *item : transparent) {
-    bindMaterial(*item->material);
-    this->drawMesh(commandList, *item);
+    if (bindMaterial(*item->material))
+      this->drawMesh(commandList, *item);
   }
 
-  commandList.endRenderTarget();
+  commandList.endRenderPass();
 }
 
 } // namespace celeste::render

@@ -9,7 +9,7 @@
 #include "game/asset/texture_atlas.h"
 #include "game/audio/sfx.h"
 #include "game/entity/collectible/heart_gem.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/player_dash.h"
 #include "game/event/set_session_flag_requested.h"
 #include "game/map/room.h"

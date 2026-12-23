@@ -19,9 +19,25 @@ struct MaterialUniforms {
 
 ShaderLayout materialShaderLayout() {
   ShaderLayout layout;
-  layout.uniformBuffers = {{"Frame", 1}, {"Material", 2}};
-  layout.textures = {{"uBaseColorTexture", 0}, {"uShadowMap", 1}};
-  layout.pushConstantSize = 128;
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("Frame", 0, rhi::DescriptorType::UniformBuffer,
+                        rhi::ShaderStageMask::AllGraphics),
+      descriptorBinding("uShadowMap", 1, rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.sets.push_back(ShaderSetLayout{{
+      descriptorBinding("Material", 0, rhi::DescriptorType::UniformBuffer,
+                        rhi::ShaderStageMask::Fragment),
+      descriptorBinding("uBaseColorTexture", 1,
+                        rhi::DescriptorType::SampledTexture,
+                        rhi::ShaderStageMask::Fragment),
+  }});
+  layout.pushConstants = rhi::PushConstantRangeDesc{
+      .blockName = "PushConstants",
+      .stages = rhi::ShaderStageMask::AllGraphics,
+      .offset = 0,
+      .size = 128,
+  };
   return layout;
 }
 
@@ -41,13 +57,15 @@ void RenderResourceManager::initialize(rhi::RenderDevice &device) {
 }
 
 void RenderResourceManager::shutdown() {
-  for (auto &material : this->materials) {
+  for (auto &entry : this->materials) {
+    std::unique_ptr<GpuMaterial> &material = entry.second;
     if (material != nullptr && material->valid)
       this->destroyMaterial(*material);
   }
   this->materials.clear();
 
-  for (GpuMesh &mesh : this->meshes) {
+  for (auto &entry : this->meshes) {
+    GpuMesh &mesh = entry.second;
     if (!mesh.valid || this->device == nullptr)
       continue;
     if (mesh.indexBuffer)
@@ -57,7 +75,8 @@ void RenderResourceManager::shutdown() {
   }
   this->meshes.clear();
 
-  for (GpuTexture &texture : this->textures) {
+  for (auto &entry : this->textures) {
+    GpuTexture &texture = entry.second;
     if (!texture.valid || this->device == nullptr)
       continue;
     if (texture.sampler)
@@ -76,24 +95,14 @@ void RenderResourceManager::createTexture(TextureResourceId id,
   if (this->device == nullptr || !id)
     return;
 
-  if (id.id >= this->textures.size())
-    this->textures.resize(id.id + 1);
+  this->destroyTexture(id);
 
-  GpuTexture &slot = this->textures[id.id];
-  if (slot.valid) {
-    if (slot.sampler)
-      this->device->destroySampler(slot.sampler);
-    if (slot.texture)
-      this->device->destroyTexture(slot.texture);
-    slot = GpuTexture{};
-  }
-
+  GpuTexture slot;
   rhi::TextureDesc desc;
   desc.width = upload.width;
   desc.height = upload.height;
   desc.format = upload.format;
-  desc.sampled = true;
-  desc.renderTarget = false;
+  desc.usage = rhi::TextureUsage::Sampled;
 
   const void *pixels =
       upload.pixels.empty() ? nullptr : upload.pixels.data();
@@ -111,35 +120,40 @@ void RenderResourceManager::createTexture(TextureResourceId id,
   slot.width = upload.width;
   slot.height = upload.height;
   slot.valid = true;
+  this->textures.insert_or_assign(id.id, slot);
 }
 
 void RenderResourceManager::updateTextureSampler(
     TextureResourceId id, const rhi::SamplerDesc &sampler) {
-  if (this->device == nullptr || id.id >= this->textures.size())
+  if (this->device == nullptr || !id)
     return;
 
-  GpuTexture &slot = this->textures[id.id];
-  if (!slot.valid)
+  const auto found = this->textures.find(id.id);
+  if (found == this->textures.end() || !found->second.valid)
     return;
 
+  GpuTexture &slot = found->second;
   if (slot.sampler)
     this->device->destroySampler(slot.sampler);
   slot.sampler = this->device->createSampler(sampler);
 }
 
 void RenderResourceManager::destroyTexture(TextureResourceId id) {
-  if (id.id >= this->textures.size())
+  if (this->device == nullptr || !id)
     return;
 
-  GpuTexture &slot = this->textures[id.id];
-  if (!slot.valid || this->device == nullptr)
+  const auto found = this->textures.find(id.id);
+  if (found == this->textures.end())
     return;
 
-  if (slot.sampler)
-    this->device->destroySampler(slot.sampler);
-  if (slot.texture)
-    this->device->destroyTexture(slot.texture);
-  slot = GpuTexture{};
+  GpuTexture &slot = found->second;
+  if (slot.valid) {
+    if (slot.sampler)
+      this->device->destroySampler(slot.sampler);
+    if (slot.texture)
+      this->device->destroyTexture(slot.texture);
+  }
+  this->textures.erase(found);
 }
 
 void RenderResourceManager::createMesh(MeshResourceId id,
@@ -147,28 +161,20 @@ void RenderResourceManager::createMesh(MeshResourceId id,
   if (this->device == nullptr || !id)
     return;
 
-  if (id.id >= this->meshes.size())
-    this->meshes.resize(id.id + 1);
+  this->destroyMesh(id);
 
-  GpuMesh &slot = this->meshes[id.id];
-  if (slot.valid) {
-    if (slot.indexBuffer)
-      this->device->destroyBuffer(slot.indexBuffer);
-    if (slot.vertexBuffer)
-      this->device->destroyBuffer(slot.vertexBuffer);
-    slot = GpuMesh{};
-  }
-
+  GpuMesh slot;
   if (data.vertices.empty() || data.indices.empty())
     return;
 
-  const rhi::BufferDesc vertexDesc{
-      data.vertices.size() * sizeof(Vertex3D), rhi::BufferUsage::Vertex, false};
+  rhi::BufferDesc vertexDesc;
+  vertexDesc.size = data.vertices.size() * sizeof(Vertex3D);
+  vertexDesc.usage = rhi::BufferUsage::Vertex;
   slot.vertexBuffer =
       this->device->createBuffer(vertexDesc, data.vertices.data());
-  const rhi::BufferDesc indexDesc{
-      data.indices.size() * sizeof(std::uint32_t), rhi::BufferUsage::Index,
-      false};
+  rhi::BufferDesc indexDesc;
+  indexDesc.size = data.indices.size() * sizeof(std::uint32_t);
+  indexDesc.usage = rhi::BufferUsage::Index;
   slot.indexBuffer =
       this->device->createBuffer(indexDesc, data.indices.data());
   if (!slot.vertexBuffer || !slot.indexBuffer) {
@@ -184,21 +190,25 @@ void RenderResourceManager::createMesh(MeshResourceId id,
   slot.boundsMin = data.boundsMin;
   slot.boundsMax = data.boundsMax;
   slot.valid = true;
+  this->meshes.insert_or_assign(id.id, slot);
 }
 
 void RenderResourceManager::destroyMesh(MeshResourceId id) {
-  if (id.id >= this->meshes.size())
+  if (this->device == nullptr || !id)
     return;
 
-  GpuMesh &slot = this->meshes[id.id];
-  if (!slot.valid || this->device == nullptr)
+  const auto found = this->meshes.find(id.id);
+  if (found == this->meshes.end())
     return;
 
-  if (slot.indexBuffer)
-    this->device->destroyBuffer(slot.indexBuffer);
-  if (slot.vertexBuffer)
-    this->device->destroyBuffer(slot.vertexBuffer);
-  slot = GpuMesh{};
+  GpuMesh &slot = found->second;
+  if (slot.valid) {
+    if (slot.indexBuffer)
+      this->device->destroyBuffer(slot.indexBuffer);
+    if (slot.vertexBuffer)
+      this->device->destroyBuffer(slot.vertexBuffer);
+  }
+  this->meshes.erase(found);
 }
 
 void RenderResourceManager::destroyMaterial(GpuMaterial &material) {
@@ -223,11 +233,7 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   if (this->device == nullptr || !id)
     return;
 
-  if (id.id >= this->materials.size())
-    this->materials.resize(id.id + 1);
-
-  if (this->materials[id.id] != nullptr)
-    this->materials[id.id].reset();
+  this->destroyMaterial(id);
 
   auto material = std::make_unique<GpuMaterial>();
   if (!material->shader.load(*this->device, desc.vertexShaderPath,
@@ -249,8 +255,9 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   uniforms.flags[2] = desc.textureSRGB ? 1 : 0;
   uniforms.flags[3] = 0;
 
-  const rhi::BufferDesc bufferDesc{sizeof(MaterialUniforms),
-                                   rhi::BufferUsage::Uniform, false};
+  rhi::BufferDesc bufferDesc;
+  bufferDesc.size = sizeof(MaterialUniforms);
+  bufferDesc.usage = rhi::BufferUsage::Uniform;
   material->uniformBuffer =
       this->device->createBuffer(bufferDesc, &uniforms);
 
@@ -265,6 +272,7 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
 
   rhi::PipelineDesc pipelineDesc;
   pipelineDesc.shader = material->shader.getHandle();
+  pipelineDesc.layout = material->shader.getLayout();
   pipelineDesc.vertexLayout = meshVertexLayout();
   pipelineDesc.topology = rhi::PrimitiveTopology::Triangles;
   pipelineDesc.blend =
@@ -272,9 +280,10 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   pipelineDesc.cull = toRHICullMode(desc.renderState.cull);
   pipelineDesc.depthTest = desc.renderState.depthTest;
   pipelineDesc.depthWrite = desc.renderState.depthWrite;
-  pipelineDesc.colorFormat = rhi::TextureFormat::RGBA16F;
-  pipelineDesc.hasColor = true;
-  pipelineDesc.hasDepth = true;
+  pipelineDesc.target.hasColor = true;
+  pipelineDesc.target.colorFormat = rhi::TextureFormat::RGBA16F;
+  pipelineDesc.target.hasDepth = true;
+  pipelineDesc.target.depthFormat = rhi::TextureFormat::Depth24;
   material->pipeline = this->device->createPipeline(pipelineDesc);
 
   if (!material->uniformBuffer || !material->sampler || !material->pipeline) {
@@ -283,48 +292,53 @@ void RenderResourceManager::createMaterial(MaterialResourceId id,
   }
 
   material->valid = true;
-  this->materials[id.id] = std::move(material);
+  this->materials.insert_or_assign(id.id, std::move(material));
 }
 
 void RenderResourceManager::destroyMaterial(MaterialResourceId id) {
-  if (id.id >= this->materials.size())
+  if (!id)
     return;
 
-  auto &slot = this->materials[id.id];
-  if (slot == nullptr)
+  const auto found = this->materials.find(id.id);
+  if (found == this->materials.end())
     return;
 
-  if (slot->valid)
-    this->destroyMaterial(*slot);
-  slot.reset();
+  if (found->second != nullptr && found->second->valid)
+    this->destroyMaterial(*found->second);
+  this->materials.erase(found);
 }
 
 const GpuTexture *
 RenderResourceManager::getTexture(TextureResourceId id) const {
-  if (!id || id.id >= this->textures.size())
+  if (!id)
     return nullptr;
 
-  const GpuTexture &texture = this->textures[id.id];
-  return texture.valid ? &texture : nullptr;
+  const auto found = this->textures.find(id.id);
+  return found != this->textures.end() && found->second.valid
+             ? &found->second
+             : nullptr;
 }
 
 const GpuMesh *RenderResourceManager::getMesh(MeshResourceId id) const {
-  if (!id || id.id >= this->meshes.size())
+  if (!id)
     return nullptr;
 
-  const GpuMesh &mesh = this->meshes[id.id];
-  return mesh.valid ? &mesh : nullptr;
+  const auto found = this->meshes.find(id.id);
+  return found != this->meshes.end() && found->second.valid
+             ? &found->second
+             : nullptr;
 }
 
 const GpuMaterial *
 RenderResourceManager::getMaterial(MaterialResourceId id) const {
-  if (!id || id.id >= this->materials.size())
+  if (!id)
     return nullptr;
 
-  const auto &material = this->materials[id.id];
-  if (material == nullptr || !material->valid)
+  const auto found = this->materials.find(id.id);
+  if (found == this->materials.end() || found->second == nullptr ||
+      !found->second->valid)
     return nullptr;
-  return material.get();
+  return found->second.get();
 }
 
 } // namespace celeste::render

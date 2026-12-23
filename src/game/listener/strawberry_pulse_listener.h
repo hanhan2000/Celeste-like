@@ -1,7 +1,6 @@
 #pragma once
 
 #include "engine/event/event_manager.h"
-#include "game/effect/displacement_bursts.h"
 
 #include <vector>
 
@@ -9,11 +8,12 @@ namespace celeste::game {
 
 class PlayerDeadEvent;
 class PlayerRespawnEvent;
+class StrawberryPulse;
 class StrawberryPulseEvent;
 
 class StrawberryPulseListener {
 private:
-  DisplacementBursts bursts;
+  StrawberryPulse &effect;
 
   std::vector<event::EventManager::Subscription> subscriptions;
 
@@ -22,11 +22,9 @@ private:
   void onPlayerRespawn(const PlayerRespawnEvent &event);
 
 public:
+  explicit StrawberryPulseListener(StrawberryPulse &effect);
+
   void subscribe(event::EventManager &events);
-
-  void update(float dt);
-
-  void appendBursts(std::vector<render::ScreenDistortionBurst> &out) const;
 };
 
 } // namespace celeste::game

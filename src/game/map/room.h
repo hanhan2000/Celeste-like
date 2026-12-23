@@ -1,12 +1,14 @@
 #pragma once
 
 #include "engine/entity/entity2d.h"
-#include "engine/physics/body2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
+#include "game/map/room_entity.h"
+#include "game/map/room_terrain.h"
 #include "game/map/surface.h"
 #include "game/render/level_painter.h"
 
+#include <array>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -19,22 +21,28 @@ class Trigger;
 
 class Room {
 private:
+  struct ScheduledEntity {
+    entity::Entity2D *entity;
+    RoomEntity *roomEntity;
+  };
+
   const LevelAsset &asset;
 
   scene::Scene &scene;
+
+  RoomTerrain terrain;
 
   LevelPainter levelPainter;
   std::unique_ptr<LevelPainterLayer> backgroundPainter;
   std::unique_ptr<LevelPainterLayer> foregroundPainter;
 
-  std::vector<const LevelAsset *> terrainNeighbors;
-
   std::vector<entity::Entity2D *> entities;
+  std::array<std::vector<ScheduledEntity>,
+             static_cast<std::size_t>(RoomEntityPhase::Count)>
+      scheduled;
   // 在本帧实体更新结束后统一销毁，避免打断正在进行的实体遍历
   std::vector<entity::Entity2D *> pendingDespawns;
   std::vector<std::unique_ptr<Trigger>> triggers;
-
-  physics::Body2D terrainBody;
 
   math::Vec2 respawnPoint;
   math::Vec2 cameraOffset;
@@ -45,6 +53,10 @@ private:
   bool entitiesLoaded = false;
 
   void clipEntity(entity::Entity2D &entity);
+
+  void schedule(entity::Entity2D &entity);
+
+  void unschedule(entity::Entity2D &entity);
 
   bool isPendingDespawn(const entity::Entity2D &entity) const;
 
@@ -65,6 +77,7 @@ public:
 
     this->clipEntity(entity);
     this->entities.push_back(&entity);
+    this->schedule(entity);
 
     return entity;
   }
