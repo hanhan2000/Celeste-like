@@ -5,9 +5,24 @@
 #include <cstdio>
 #include <fstream>
 #include <sstream>
-#include <utility>
 
 namespace celeste::render {
+
+namespace {
+
+constexpr const char *FULLSCREEN_VERTEX_SOURCE = R"GLSL(#version 330 core
+
+layout(location = 0) in vec2 aPosition;
+
+out vec2 vUV;
+
+void main() {
+  vUV = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+)GLSL";
+
+}
 
 bool Shader::readFile(const std::string &path, std::string &out) {
   std::ifstream file(path);
@@ -24,8 +39,6 @@ bool Shader::readFile(const std::string &path, std::string &out) {
 
 bool Shader::load(rhi::RenderDevice &device, const std::string &vertexPath,
                   const std::string &fragmentPath, const ShaderLayout &layout) {
-  this->destroy();
-
   std::string vertexSource;
   if (!Shader::readFile(vertexPath, vertexSource))
     return false;
@@ -34,11 +47,31 @@ bool Shader::load(rhi::RenderDevice &device, const std::string &vertexPath,
   if (!Shader::readFile(fragmentPath, fragmentSource))
     return false;
 
+  return this->createFromSources(device, vertexSource, fragmentSource, layout);
+}
+
+bool Shader::loadFullscreen(rhi::RenderDevice &device,
+                            const std::string &fragmentPath,
+                            const ShaderLayout &layout) {
+  std::string fragmentSource;
+  if (!Shader::readFile(fragmentPath, fragmentSource))
+    return false;
+
+  return this->createFromSources(device, FULLSCREEN_VERTEX_SOURCE,
+                                 fragmentSource, layout);
+}
+
+bool Shader::createFromSources(rhi::RenderDevice &device,
+                               const std::string &vertexSource,
+                               const std::string &fragmentSource,
+                               const ShaderLayout &layout) {
+  this->destroy();
+
   rhi::ShaderDesc desc;
   desc.stages.push_back({rhi::ShaderStage::Vertex, rhi::ShaderFormat::GLSL,
-                         std::move(vertexSource)});
+                         vertexSource});
   desc.stages.push_back({rhi::ShaderStage::Fragment, rhi::ShaderFormat::GLSL,
-                         std::move(fragmentSource)});
+                         fragmentSource});
   desc.uniformBuffers = layout.uniformBuffers;
   desc.textures = layout.textures;
   desc.pushConstantSize = layout.pushConstantSize;
@@ -56,6 +89,12 @@ void Shader::destroy() {
     this->device->destroyShader(this->handle);
   this->device = nullptr;
   this->handle = {};
+}
+
+const rhi::ShaderReflection *Shader::getReflection() const {
+  if (this->device == nullptr || !this->handle)
+    return nullptr;
+  return this->device->getShaderReflection(this->handle);
 }
 
 } // namespace celeste::render

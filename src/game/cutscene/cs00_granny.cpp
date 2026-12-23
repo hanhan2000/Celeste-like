@@ -2,7 +2,7 @@
 
 #include "game/dialogue/dialogue.h"
 #include "game/entity/npc00_granny.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/render/camera_zoom.h"
 
 #include <cmath>

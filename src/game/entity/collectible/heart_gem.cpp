@@ -7,7 +7,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/texture_atlas.h"
 #include "game/audio/sfx.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/crystal_heart_collected.h"
 #include "game/render/depth.h"
 

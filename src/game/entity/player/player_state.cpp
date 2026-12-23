@@ -2,7 +2,7 @@
 
 #include "engine/event/event_manager.h"
 #include "engine/scene/scene.h"
-#include "game/entity/player_attribute.h"
+#include "game/entity/player/player_attribute.h"
 #include "game/event/player_climb.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_dash_particle.h"

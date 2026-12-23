@@ -7,7 +7,7 @@
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
 #include "game/entity/npc00_granny_state.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/granny_talk_requested.h"
 #include "game/event/set_session_flag_requested.h"
 #include "game/map/room.h"

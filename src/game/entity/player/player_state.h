@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/entity/state.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 
 #include <memory>
 

@@ -2,7 +2,7 @@
 
 #include "engine/render/canvas_item.h"
 #include "engine/render/color.h"
-#include "game/entity/player_snapshot.h"
+#include "game/entity/player/player_snapshot.h"
 
 #include <vector>
 

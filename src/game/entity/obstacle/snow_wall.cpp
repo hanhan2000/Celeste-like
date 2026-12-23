@@ -5,7 +5,7 @@
 #include "engine/render/canvas2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/snow_wall_fall.h"
 #include "game/event/snow_wall_land.h"
 #include "game/event/snow_wall_shake.h"
@@ -103,10 +103,10 @@ void SnowWall::checkTrigger(Player &player) {
   if (!this->playerInTrigger(*player.getBody()))
     return;
 
-  this->trigger();
+  this->startShaking();
 }
 
-void SnowWall::trigger() {
+void SnowWall::startShaking() {
   if (this->state != State::Idle)
     return;
 

@@ -1,7 +1,7 @@
 #include "game/listener/player_dash_screen_listener.h"
 
 #include "engine/render/camera_shake.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/player_dash.h"
 #include "game/event/player_dead.h"
 #include "game/event/player_respawn.h"

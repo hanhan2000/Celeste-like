@@ -10,16 +10,16 @@
 #include "engine/render/texture.h"
 #include "engine/script/task.h"
 #include "game/entity/collectible/strawberry_trail.h"
-#include "game/entity/player_attribute.h"
-#include "game/entity/player_snapshot.h"
+#include "game/entity/player/direction.h"
+#include "game/entity/player/player_attribute.h"
+#include "game/entity/player/player_flash.h"
+#include "game/entity/player/player_hair.h"
+#include "game/entity/player/player_input.h"
+#include "game/entity/player/player_snapshot.h"
 #include "game/render/lighting/light_source.h"
 
 #include <memory>
 #include <string>
-
-namespace celeste::asset {
-class AssetScope;
-}
 
 namespace celeste::input {
 class InputContext;
@@ -32,131 +32,6 @@ class PhysicsWorld2D;
 namespace celeste::game {
 
 class PlayerFrame;
-
-class PlayerHair {
-public:
-  static constexpr render::Color NORMAL_COLOR =
-      render::Color::fromHex(0xAC3232);
-  static constexpr render::Color USED_COLOR = render::Color::fromHex(0x44B7FF);
-
-private:
-  static constexpr int NODE_COUNT = PlayerSnapshot::HAIR_NODE_COUNT;
-
-  static constexpr render::Color TWO_DASH_COLOR =
-      render::Color::fromHex(0xFF6DEF);
-  static constexpr render::Color FLASH_COLOR{1.0f, 1.0f, 1.0f, 1.0f};
-
-  static constexpr float FLASH_TIME = .05f;
-
-  render::Texture *hairTexture = nullptr;
-  render::Texture *bangsTexture = nullptr;
-
-  math::Vec2 nodes[NODE_COUNT];
-  math::Vec2 previousNode[NODE_COUNT];
-  math::Vec2 displayNodes[NODE_COUNT];
-
-  bool facingRight = false;
-  bool initialized = false;
-
-  render::Color color = PlayerHair::NORMAL_COLOR;
-
-  int lastDashes = 0;
-  float flashTimer = 0.0f;
-  bool colorInitialized = false;
-
-public:
-  explicit PlayerHair(asset::AssetScope &assets);
-
-  void update(float dt, const math::Vec2 &head, bool facingRight);
-
-  void reset();
-
-  void updateColor(float dt, int dashes, int maxDashes);
-
-  void present(float alpha, const math::Vec2 &head, bool facingRight);
-
-  void capture(PlayerSnapshot &snapshot) const;
-
-  void draw(render::Canvas2D &canvas, int depth, float horizontalScale) const;
-};
-
-class PlayerFlash {
-private:
-  static constexpr float INTERVAL = .05f;
-  static constexpr render::Color TIRED_COLOR{1.0f, 0.0f, 0.0f, 1.0f};
-
-  float timer = 0.0f;
-  bool visible = false;
-
-public:
-  void update(float dt);
-
-  render::Color getColor(bool tired) const;
-};
-
-// 暂时定义到 Player.h 中，之后会迁移到 engine
-enum Direction {
-  UP,
-  DOWN,
-  LEFT,
-  RIGHT,
-  UP_RIGHT,
-  UP_LEFT,
-  DOWN_RIGHT,
-  DOWN_LEFT,
-  NONE,
-};
-
-class PlayerInput {
-private:
-  bool left = false;
-  bool right = false;
-  bool up = false;
-  bool down = false;
-  bool grab = false;
-  bool jump = false;
-  bool jumpPressed = false;
-  bool dashPressed = false;
-
-public:
-  bool getLeft() const { return this->left; }
-  void setLeft(bool value) { this->left = value; }
-
-  bool getRight() const { return this->right; }
-  void setRight(bool value) { this->right = value; }
-
-  bool getUp() const { return this->up; }
-  void setUp(bool value) { this->up = value; }
-
-  bool getDown() const { return this->down; }
-  void setDown(bool value) { this->down = value; }
-
-  bool getGrab() const { return this->grab; }
-  void setGrab(bool value) { this->grab = value; }
-
-  bool getJump() const { return this->jump; }
-  void setJump(bool value) { this->jump = value; }
-
-  void setJumpPressed(bool value) { this->jumpPressed = value; }
-
-  bool consumeJumpPressed() {
-    if (!this->jumpPressed)
-      return false;
-
-    this->jumpPressed = false;
-    return true;
-  }
-
-  void setDashPressed(bool value) { this->dashPressed = value; }
-
-  bool consumeDashPressed() {
-    if (!this->dashPressed)
-      return false;
-
-    this->dashPressed = false;
-    return true;
-  }
-};
 
 class Player : public entity::PhysicsEntity2D, public LightEmitter {
 private:

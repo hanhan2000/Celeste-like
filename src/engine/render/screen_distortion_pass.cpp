@@ -29,9 +29,8 @@ bool ScreenDistortionPass::create(rhi::RenderDevice &device,
 
   ShaderLayout distortLayout;
   distortLayout.textures = {{"uScene", 0}, {"uDisplacement", 1}};
-  if (!this->distortShader.load(device, assetRoot + "/shaders/post/quad.vert",
-                                assetRoot + "/shaders/post/distort.frag",
-                                distortLayout)) {
+  if (!this->distortShader.loadFullscreen(
+          device, assetRoot + "/shaders/post/distort.frag", distortLayout)) {
     this->destroy();
     return false;
   }

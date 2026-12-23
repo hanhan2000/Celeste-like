@@ -3,8 +3,11 @@
 #include "engine/rhi/opengl/opengl_command_list.h"
 
 #include <GLFW/glfw3.h>
+#include <algorithm>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <utility>
 
 namespace celeste::rhi::opengl {
 
@@ -56,6 +59,134 @@ GLuint compileStage(GLenum type, const std::string &source) {
                static_cast<int>(length), log);
   glDeleteShader(shader);
   return 0;
+}
+
+std::optional<ShaderUniformType> toUniformType(GLenum type) {
+  switch (type) {
+  case GL_FLOAT:
+    return ShaderUniformType::Float;
+  case GL_INT:
+  case GL_BOOL:
+    return ShaderUniformType::Int;
+  case GL_FLOAT_VEC2:
+    return ShaderUniformType::Vec2;
+  case GL_FLOAT_VEC3:
+    return ShaderUniformType::Vec3;
+  case GL_FLOAT_VEC4:
+    return ShaderUniformType::Vec4;
+  case GL_FLOAT_MAT3:
+    return ShaderUniformType::Mat3;
+  case GL_FLOAT_MAT4:
+    return ShaderUniformType::Mat4;
+  default:
+    return std::nullopt;
+  }
+}
+
+std::string activeUniformBlockName(GLuint program, GLuint blockIndex) {
+  GLint length = 0;
+  glGetActiveUniformBlockiv(program, blockIndex, GL_UNIFORM_BLOCK_NAME_LENGTH,
+                            &length);
+
+  std::string name(static_cast<std::size_t>(std::max(length, 0)), '\0');
+  if (length > 0)
+    glGetActiveUniformBlockName(program, blockIndex, length, nullptr,
+                                name.data());
+  if (!name.empty() && name.back() == '\0')
+    name.pop_back();
+  return name;
+}
+
+std::string activeUniformName(GLuint program, GLuint uniformIndex) {
+  char name[256] = {};
+  GLint length = 0;
+  glGetActiveUniformName(program, uniformIndex, sizeof(name), &length, name);
+  return std::string(name);
+}
+
+ShaderReflection reflectProgram(GLuint program) {
+  ShaderReflection reflection;
+
+  GLint blockCount = 0;
+  glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &blockCount);
+  for (GLint blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
+    ShaderUniformBlock block;
+    block.name = activeUniformBlockName(
+        program, static_cast<GLuint>(blockIndex));
+
+    GLint blockSize = 0;
+    glGetActiveUniformBlockiv(program, static_cast<GLuint>(blockIndex),
+                              GL_UNIFORM_BLOCK_DATA_SIZE, &blockSize);
+    block.size = static_cast<std::uint32_t>(std::max(blockSize, 0));
+
+    GLint activeCount = 0;
+    glGetActiveUniformBlockiv(program, static_cast<GLuint>(blockIndex),
+                              GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS, &activeCount);
+    std::vector<GLint> indices(static_cast<std::size_t>(std::max(activeCount, 0)));
+    if (!indices.empty()) {
+      glGetActiveUniformBlockiv(
+          program, static_cast<GLuint>(blockIndex),
+          GL_UNIFORM_BLOCK_ACTIVE_UNIFORM_INDICES, indices.data());
+    }
+
+    for (GLint rawIndex : indices) {
+      const GLuint uniformIndex = static_cast<GLuint>(rawIndex);
+      std::string memberName = activeUniformName(program, uniformIndex);
+      const std::string prefix = block.name + ".";
+      if (memberName.rfind(prefix, 0) == 0)
+        memberName = memberName.substr(prefix.size());
+
+      GLint glType = 0;
+      GLint offset = 0;
+      GLint arrayCount = 1;
+      GLint arrayStride = 0;
+      GLint matrixStride = 0;
+      glGetActiveUniformsiv(program, 1, &uniformIndex, GL_UNIFORM_TYPE, &glType);
+      glGetActiveUniformsiv(program, 1, &uniformIndex, GL_UNIFORM_OFFSET,
+                            &offset);
+      glGetActiveUniformsiv(program, 1, &uniformIndex, GL_UNIFORM_SIZE,
+                            &arrayCount);
+      glGetActiveUniformsiv(program, 1, &uniformIndex, GL_UNIFORM_ARRAY_STRIDE,
+                            &arrayStride);
+      glGetActiveUniformsiv(program, 1, &uniformIndex, GL_UNIFORM_MATRIX_STRIDE,
+                            &matrixStride);
+
+      block.members.push_back(ShaderUniformMember{
+          std::move(memberName),
+          toUniformType(static_cast<GLenum>(glType))
+              .value_or(ShaderUniformType::Unknown),
+          static_cast<std::uint32_t>(std::max(offset, 0)),
+          static_cast<std::uint32_t>(std::max(arrayCount, 1)),
+          static_cast<std::uint32_t>(std::max(arrayStride, 0)),
+          static_cast<std::uint32_t>(std::max(matrixStride, 0)),
+      });
+    }
+
+    reflection.uniformBlocks.push_back(std::move(block));
+  }
+
+  GLint uniformCount = 0;
+  glGetProgramiv(program, GL_ACTIVE_UNIFORMS, &uniformCount);
+  for (GLint i = 0; i < uniformCount; ++i) {
+    GLint size = 0;
+    GLenum glType = 0;
+    char name[256] = {};
+    GLsizei length = 0;
+    glGetActiveUniform(program, static_cast<GLuint>(i), sizeof(name),
+                       &length, &size, &glType, name);
+    if (glType != GL_SAMPLER_2D)
+      continue;
+    reflection.textures.push_back(ShaderTextureBinding{name, 0});
+  }
+
+  std::sort(reflection.textures.begin(), reflection.textures.end(),
+            [](const ShaderTextureBinding &a, const ShaderTextureBinding &b) {
+              return a.name < b.name;
+            });
+  for (std::uint32_t i = 0; i < reflection.textures.size(); ++i)
+    reflection.textures[i].slot = i;
+
+  return reflection;
 }
 
 } // namespace
@@ -233,8 +364,45 @@ void OpenGLDevice::destroySampler(SamplerHandle handle) {
   *sampler = OpenGLSampler{};
 }
 
-bool OpenGLDevice::configureBindings(GLuint program, const ShaderDesc &desc) {
+bool OpenGLDevice::configureBindings(GLuint program, const ShaderDesc &desc,
+                                     ShaderReflection &reflection) {
   glUseProgram(program);
+
+  if (desc.pushConstantSize > PUSH_CONSTANT_MAX_SIZE) {
+    std::fprintf(stderr, "RHI: push constant 超过 %u 字节\n",
+                 PUSH_CONSTANT_MAX_SIZE);
+    glUseProgram(0);
+    return false;
+  }
+
+  const ShaderUniformBlock *pushBlock = nullptr;
+  for (const ShaderUniformBlock &block : reflection.uniformBlocks) {
+    if (block.name == PUSH_CONSTANT_BLOCK)
+      pushBlock = &block;
+  }
+
+  if (pushBlock != nullptr) {
+    if (pushBlock->size > PUSH_CONSTANT_MAX_SIZE) {
+      std::fprintf(stderr, "RHI: push constant 超过 %u 字节\n",
+                   PUSH_CONSTANT_MAX_SIZE);
+      glUseProgram(0);
+      return false;
+    }
+
+    const GLuint index = glGetUniformBlockIndex(program, PUSH_CONSTANT_BLOCK);
+    if (index == GL_INVALID_INDEX) {
+      std::fprintf(stderr, "RHI: shader 中缺少 %s uniform block\n",
+                   PUSH_CONSTANT_BLOCK);
+      glUseProgram(0);
+      return false;
+    }
+    glUniformBlockBinding(program, index, 0);
+  } else if (desc.pushConstantSize > 0) {
+    std::fprintf(stderr, "RHI: shader 中缺少 %s uniform block\n",
+                 PUSH_CONSTANT_BLOCK);
+    glUseProgram(0);
+    return false;
+  }
 
   for (const UniformBufferBindingDesc &binding : desc.uniformBuffers) {
     if (binding.slot == 0) {
@@ -251,29 +419,40 @@ bool OpenGLDevice::configureBindings(GLuint program, const ShaderDesc &desc) {
     glUniformBlockBinding(program, index, binding.slot);
   }
 
-  if (desc.pushConstantSize > 0) {
-    if (desc.pushConstantSize > PUSH_CONSTANT_MAX_SIZE) {
-      std::fprintf(stderr, "RHI: push constant 超过 %u 字节\n",
-                   PUSH_CONSTANT_MAX_SIZE);
-      glUseProgram(0);
-      return false;
-    }
-
-    const GLuint index = glGetUniformBlockIndex(program, PUSH_CONSTANT_BLOCK);
-    if (index == GL_INVALID_INDEX) {
-      std::fprintf(stderr, "RHI: shader 中缺少 %s uniform block\n",
-                   PUSH_CONSTANT_BLOCK);
-      glUseProgram(0);
-      return false;
-    }
-    glUniformBlockBinding(program, index, 0);
+  std::vector<bool> usedSlots(
+      reflection.textures.size() + desc.textures.size() + 1, false);
+  for (const TextureBindingDesc &binding : desc.textures) {
+    if (binding.slot >= usedSlots.size())
+      usedSlots.resize(static_cast<std::size_t>(binding.slot) + 1, false);
+    usedSlots[binding.slot] = true;
   }
 
-  for (const TextureBindingDesc &binding : desc.textures) {
-    const GLint location = glGetUniformLocation(program, binding.name.c_str());
-    if (location < 0)
-      continue;
-    glUniform1i(location, static_cast<GLint>(binding.slot));
+  for (ShaderTextureBinding &texture : reflection.textures) {
+    std::uint32_t slot = 0;
+    bool explicitBinding = false;
+    for (const TextureBindingDesc &binding : desc.textures) {
+      if (binding.name != texture.name)
+        continue;
+
+      slot = binding.slot;
+      explicitBinding = true;
+      break;
+    }
+
+    if (!explicitBinding) {
+      while (slot < usedSlots.size() && usedSlots[slot])
+        ++slot;
+      if (slot >= usedSlots.size())
+        usedSlots.push_back(true);
+      else
+        usedSlots[slot] = true;
+    }
+
+    texture.slot = slot;
+    const GLint location =
+        glGetUniformLocation(program, texture.name.c_str());
+    if (location >= 0)
+      glUniform1i(location, static_cast<GLint>(slot));
   }
 
   glUseProgram(0);
@@ -317,14 +496,16 @@ ShaderHandle OpenGLDevice::createShader(const ShaderDesc &desc) {
     return {};
   }
 
-  if (!this->configureBindings(program, desc)) {
+  ShaderReflection reflection = reflectProgram(program);
+  if (!this->configureBindings(program, desc, reflection)) {
     glDeleteProgram(program);
     return {};
   }
 
   OpenGLShader shader;
   shader.program = program;
-  this->shaders.push_back(shader);
+  shader.reflection = std::move(reflection);
+  this->shaders.push_back(std::move(shader));
   return ShaderHandle{static_cast<uint32_t>(this->shaders.size() - 1)};
 }
 
@@ -336,6 +517,15 @@ void OpenGLDevice::destroyShader(ShaderHandle handle) {
   if (shader.program != 0)
     glDeleteProgram(shader.program);
   shader = OpenGLShader{};
+}
+
+const ShaderReflection *
+OpenGLDevice::getShaderReflection(ShaderHandle handle) const {
+  if (handle.id == 0 || handle.id >= this->shaders.size())
+    return nullptr;
+
+  const OpenGLShader &shader = this->shaders[handle.id];
+  return shader.program != 0 ? &shader.reflection : nullptr;
 }
 
 PipelineHandle OpenGLDevice::createPipeline(const PipelineDesc &desc) {

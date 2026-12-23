@@ -1,9 +1,9 @@
-#include "game/scene/title/name_entry_panel.h"
+#include "game/scene/overworld/file_select/name_entry_panel.h"
 
 #include "engine/core/easing.h"
 #include "engine/render/bitmap_font.h"
 #include "engine/render/canvas2d.h"
-#include "game/scene/ui_draw.h"
+#include "game/ui/ui_draw.h"
 
 #include <algorithm>
 #include <array>

@@ -1,4 +1,4 @@
-#include "game/overworld/overworld_scene.h"
+#include "game/scene/overworld/overworld_scene.h"
 
 #include "engine/asset/asset.h"
 #include "engine/audio/audio_clip.h"
@@ -14,17 +14,17 @@
 #include "game/effect/snowfall.h"
 #include "game/effect/title_overlay.h"
 #include "game/map/map_service.h"
-#include "game/overworld/chapter_catalog.h"
-#include "game/overworld/chapter_select_layer.h"
+#include "game/map/chapter_catalog.h"
+#include "game/scene/overworld/chapter_select/chapter_select_layer.h"
 #include "game/save/save.h"
 #include "game/save/save_data.h"
 #include "game/save/save_manager.h"
-#include "game/scene/scene.h"
+#include "game/scene/game/game_scene.h"
 #include "game/scene/intro/intro_vignette_scene.h"
-#include "game/scene/title/file_select_layer.h"
-#include "game/scene/title/logo_layer.h"
-#include "game/scene/title/menu_layer.h"
-#include "game/scene/ui_config.h"
+#include "game/scene/overworld/file_select/file_select_layer.h"
+#include "game/scene/overworld/title/logo_layer.h"
+#include "game/scene/overworld/title/menu_layer.h"
+#include "game/ui/ui_config.h"
 
 #include <cstdio>
 #include <memory>

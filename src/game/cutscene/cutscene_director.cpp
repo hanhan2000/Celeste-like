@@ -9,7 +9,7 @@
 #include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
 #include "game/entity/decorator/bonfire.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/entity/npc00_granny.h"
 #include "game/event/bird_ending_requested.h"
 #include "game/event/granny_talk_requested.h"
@@ -17,7 +17,7 @@
 #include "game/map/room.h"
 #include "game/map/level.h"
 #include "game/render/camera_zoom.h"
-#include "game/scene/scene.h"
+#include "game/scene/game/game_scene.h"
 
 namespace celeste::game {
 

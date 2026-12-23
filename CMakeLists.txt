@@ -54,6 +54,7 @@ add_library(engine STATIC
   src/engine/render/shader.h
   src/engine/rhi/types.h
   src/engine/rhi/command_list.h
+  src/engine/rhi/reflection.h
   src/engine/rhi/device.h
   src/engine/rhi/opengl/opengl_device.h
   src/engine/rhi/opengl/opengl_device.cpp
@@ -136,6 +137,13 @@ add_library(engine STATIC
   src/engine/render/post_process.h
   src/engine/render/blur_pass.cpp
   src/engine/render/blur_pass.h
+  src/engine/render/parameter.cpp
+  src/engine/render/parameter.h
+  src/engine/render/screen_effect.cpp
+  src/engine/render/screen_effect.h
+  src/engine/render/screen_effect_internal.h
+  src/engine/render/screen_pass.cpp
+  src/engine/render/screen_pass.h
   src/engine/render/lighting.cpp
   src/engine/render/lighting.h
   src/engine/render/mesh.cpp
@@ -324,12 +332,18 @@ add_executable(Celeste-like
   src/game/session/level_state_restorer.cpp
   src/game/session/level_state_restorer.h
 
-  src/game/entity/player.cpp
-  src/game/entity/player.h
-  src/game/entity/player_attribute.h
-  src/game/entity/player_snapshot.h
-  src/game/entity/player_state.cpp
-  src/game/entity/player_state.h
+  src/game/entity/player/direction.h
+  src/game/entity/player/player.cpp
+  src/game/entity/player/player.h
+  src/game/entity/player/player_attribute.h
+  src/game/entity/player/player_flash.cpp
+  src/game/entity/player/player_flash.h
+  src/game/entity/player/player_hair.cpp
+  src/game/entity/player/player_hair.h
+  src/game/entity/player/player_input.h
+  src/game/entity/player/player_snapshot.h
+  src/game/entity/player/player_state.cpp
+  src/game/entity/player/player_state.h
   src/game/entity/checkpoint.cpp
   src/game/entity/checkpoint.h
   src/game/entity/restorable_entity.h
@@ -523,6 +537,8 @@ add_executable(Celeste-like
   src/game/cutscene/prologue_ending_layer.cpp
   src/game/cutscene/prologue_ending_layer.h
 
+  src/game/map/chapter_catalog.cpp
+  src/game/map/chapter_catalog.h
   src/game/map/level.cpp
   src/game/map/level.h
   src/game/map/level_loader.cpp
@@ -533,6 +549,8 @@ add_executable(Celeste-like
   src/game/map/map_service.h
   src/game/map/room.cpp
   src/game/map/room.h
+  src/game/map/room_terrain.cpp
+  src/game/map/room_terrain.h
   src/game/map/surface.cpp
   src/game/map/surface.h
   src/game/map/trigger.cpp
@@ -564,36 +582,37 @@ add_executable(Celeste-like
 
   src/game/ui/menu.cpp
   src/game/ui/menu.h
+  src/game/ui/ui_config.h
+  src/game/ui/ui_draw.h
 
-  src/game/scene/backdrop_painter.cpp
-  src/game/scene/backdrop_painter.h
-  src/game/scene/particle_canvas_item.cpp
-  src/game/scene/particle_canvas_item.h
-  src/game/scene/pause_menu_layer.cpp
-  src/game/scene/pause_menu_layer.h
-  src/game/scene/scene.cpp
-  src/game/scene/scene.h
-  src/game/scene/ui_config.h
-  src/game/scene/ui_draw.h
+  src/game/scene/game/backdrop_painter.cpp
+  src/game/scene/game/backdrop_painter.h
+  src/game/scene/game/game_scene.cpp
+  src/game/scene/game/game_scene.h
+  src/game/scene/game/game_presentation.cpp
+  src/game/scene/game/game_presentation.h
+  src/game/scene/game/particle_canvas_item.cpp
+  src/game/scene/game/particle_canvas_item.h
+  src/game/scene/game/pause_menu_controller.cpp
+  src/game/scene/game/pause_menu_controller.h
+  src/game/scene/game/pause_menu_layer.cpp
+  src/game/scene/game/pause_menu_layer.h
   src/game/scene/intro/intro_vignette_scene.cpp
   src/game/scene/intro/intro_vignette_scene.h
-  src/game/scene/title/assist_mode_panel.cpp
-  src/game/scene/title/assist_mode_panel.h
-  src/game/scene/title/logo_layer.cpp
-  src/game/scene/title/logo_layer.h
-  src/game/scene/title/file_select_layer.cpp
-  src/game/scene/title/file_select_layer.h
-  src/game/scene/title/menu_layer.cpp
-  src/game/scene/title/menu_layer.h
-  src/game/scene/title/name_entry_panel.cpp
-  src/game/scene/title/name_entry_panel.h
-
-  src/game/overworld/chapter_catalog.cpp
-  src/game/overworld/chapter_catalog.h
-  src/game/overworld/chapter_select_layer.cpp
-  src/game/overworld/chapter_select_layer.h
-  src/game/overworld/overworld_scene.cpp
-  src/game/overworld/overworld_scene.h
+  src/game/scene/overworld/chapter_select/chapter_select_layer.cpp
+  src/game/scene/overworld/chapter_select/chapter_select_layer.h
+  src/game/scene/overworld/file_select/assist_mode_panel.cpp
+  src/game/scene/overworld/file_select/assist_mode_panel.h
+  src/game/scene/overworld/file_select/file_select_layer.cpp
+  src/game/scene/overworld/file_select/file_select_layer.h
+  src/game/scene/overworld/file_select/name_entry_panel.cpp
+  src/game/scene/overworld/file_select/name_entry_panel.h
+  src/game/scene/overworld/overworld_scene.cpp
+  src/game/scene/overworld/overworld_scene.h
+  src/game/scene/overworld/title/logo_layer.cpp
+  src/game/scene/overworld/title/logo_layer.h
+  src/game/scene/overworld/title/menu_layer.cpp
+  src/game/scene/overworld/title/menu_layer.h
 )
 
 target_compile_definitions(Celeste-like PRIVATE

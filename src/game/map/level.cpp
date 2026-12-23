@@ -4,7 +4,7 @@
 #include "engine/event/event_manager.h"
 #include "engine/scene/scene.h"
 #include "game/asset/map_asset.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/room_transition.h"
 #include "game/map/room.h"
 #include "game/render/depth.h"

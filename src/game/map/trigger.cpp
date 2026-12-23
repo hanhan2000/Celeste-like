@@ -5,7 +5,7 @@
 #include "engine/audio/audio_clip.h"
 #include "engine/scene/scene.h"
 #include "game/audio/sfx.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/golden_berry_collected.h"
 #include "game/event/map_event_triggered.h"
 #include "game/map/room.h"

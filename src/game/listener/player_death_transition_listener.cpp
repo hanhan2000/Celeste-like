@@ -3,7 +3,7 @@
 #include "engine/effect/screen_effects.h"
 #include "game/effect/curtain_effect.h"
 #include "game/effect/player_death_effect.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/player_dead.h"
 #include "game/map/room.h"
 #include "game/map/level.h"

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "engine/entity/entity2d.h"
-#include "engine/physics/body2d.h"
 #include "engine/scene/scene.h"
 #include "game/asset/level_asset.h"
+#include "game/map/room_terrain.h"
 #include "game/map/surface.h"
 #include "game/render/level_painter.h"
 
@@ -23,18 +23,16 @@ private:
 
   scene::Scene &scene;
 
+  RoomTerrain terrain;
+
   LevelPainter levelPainter;
   std::unique_ptr<LevelPainterLayer> backgroundPainter;
   std::unique_ptr<LevelPainterLayer> foregroundPainter;
-
-  std::vector<const LevelAsset *> terrainNeighbors;
 
   std::vector<entity::Entity2D *> entities;
   // 在本帧实体更新结束后统一销毁，避免打断正在进行的实体遍历
   std::vector<entity::Entity2D *> pendingDespawns;
   std::vector<std::unique_ptr<Trigger>> triggers;
-
-  physics::Body2D terrainBody;
 
   math::Vec2 respawnPoint;
   math::Vec2 cameraOffset;

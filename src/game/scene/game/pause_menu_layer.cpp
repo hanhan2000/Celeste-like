@@ -1,4 +1,4 @@
-#include "game/scene/pause_menu_layer.h"
+#include "game/scene/game/pause_menu_layer.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/input/action.h"

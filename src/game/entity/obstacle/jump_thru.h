@@ -27,14 +27,6 @@ public:
 
   static void spawn(Room &room, const EntityData &data);
 
-  void checkTrigger(Player &) override {}
-
-  void trigger() override {}
-
-  void update(float) override {}
-
-  void present(float) override {}
-
   void draw(render::Canvas2D &canvas) override;
 };
 

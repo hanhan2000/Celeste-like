@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/service/service.h"
-#include "game/overworld/chapter_catalog.h"
+#include "game/map/chapter_catalog.h"
 
 #include <string>
 #include <vector>

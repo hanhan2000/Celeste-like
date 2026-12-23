@@ -13,6 +13,8 @@ class CommandList;
 
 namespace celeste::render {
 
+struct RenderFeatureInit;
+
 class BlurPass {
 private:
   rhi::RenderDevice *device = nullptr;
@@ -28,6 +30,7 @@ public:
   BlurPass &operator=(const BlurPass &) = delete;
 
   bool create(rhi::RenderDevice &device, const std::string &assetRoot);
+  bool create(RenderFeatureInit &init);
   void destroy();
 
   void record(rhi::CommandList &commandList, const RenderTargetRef &source,

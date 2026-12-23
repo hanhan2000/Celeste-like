@@ -26,6 +26,7 @@ struct OpenGLSampler {
 
 struct OpenGLShader {
   GLuint program = 0;
+  ShaderReflection reflection;
 };
 
 struct OpenGLPipeline {
@@ -74,7 +75,8 @@ private:
   GLuint scratchVao = 0;
   GLint auxTextureUnit = 0;
 
-  bool configureBindings(GLuint program, const ShaderDesc &desc);
+  bool configureBindings(GLuint program, const ShaderDesc &desc,
+                         ShaderReflection &reflection);
 
 public:
   OpenGLDevice() = default;
@@ -95,6 +97,8 @@ public:
 
   ShaderHandle createShader(const ShaderDesc &desc) override;
   void destroyShader(ShaderHandle handle) override;
+  const ShaderReflection *
+  getShaderReflection(ShaderHandle handle) const override;
 
   PipelineHandle createPipeline(const PipelineDesc &desc) override;
   void destroyPipeline(PipelineHandle handle) override;

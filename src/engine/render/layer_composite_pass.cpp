@@ -12,9 +12,8 @@ bool LayerCompositePass::create(rhi::RenderDevice &device,
 
   ShaderLayout layout;
   layout.textures = {{"uBase", 0}, {"uLayer", 1}};
-  if (!this->shader.load(device, assetRoot + "/shaders/post/quad.vert",
-                         assetRoot + "/shaders/post/layer_composite.frag",
-                         layout)) {
+  if (!this->shader.loadFullscreen(
+          device, assetRoot + "/shaders/post/layer_composite.frag", layout)) {
     this->destroy();
     return false;
   }

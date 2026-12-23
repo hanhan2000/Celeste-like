@@ -2,8 +2,8 @@
 
 #include "engine/animation/wiggler.h"
 #include "engine/scene/scene_layer.h"
-#include "game/scene/title/assist_mode_panel.h"
-#include "game/scene/title/name_entry_panel.h"
+#include "game/scene/overworld/file_select/assist_mode_panel.h"
+#include "game/scene/overworld/file_select/name_entry_panel.h"
 
 #include <array>
 #include <functional>

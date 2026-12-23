@@ -8,11 +8,11 @@ class Player;
 
 class Obstacle : public entity::PhysicsEntity2D {
 public:
-  virtual void checkTrigger(Player &player) = 0;
+  // Room 在固定帧更新前调用；无需接触行为的障碍使用默认实现。
+  virtual void checkTrigger(Player &) {}
 
-  virtual void trigger() = 0;
-
-  virtual void present(float alpha) = 0;
+  // Room 在渲染插值前调用；只有需要推进渲染状态的障碍才覆盖。
+  virtual void present(float) {}
 };
 
 } // namespace celeste::game

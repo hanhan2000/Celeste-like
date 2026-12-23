@@ -12,10 +12,10 @@
 #include "game/effect/title_overlay.h"
 #include "game/entity/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/map/room.h"
 #include "game/map/level.h"
-#include "game/scene/scene.h"
+#include "game/scene/game/game_scene.h"
 
 #include <algorithm>
 #include <cmath>

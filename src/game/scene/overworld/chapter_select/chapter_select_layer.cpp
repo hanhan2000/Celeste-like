@@ -1,4 +1,4 @@
-#include "game/overworld/chapter_select_layer.h"
+#include "game/scene/overworld/chapter_select/chapter_select_layer.h"
 
 #include "engine/asset/asset_scope.h"
 #include "engine/core/easing.h"
@@ -10,7 +10,7 @@
 #include "engine/render/texture.h"
 #include "engine/scene/scene_layer_context.h"
 #include "game/asset/texture_atlas.h"
-#include "game/overworld/chapter_catalog.h"
+#include "game/map/chapter_catalog.h"
 
 #include <algorithm>
 #include <cmath>

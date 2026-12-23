@@ -310,11 +310,11 @@ struct FullscreenEffectRunner::Impl {
     if (this->device == nullptr)
       return nullptr;
 
-    std::string key = pass.vertexPath + "\n" + pass.fragmentPath + "\n" +
-                      std::to_string(
-                          static_cast<int>(toRHITextureFormat(format))) +
-                      "\n" + std::to_string(static_cast<int>(pass.blend)) +
-                      "\n";
+    std::string key =
+        (pass.vertexPath.empty() ? "<builtin>\n" : pass.vertexPath + "\n") +
+        pass.fragmentPath + "\n" +
+        std::to_string(static_cast<int>(toRHITextureFormat(format))) + "\n" +
+        std::to_string(static_cast<int>(pass.blend)) + "\n";
     for (const EffectInputDesc &input : pass.inputs) {
       key += input.uniform;
       key += "\n";
@@ -330,8 +330,13 @@ struct FullscreenEffectRunner::Impl {
     for (std::uint32_t i = 0; i < pass.inputs.size(); ++i)
       layout.textures.push_back({pass.inputs[i].uniform, i});
 
-    if (!gpu->shader.load(*this->device, pass.vertexPath, pass.fragmentPath,
-                          layout)) {
+    const bool loaded =
+        pass.vertexPath.empty()
+            ? gpu->shader.loadFullscreen(*this->device, pass.fragmentPath,
+                                         layout)
+            : gpu->shader.load(*this->device, pass.vertexPath,
+                               pass.fragmentPath, layout);
+    if (!loaded) {
       std::fprintf(stderr, "FullscreenEffect: shader 加载失败: %s\n",
                    pass.fragmentPath.c_str());
       this->passCache.emplace(std::move(key), std::move(gpu));
@@ -364,7 +369,6 @@ struct FullscreenEffectRunner::Impl {
 
   EffectPassGpu *getCopyGpu(RenderTargetFormat format) {
     FullscreenEffectPassDesc copyPass;
-    copyPass.vertexPath = this->assetRoot + "/shaders/post/quad.vert";
     copyPass.fragmentPath = this->assetRoot + "/shaders/post/copy.frag";
     copyPass.inputs.push_back(EffectInputDesc{
         .uniform = "uSource",

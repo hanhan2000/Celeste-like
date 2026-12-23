@@ -1,9 +1,9 @@
-#include "game/scene/title/assist_mode_panel.h"
+#include "game/scene/overworld/file_select/assist_mode_panel.h"
 
 #include "engine/core/easing.h"
 #include "engine/render/bitmap_font.h"
 #include "engine/render/canvas2d.h"
-#include "game/scene/ui_draw.h"
+#include "game/ui/ui_draw.h"
 
 #include <algorithm>
 #include <cmath>

@@ -29,11 +29,7 @@ public:
 
   void checkTrigger(Player &player) override;
 
-  void trigger() override {}
-
   void update(float dt) override;
-
-  void present(float) override {}
 
   void draw(render::Canvas2D &canvas) override;
 };

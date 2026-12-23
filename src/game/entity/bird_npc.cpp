@@ -9,7 +9,7 @@
 #include "engine/scene/scene.h"
 #include "game/asset/animation.h"
 #include "game/asset/level_asset.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/bird_ending_requested.h"
 #include "game/map/room.h"
 #include "game/render/depth.h"

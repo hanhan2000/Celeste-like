@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/rhi/command_list.h"
+#include "engine/rhi/reflection.h"
 #include "engine/rhi/types.h"
 
 #include <memory>
@@ -24,6 +25,8 @@ public:
 
   virtual ShaderHandle createShader(const ShaderDesc &desc) = 0;
   virtual void destroyShader(ShaderHandle handle) = 0;
+  virtual const ShaderReflection *
+  getShaderReflection(ShaderHandle handle) const = 0;
 
   virtual PipelineHandle createPipeline(const PipelineDesc &desc) = 0;
   virtual void destroyPipeline(PipelineHandle handle) = 0;

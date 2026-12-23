@@ -1,4 +1,4 @@
-#include "game/scene/backdrop_painter.h"
+#include "game/scene/game/backdrop_painter.h"
 
 #include "game/render/depth.h"
 

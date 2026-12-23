@@ -1,5 +1,6 @@
 #include "engine/render/blur_pass.h"
 
+#include "engine/render/render_feature.h"
 #include "engine/render/render_target.h"
 #include "engine/rhi/command_list.h"
 #include "engine/rhi/device.h"
@@ -14,8 +15,8 @@ bool BlurPass::create(rhi::RenderDevice &device,
   ShaderLayout layout;
   layout.textures = {{"uTexture", 0}};
   layout.pushConstantSize = 16;
-  if (!this->shader.load(device, assetRoot + "/shaders/post/quad.vert",
-                         assetRoot + "/shaders/post/blur.frag", layout)) {
+  if (!this->shader.loadFullscreen(
+          device, assetRoot + "/shaders/post/blur.frag", layout)) {
     this->destroy();
     return false;
   }
@@ -46,6 +47,10 @@ bool BlurPass::create(rhi::RenderDevice &device,
   }
 
   return true;
+}
+
+bool BlurPass::create(RenderFeatureInit &init) {
+  return this->create(init.device, init.assetRoot);
 }
 
 void BlurPass::destroy() {

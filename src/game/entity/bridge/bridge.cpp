@@ -7,7 +7,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/entity/bridge/bridge_tile.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/bridge_collapse.h"
 #include "game/event/bridge_collapse_end.h"
 #include "game/event/bridge_support_break.h"

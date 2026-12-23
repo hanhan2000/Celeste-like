@@ -1,6 +1,6 @@
 #include "game/listener/player_death_effect_listener.h"
 
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/event/player_dead.h"
 
 namespace celeste::game {

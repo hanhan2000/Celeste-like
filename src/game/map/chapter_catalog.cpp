@@ -1,4 +1,4 @@
-#include "game/overworld/chapter_catalog.h"
+#include "game/map/chapter_catalog.h"
 
 #include "engine/asset/asset.h"
 #include "engine/render/color.h"

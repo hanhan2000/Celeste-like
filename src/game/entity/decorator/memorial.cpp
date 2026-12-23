@@ -7,7 +7,7 @@
 #include "game/asset/level_asset.h"
 #include "game/asset/texture_atlas.h"
 #include "game/dialogue/dialogue.h"
-#include "game/entity/player.h"
+#include "game/entity/player/player.h"
 #include "game/map/room.h"
 
 namespace celeste::game {
