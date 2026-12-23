@@ -241,6 +241,7 @@ add_library(engine STATIC
   src/engine/animation/animation_player.cpp
   src/engine/animation/animation_player.h
   src/engine/animation/animation_state.h
+  src/engine/entity/entity.cpp
   src/engine/entity/entity.h
   src/engine/entity/entity_tracker.h
   src/engine/entity/entity2d.cpp
@@ -270,6 +271,8 @@ add_library(engine STATIC
   src/engine/scene/scene_manager.h
 
   src/engine/script/task.h
+  src/engine/script/task_runner.cpp
+  src/engine/script/task_runner.h
   src/engine/script/script.h
 
 )

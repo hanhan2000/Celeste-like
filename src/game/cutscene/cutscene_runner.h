@@ -2,6 +2,7 @@
 
 #include "engine/input/input_router.h"
 #include "engine/script/script.h"
+#include "engine/script/task_runner.h"
 
 #include <memory>
 #include <optional>
@@ -13,18 +14,20 @@ class CutsceneRunner {
 private:
   struct Active {
     std::unique_ptr<script::Script> script;
-    script::Task task;
+    script::TaskHandle task;
     std::optional<input::InputRouter::Barrier> inputBarrier;
   };
 
   input::InputRouter &inputRouter;
+  script::TaskRunner &taskRunner;
   std::unique_ptr<Active> active;
   bool skipRequested = false;
 
   void finish(bool skipped);
 
 public:
-  explicit CutsceneRunner(input::InputRouter &inputRouter);
+  CutsceneRunner(input::InputRouter &inputRouter,
+                 script::TaskRunner &taskRunner);
   ~CutsceneRunner();
 
   CutsceneRunner(const CutsceneRunner &) = delete;
@@ -32,7 +35,7 @@ public:
 
   bool play(std::unique_ptr<script::Script> script);
   void skip();
-  void update(float dt);
+  void update();
 
   bool isPlaying() const { return this->active != nullptr; }
 };

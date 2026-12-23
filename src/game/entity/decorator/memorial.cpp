@@ -61,10 +61,8 @@ script::Task Memorial::showText() {
 }
 
 void Memorial::update(float dt) {
-  if (!this->task.isDone()) {
-    this->task.update(dt);
+  if (!this->task.isDone())
     return;
-  }
 
   Scene *scene = this->getScene();
   if (scene == nullptr)
@@ -83,7 +81,7 @@ void Memorial::update(float dt) {
       bounds.max.getY() > this->position.getY() - 60.0f &&
       bounds.min.getY() < this->position.getY();
   if (inside && !this->wasInside)
-    this->task = this->showText();
+    this->task = this->startTask(this->showText());
   this->wasInside = inside;
 }
 

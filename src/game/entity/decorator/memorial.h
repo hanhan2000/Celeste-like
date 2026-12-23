@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/render/texture.h"
-#include "engine/script/task.h"
+#include "engine/script/task_runner.h"
 #include "game/entity/decorator/decorator.h"
 
 namespace celeste::game {
@@ -16,7 +16,7 @@ private:
   render::Subtexture frame;
 
   bool wasInside = false;
-  script::Task task;
+  script::TaskHandle task;
 
   script::Task showText();
 

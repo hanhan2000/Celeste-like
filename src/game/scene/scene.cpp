@@ -248,7 +248,7 @@ bool GameScene::onLoad(SceneContext &context) {
   this->playerDeathTransitionListener =
       std::make_unique<PlayerDeathTransitionListener>(
           context.getAssets(), *this->screenEffects, context.getInputRouter(),
-          *this->level);
+          *this->level, this->getTaskRunner());
   this->playerDeathTransitionListener->subscribe(*events);
 
   this->playerTransitionListener =
@@ -462,9 +462,6 @@ void GameScene::onPostFixedUpdate(double dt) {
     if (this->screenEffects != nullptr)
       this->screenEffects->update(dt);
 
-    if (this->playerDeathTransitionListener != nullptr)
-      this->playerDeathTransitionListener->update(static_cast<float>(dt));
-
     if (this->progress != nullptr)
       this->progress->updateCurrentLevel(
           this->level->getCurrentRoom().getAsset().getName());
@@ -479,7 +476,7 @@ void GameScene::onPostFixedUpdate(double dt) {
 
 void GameScene::onUpdate(const FrameInfo &frame) {
   if (this->cutsceneDirector != nullptr)
-    this->cutsceneDirector->update(frame.realDelta);
+    this->cutsceneDirector->update();
 
   AudioDirector *audio = this->getService<AudioDirector>();
   if (audio != nullptr)

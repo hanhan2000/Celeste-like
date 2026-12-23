@@ -87,9 +87,14 @@ script::Task NPC01Theo::talk(Player &player) {
 void NPC01Theo::update(float dt) {
   this->time += dt;
   if (!this->task.isDone()) {
-    this->task.update(dt);
-    if (this->task.isDone())
-      this->talking = false;
+    Scene *scene = this->getScene();
+    Player *player = scene != nullptr ? scene->findFirst<Player>() : nullptr;
+    this->wasUp = player != nullptr && player->getInput().getUp();
+    return;
+  }
+
+  if (this->talking) {
+    this->talking = false;
     Scene *scene = this->getScene();
     Player *player = scene != nullptr ? scene->findFirst<Player>() : nullptr;
     this->wasUp = player != nullptr && player->getInput().getUp();
@@ -120,7 +125,7 @@ void NPC01Theo::update(float dt) {
     return;
 
   this->talking = true;
-  this->task = this->talk(*player);
+  this->task = this->startTask(this->talk(*player));
 }
 
 void NPC01Theo::draw(Canvas2D &canvas) {

@@ -6,7 +6,9 @@
 #include "engine/input/action.h"
 #include "engine/input/input_context.h"
 #include "engine/render/canvas2d.h"
+#include "engine/scene/scene.h"
 #include "engine/scene/scene_layer_context.h"
+#include "engine/scene/scene_layer_stack.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -188,6 +190,8 @@ DialogueLayer::DialogueLayer(DialogueScript script,
   this->anchor = this->script.anchor;
 }
 
+DialogueLayer::~DialogueLayer() { this->tasks.cancelAll(); }
+
 bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
   this->font = context.getAssets().load<BitmapFont>("fonts/chinese.json");
   if (this->font == nullptr)
@@ -202,6 +206,7 @@ bool DialogueLayer::onLoad(scene::SceneLayerContext &context) {
   this->portraits =
       context.getAssets().load<PortraitAsset>("ui/portraits/portraits.json");
   this->portraitWiggle.configure(0.4f, 4.0f);
+  this->taskRunner = &context.getStack().getScene().getTaskRunner();
   this->buildItems();
 
   Action confirm;
@@ -306,7 +311,8 @@ void DialogueLayer::advance() {
     }
 
     if (this->onTrigger) {
-      this->triggerTask = this->onTrigger(trigger.id);
+      this->triggerTask =
+          this->tasks.start(*this->taskRunner, this->onTrigger(trigger.id));
       this->triggerRunning = true;
       return;
     }
@@ -337,7 +343,7 @@ void DialogueLayer::update(double dt) {
 
   if (this->triggerRunning) {
     this->updatePortraitAnimation(static_cast<float>(dt));
-    if (!this->triggerTask.update(static_cast<float>(dt)))
+    if (!this->triggerTask.isDone())
       return;
 
     this->triggerRunning = false;

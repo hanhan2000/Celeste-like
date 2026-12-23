@@ -64,6 +64,8 @@ public:
   SceneLayerStack(const SceneLayerStack &) = delete;
   SceneLayerStack &operator=(const SceneLayerStack &) = delete;
 
+  Scene &getScene() const { return this->scene; }
+
   // 创建并加载新层，在下一个安全提交点压入栈顶。
   bool push(SceneLayerFactory factory);
 

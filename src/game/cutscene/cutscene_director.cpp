@@ -26,7 +26,7 @@ CutsceneDirector::CutsceneDirector(GameScene &scene, Dialogue &dialogue,
                                    input::InputRouter &input,
                                    event::EventManager &events)
     : scene(scene), dialogue(dialogue), camera(camera), time(time),
-      runner(std::make_unique<CutsceneRunner>(input)) {
+      runner(std::make_unique<CutsceneRunner>(input, scene.getTaskRunner())) {
   this->subscriptions.push_back(events.subscribe<GrannyTalkRequestedEvent>(
       [this](const GrannyTalkRequestedEvent &event) {
         this->onGrannyTalkRequested(event);
@@ -85,7 +85,7 @@ void CutsceneDirector::onMapEventTriggered(
                                    bonfire));
 }
 
-void CutsceneDirector::update(float dt) { this->runner->update(dt); }
+void CutsceneDirector::update() { this->runner->update(); }
 
 void CutsceneDirector::skip() { this->runner->skip(); }
 

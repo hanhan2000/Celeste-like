@@ -20,9 +20,14 @@ constexpr float DEATH_WAIT_RATIO = 0.65f;
 
 PlayerDeathTransitionListener::PlayerDeathTransitionListener(
     asset::AssetScope &assets, effect::ScreenEffects &screenEffects,
-    input::InputRouter &inputRouter, Level &level)
+    input::InputRouter &inputRouter, Level &level,
+    script::TaskRunner &taskRunner)
     : assets(assets), screenEffects(screenEffects), inputRouter(inputRouter),
-      level(level) {}
+      level(level), taskRunner(taskRunner) {}
+
+PlayerDeathTransitionListener::~PlayerDeathTransitionListener() {
+  this->tasks.cancelAll();
+}
 
 void PlayerDeathTransitionListener::subscribe(EventManager &events) {
   this->subscriptions.clear();
@@ -32,18 +37,19 @@ void PlayerDeathTransitionListener::subscribe(EventManager &events) {
           return;
 
         this->inputBarrier.emplace(this->inputRouter.barrier());
-        this->task = this->run(event.getPlayer());
+        this->task =
+            this->tasks.start(this->taskRunner, this->run(event.getPlayer()));
       }));
 }
 
 script::Task PlayerDeathTransitionListener::run(Player &player) {
-  co_await script::wait(PlayerDeathEffect::DURATION * DEATH_WAIT_RATIO);
+  co_await script::waitFixed(PlayerDeathEffect::DURATION * DEATH_WAIT_RATIO);
 
   auto *out = this->screenEffects.add<CurtainEffect>(
       this->assets, false);
 
   if (out != nullptr) {
-    co_await script::waitUntil([out] { return out->isFinished(); });
+    co_await script::waitUntilFixed([out] { return out->isFinished(); });
     this->screenEffects.remove(*out);
   }
 
@@ -55,21 +61,12 @@ script::Task PlayerDeathTransitionListener::run(Player &player) {
       this->assets, true);
 
   if (in != nullptr) {
-    co_await script::waitUntil([in] { return in->isFinished(); });
+    co_await script::waitUntilFixed([in] { return in->isFinished(); });
     this->screenEffects.remove(*in);
   }
 
+  this->inputBarrier.reset();
   co_return;
-}
-
-void PlayerDeathTransitionListener::update(float dt) {
-  if (this->task.isDone())
-    return;
-
-  this->task.update(dt);
-
-  if (this->task.isDone())
-    this->inputBarrier.reset();
 }
 
 } // namespace celeste::game

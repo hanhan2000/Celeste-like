@@ -1,7 +1,7 @@
 #pragma once
 
 #include "engine/render/texture.h"
-#include "engine/script/task.h"
+#include "engine/script/task_runner.h"
 #include "game/entity/decorator/decorator.h"
 
 #include <vector>
@@ -24,7 +24,7 @@ private:
   bool wasUp = false;
   float time = 0.0f;
 
-  script::Task task;
+  script::TaskHandle task;
   std::vector<render::Subtexture> frames;
 
   script::Task talk(Player &player);
