@@ -161,19 +161,16 @@ void Spikes::attachToPlatform(Room &room) {
   if (this->platform != nullptr)
     return;
 
-  for (const Platform *candidate : room.getEntities<Platform>()) {
+  for (Platform *candidate : room.getEntities<Platform>()) {
     if (!this->riding(*candidate))
       continue;
 
     this->platform = candidate;
     this->platformOffset =
         this->position - candidate->getSolidBody()->getPosition();
+    candidate->addAttached(*this);
     return;
   }
-}
-
-bool Spikes::isAttachedTo(const Platform &platform) const {
-  return this->platform == &platform;
 }
 
 bool Spikes::hits(const Player &player) const {

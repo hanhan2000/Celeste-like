@@ -3,6 +3,7 @@
 #include "engine/animation/animation_player.h"
 #include "engine/entity/entity2d.h"
 #include "engine/math/vec.h"
+#include "game/map/room_entity.h"
 
 namespace celeste::audio {
 class AudioClip;
@@ -22,7 +23,7 @@ enum class BirdAnimation { Fall, Fly, Idle, Peck, Croak };
 
 enum class BirdSound { In, Land, Peck, Squawk, Startle };
 
-class BirdNPC : public entity::Entity2D {
+class BirdNPC : public entity::Entity2D, public RoomEntity {
 private:
   Room &room;
 
@@ -60,6 +61,14 @@ public:
   BirdNPC(Room &room, const math::Vec2 &position);
 
   static void spawn(Room &room, const EntityData &data);
+
+  RoomEntityPhase getRoomPhase() const override {
+    return RoomEntityPhase::Bird;
+  }
+
+  void onRoomUpdate(float dt, Player &) override { this->update(dt); }
+
+  void onRoomVisualUpdate(float dt) override { this->updateVisuals(dt); }
 
   void onAttach() override;
   void update(float dt) override;

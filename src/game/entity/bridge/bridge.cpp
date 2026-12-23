@@ -118,6 +118,12 @@ void Bridge::deactivate() {
     tile->detach();
 }
 
+void Bridge::onRoomActivate(Room &room) {
+  this->activate(room.getScene().getPhysicsSpace().getWorld2D());
+}
+
+void Bridge::onRoomDeactivate() { this->deactivate(); }
+
 void Bridge::scheduleLeftTile(float delay) {
   if (this->liveTiles.empty())
     return;

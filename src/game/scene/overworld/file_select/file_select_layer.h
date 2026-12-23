@@ -3,6 +3,8 @@
 #include "engine/animation/wiggler.h"
 #include "engine/scene/scene_layer.h"
 #include "game/scene/overworld/file_select/assist_mode_panel.h"
+#include "game/scene/overworld/file_select/file_select_types.h"
+#include "game/scene/overworld/file_select/file_select_view.h"
 #include "game/scene/overworld/file_select/name_entry_panel.h"
 
 #include <array>
@@ -14,35 +16,11 @@ namespace celeste::asset {
 class AssetScope;
 }
 
-namespace celeste::render {
-class BitmapFont;
-class Subtexture;
-class Texture;
-} // namespace celeste::render
-
 namespace celeste::scene {
 class SceneLayerContext;
 } // namespace celeste::scene
 
 namespace celeste::game {
-
-class TextureAtlas;
-
-struct FileSelectSlot {
-  enum class Status {
-    Empty,
-    Ready,
-    Corrupted,
-  };
-
-  Status status = Status::Empty;
-  std::string playerName;
-  std::string areaName;
-  int deaths = 0;
-  double playTimeSeconds = 0.0;
-  bool assistMode = false;
-  bool variantMode = false;
-};
 
 struct FileSelectCallbacks {
   std::function<FileSelectSlot(int)> loadSlot;
@@ -55,7 +33,7 @@ struct FileSelectCallbacks {
 
 class FileSelectLayer : public scene::SceneLayer {
 public:
-  static constexpr int SLOT_COUNT = 3;
+  static constexpr int SLOT_COUNT = FILE_SELECT_SLOT_COUNT;
 
   static bool preload(asset::AssetScope &assets);
 
@@ -66,63 +44,18 @@ private:
     Leaving,
   };
 
-  enum class Overlay {
-    None,
-    Delete,
-    Rename,
-    Assist,
-  };
-
-  enum class SlotAction {
-    Continue,
-    NewGame,
-    Rename,
-    Assist,
-    Variant,
-    Delete,
-  };
-
-  struct Button {
-    SlotAction action = SlotAction::Continue;
-    std::string label;
-    float scale = 1.0f;
-  };
-
-  struct SlotVisual {
-    float x = 0.0f;
-    float y = 0.0f;
-    float fromX = 0.0f;
-    float fromY = 0.0f;
-    float toX = 0.0f;
-    float toY = 0.0f;
-    float moveElapsed = 0.0f;
-    float moveDuration = 0.0f;
-    float moveDelay = 0.0f;
-
-    float highlightEase = 0.0f;
-    float highlightDelay = 0.0f;
-
-    float selectedEase = 0.0f;
-    float selectedFrom = 0.0f;
-    float selectedTo = 0.0f;
-    float selectedElapsed = 0.0f;
-    float selectedDuration = 0.0f;
-
-    bool visible = false;
-  };
-
   State state = State::Entering;
   float stateTime = 0.0f;
   float time = 0.0f;
   float inputDelay = 0.0f;
 
   std::array<FileSelectSlot, SLOT_COUNT> slots;
-  std::array<SlotVisual, SLOT_COUNT> visuals;
-  std::vector<Button> buttons;
+  std::array<FileSelectSlotVisual, SLOT_COUNT> visuals;
+  std::vector<FileSelectButton> buttons;
   int slotIndex = 0;
   bool slotSelected = false;
   bool hasSlots = false;
-  Overlay overlay = Overlay::None;
+  FileSelectOverlay overlay = FileSelectOverlay::None;
   bool startingGame = false;
   int buttonIndex = 0;
   int deleteIndex = 1;
@@ -138,18 +71,7 @@ private:
   animation::Wiggler wiggler;
   NameEntryPanel nameEntry;
   AssistModePanel assistPanel;
-
-  render::BitmapFont *font = nullptr;
-  render::BitmapFont *buttonFont = nullptr;
-  render::Texture *portrait = nullptr;
-
-  const render::Subtexture *cardSprite = nullptr;
-  const render::Subtexture *ticketSprite = nullptr;
-  const render::Subtexture *portraitOverlaySprite = nullptr;
-  const render::Subtexture *assistSprite = nullptr;
-  const render::Subtexture *variantsSprite = nullptr;
-  const render::Subtexture *skullSprite = nullptr;
-  const render::Subtexture *xSprite = nullptr;
+  FileSelectView view;
 
   FileSelectCallbacks callbacks;
   std::function<void()> leaveHandler;
@@ -171,7 +93,7 @@ private:
   void selectSlot(bool resetButton);
   void unselectSlot();
   void rebuildButtons();
-  void activateButton(SlotAction action);
+  void activateButton(FileSelectSlotAction action);
   void startSelectedSlot();
   void startRenaming();
   void startAssistMode();
@@ -182,16 +104,6 @@ private:
 
   void updateVisuals(float dt);
   void updateAnimation(float dt);
-
-  void drawSlot(render::Canvas2D &canvas, int index) const;
-  void drawTicket(render::Canvas2D &canvas, const FileSelectSlot &slot,
-                  float centerX, float centerY) const;
-  void drawCard(render::Canvas2D &canvas, const FileSelectSlot &slot,
-                float centerX, float centerY, float alpha) const;
-  void drawPortrait(render::Canvas2D &canvas, float centerX, float centerY,
-                    float alpha) const;
-  void drawButtons(render::Canvas2D &canvas, const SlotVisual &visual) const;
-  void drawDeleteConfirmation(render::Canvas2D &canvas) const;
 
 public:
   enum class LeaveDirection {

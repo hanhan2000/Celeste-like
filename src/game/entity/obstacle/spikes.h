@@ -40,8 +40,6 @@ public:
 
   void attachToPlatform(Room &room);
 
-  bool isAttachedTo(const Platform &platform) const;
-
   void checkTrigger(Player &player) override;
 
   void present(float alpha) override;

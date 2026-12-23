@@ -29,62 +29,6 @@ float approach(float from, float to, float step) {
   return from > to ? std::max(from - step, to) : std::min(from + step, to);
 }
 
-void jump(Player &player, float inputX) {
-  const PlayerAttribute &attribute = player.getAttribute();
-  Vec2 &velocity = player.getController().getVelocity();
-
-  player.consumeJumpBuffer();
-  player.setAutoJump(false);
-  player.setJumpGraceTimer(0.0f);
-  player.setVarJumpTimer(attribute.getVarJumpTime());
-  player.resetWallSlideTimer();
-
-  velocity.setX(velocity.getX() + attribute.getJumpHBoost() * inputX);
-  velocity.setY(-attribute.getJumpSpeed());
-  velocity += player.getLiftBoost();
-  player.setVarJumpSpeed(velocity.getY());
-
-  player.setScale({.6f, 1.4f});
-  if (!player.isDucking())
-    player.setAnimationTrigger("jump");
-}
-
-void wallJump(Player &player, int direction, float inputX) {
-  const PlayerAttribute &attribute = player.getAttribute();
-  Vec2 &velocity = player.getController().getVelocity();
-
-  player.consumeJumpBuffer();
-  player.setAutoJump(false);
-  player.setJumpGraceTimer(0.0f);
-  player.setVarJumpTimer(attribute.getVarJumpTime());
-  player.resetWallSlideTimer();
-
-  velocity.setX(static_cast<float>(direction) * attribute.getWallJumpHSpeed());
-  velocity.setY(-attribute.getJumpSpeed());
-  velocity += player.getLiftBoost();
-  player.setVarJumpSpeed(velocity.getY());
-
-  if (inputX != 0.0f)
-    player.forceMove(direction, attribute.getWallJumpForceTime());
-
-  player.setScale({.6f, 1.4f});
-  player.setAnimationTrigger("jump");
-}
-
-int resolveWallJumpDirection(Player &player) {
-  const float distance = player.getAttribute().getWallJumpCheckDist();
-
-  if (player.isWithinClimbBounds(1) &&
-      player.isBlocked({1.0f, 0.0f}, distance))
-    return -1;
-
-  if (player.isWithinClimbBounds(-1) &&
-      player.isBlocked({-1.0f, 0.0f}, distance))
-    return 1;
-
-  return 0;
-}
-
 void emitClimbEvent(Player &player, PlayerClimbType type) {
   Scene *scene = player.getScene();
   EventManager *events =
@@ -219,12 +163,12 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
 
   if (player.hasJumpBuffered() &&
       (grounded || player.getJumpGraceTimer() > 0.0f)) {
-    jump(player, inputX);
+    player.jump(inputX);
 
     if (events != nullptr)
       events->emit(PlayerJumpEvent(PlayerJumpType::Normal));
   } else if (player.hasJumpBuffered()) {
-    const int wallDirection = resolveWallJumpDirection(player);
+    const int wallDirection = player.resolveWallJumpDirection();
 
     if (wallDirection != 0 &&
         (!player.isDucking() || player.canUnduck())) {
@@ -239,14 +183,14 @@ std::unique_ptr<EntityState<Player>> PlayerNormalState::update(Player &player,
         if (!grounded)
           player.consumeStamina(attribute.getClimbJumpCost());
 
-        jump(player, inputX);
+        player.jump(inputX);
 
         if (events != nullptr)
           events->emit(PlayerJumpEvent(facing > 0
                                            ? PlayerJumpType::ClimbRight
                                            : PlayerJumpType::ClimbLeft));
       } else {
-        wallJump(player, wallDirection, inputX);
+        player.wallJump(wallDirection, inputX);
 
         if (events != nullptr)
           events->emit(PlayerJumpEvent(wallDirection < 0
@@ -358,7 +302,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
         scene != nullptr ? scene->getService<EventManager>() : nullptr;
 
     if (inputX == -facing) {
-      wallJump(player, static_cast<int>(-facing), inputX);
+      player.wallJump(static_cast<int>(-facing), inputX);
 
       if (events != nullptr)
         events->emit(PlayerJumpEvent(facing > 0 ? PlayerJumpType::WallRight
@@ -367,7 +311,7 @@ std::unique_ptr<EntityState<Player>> PlayerClimbState::update(Player &player,
       if (!player.isOnGround())
         player.consumeStamina(attribute.getClimbJumpCost());
 
-      jump(player, inputX);
+      player.jump(inputX);
 
       if (events != nullptr)
         events->emit(PlayerJumpEvent(facing > 0 ? PlayerJumpType::ClimbRight

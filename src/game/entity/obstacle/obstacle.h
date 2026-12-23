@@ -1,13 +1,27 @@
 #pragma once
 
 #include "engine/entity/physics_entity.h"
+#include "game/map/room_entity.h"
 
 namespace celeste::game {
 
 class Player;
+class Room;
 
-class Obstacle : public entity::PhysicsEntity2D {
+class Obstacle : public entity::PhysicsEntity2D, public RoomEntity {
 public:
+  RoomEntityPhase getRoomPhase() const override {
+    return RoomEntityPhase::Obstacle;
+  }
+
+  void onRoomUpdate(float dt, Player &player) override;
+
+  void onRoomPresent(float alpha) override;
+
+  void onRoomActivate(Room &room) override;
+
+  void onRoomDeactivate() override;
+
   // Room 在固定帧更新前调用；无需接触行为的障碍使用默认实现。
   virtual void checkTrigger(Player &) {}
 

@@ -7,6 +7,7 @@
 #include "game/effect/granny_hahaha.h"
 #include "game/entity/restorable_entity.h"
 #include "game/event/granny_laugh.h"
+#include "game/map/room_entity.h"
 
 namespace celeste::game {
 
@@ -19,7 +20,9 @@ class NPC00GrannyPointCaneState;
 
 enum class GrannyPose { Idle, Laugh, AirQuotes, PointCane };
 
-class NPC00Granny : public entity::Entity2D, public RestorableEntity {
+class NPC00Granny : public entity::Entity2D,
+                    public RestorableEntity,
+                    public RoomEntity {
   friend class NPC00GrannyIdleState;
   friend class NPC00GrannyLaughState;
   friend class NPC00GrannyAirQuotesState;
@@ -59,6 +62,12 @@ public:
   NPC00Granny(Room &room, math::Vec2 position);
 
   static void spawn(Room &room, const EntityData &data);
+
+  RoomEntityPhase getRoomPhase() const override {
+    return RoomEntityPhase::Npc;
+  }
+
+  void onRoomUpdate(float dt, Player &) override { this->update(dt); }
 
   void onAttach() override;
   void update(float dt) override;

@@ -32,9 +32,18 @@ class PhysicsWorld2D;
 namespace celeste::game {
 
 class PlayerFrame;
+class PlayerNormalState;
+class PlayerClimbState;
+class PlayerDashState;
+class PlayerFrozenState;
 
 class Player : public entity::PhysicsEntity2D, public LightEmitter {
 private:
+  friend class PlayerNormalState;
+  friend class PlayerClimbState;
+  friend class PlayerDashState;
+  friend class PlayerFrozenState;
+
   static constexpr float BODY_WIDTH = 8.0f;
   static constexpr float BODY_HEIGHT = 11.0f;
   static constexpr float DUCK_BODY_HEIGHT = 6.0f;
@@ -129,13 +138,76 @@ private:
   bool onPushBlocked(const math::Vec2 &displacement,
                      const physics::Body2D &pusher);
 
+  void jump(float inputX);
+  void wallJump(int direction, float inputX);
+  int resolveWallJumpDirection() const;
+
+  PlayerAttribute &getAttribute();
+  const PlayerAttribute &getAttribute() const;
+
+  void setAnimationBool(const std::string &name, bool value);
+  void setAnimationFloat(const std::string &name, float value);
+  void setAnimationTrigger(const std::string &name);
+
+  bool isBlocked(const math::Vec2 &direction) const;
+  bool isBlocked(const math::Vec2 &direction, float distance) const;
+
+  bool isWithinClimbBounds(int direction) const;
+
+  bool isDucking() const { return this->ducking; }
+  void setDucking(bool value);
+  bool canUnduck() const;
+  void setScale(const math::Vec2 &value) { this->scale = value; }
+
+  bool canUseDash() const;
+  bool hasDashBuffered() const;
+  void consumeDash();
+
+  bool hasJumpBuffered() const;
+
+  float getJumpGraceTimer() const { return this->jumpGraceTimer; }
+  void setJumpGraceTimer(float value) { this->jumpGraceTimer = value; }
+
+  float getVarJumpTimer() const { return this->varJumpTimer; }
+  void setVarJumpTimer(float value) { this->varJumpTimer = value; }
+
+  bool isJumpHeld() const {
+    return this->input.getJump() || this->autoJump;
+  }
+  void setAutoJump(bool value) { this->autoJump = value; }
+
+  float getVarJumpSpeed() const { return this->varJumpSpeed; }
+  void setVarJumpSpeed(float value) { this->varJumpSpeed = value; }
+
+  math::Vec2 getLiftBoost() const;
+
+  float getWallSlideTimer() const { return this->wallSlideTimer; }
+  void resetWallSlideTimer();
+
+  int getWallSlideDir() const { return this->wallSlideDir; }
+  void setWallSlideDir(int direction) { this->wallSlideDir = direction; }
+
+  float getStamina() const { return this->stamina; }
+  void consumeStamina(float amount);
+  void refillStamina();
+  bool isTired() const;
+
+  void setClimbing(bool value) { this->climbing = value; }
+  void setClimbMove(int value) { this->climbMove = value; }
+
+  int getForceMoveDir() const { return this->forceMoveDir; }
+  bool isForcingMove() const { return this->forceMoveTimer > 0.0f; }
+
+  void setClimbHopDir(int direction) { this->climbHopDir = direction; }
+  int getClimbHopDir() const { return this->climbHopDir; }
+  void clearClimbHopDir() { this->climbHopDir = 0; }
+
+  int getMoveX() const;
+
 public:
   ~Player() override {}
 
   Player();
-
-  PlayerAttribute &getAttribute();
-  const PlayerAttribute &getAttribute() const;
 
   void onAttach() override;
 
@@ -166,39 +238,24 @@ public:
 
   void draw(render::Canvas2D &canvas) override;
 
-  void setAnimationBool(const std::string &name, bool value);
-  void setAnimationFloat(const std::string &name, float value);
-  void setAnimationTrigger(const std::string &name);
   void playAnimation(const std::string &name);
 
-  bool isBlocked(const math::Vec2 &direction) const;
-  bool isBlocked(const math::Vec2 &direction, float distance) const;
   bool isSolidAt(const math::Vec2 &point) const;
 
   void setLevelBounds(const math::Vec2 &min, const math::Vec2 &max);
-
-  bool isWithinClimbBounds(int direction) const;
-
-  bool isDucking() const { return this->ducking; }
-  void setDucking(bool value);
-  bool canUnduck() const;
-  void setScale(const math::Vec2 &value) { this->scale = value; }
 
   physics::CharacterController2D &getController() { return this->controller; }
   const physics::CharacterController2D &getController() const {
     return this->controller;
   }
 
-  bool canUseDash() const;
   bool isDashing() const;
-  bool hasDashBuffered() const;
   void consumeDashBuffer();
   bool useRefill(bool twoDashes);
   void superBounce(float fromY);
 
   int getDashes() const { return this->dashes; }
 
-  void consumeDash();
   void setDashCooldownTimer(float value);
   void setDashRefillCooldownTimer(float value);
   void refillDash();
@@ -214,57 +271,17 @@ public:
   void onTransition();
   void beforeUpTransition();
 
-  bool hasJumpBuffered() const;
   void consumeJumpBuffer();
 
-  float getJumpGraceTimer() const { return this->jumpGraceTimer; }
-  void setJumpGraceTimer(float value) { this->jumpGraceTimer = value; }
-
-  float getVarJumpTimer() const { return this->varJumpTimer; }
-  void setVarJumpTimer(float value) { this->varJumpTimer = value; }
-
-  bool isJumpHeld() const {
-    return this->input.getJump() || this->autoJump;
-  }
-  void setAutoJump(bool value) { this->autoJump = value; }
-
-  float getVarJumpSpeed() const { return this->varJumpSpeed; }
-  void setVarJumpSpeed(float value) { this->varJumpSpeed = value; }
-
-  math::Vec2 getLiftBoost() const;
-
-  float getWallSlideTimer() const { return this->wallSlideTimer; }
-  void resetWallSlideTimer();
-
-  int getWallSlideDir() const { return this->wallSlideDir; }
-  void setWallSlideDir(int direction) { this->wallSlideDir = direction; }
-
-  float getStamina() const { return this->stamina; }
-  void consumeStamina(float amount);
-  void refillStamina();
-  bool isTired() const;
-
-  void setClimbing(bool value) { this->climbing = value; }
   bool isClimbing() const { return this->climbing; }
-  void setClimbMove(int value) { this->climbMove = value; }
 
   void forceMove(int direction, float time) {
     this->forceMoveDir = direction;
     this->forceMoveTimer = time;
   }
 
-  int getForceMoveDir() const { return this->forceMoveDir; }
-  bool isForcingMove() const { return this->forceMoveTimer > 0.0f; }
-
-  void setClimbHopDir(int direction) { this->climbHopDir = direction; }
-  int getClimbHopDir() const { return this->climbHopDir; }
-  void clearClimbHopDir() { this->climbHopDir = 0; }
-
   Direction getDirection() const;
   void setDirection(Direction direction);
-
-  // 当前生效的水平输入：forceMove 优先于真实按键
-  int getMoveX() const;
 
   PlayerInput &getInput();
 

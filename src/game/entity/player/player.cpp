@@ -1257,4 +1257,61 @@ script::Task Player::walkTo(float targetX, bool exact) {
     this->setFootX(targetX);
 }
 
+void Player::jump(float inputX) {
+  const PlayerAttribute &attribute = this->getAttribute();
+  Vec2 &velocity = this->controller.getVelocity();
+
+  this->consumeJumpBuffer();
+  this->autoJump = false;
+  this->jumpGraceTimer = 0.0f;
+  this->varJumpTimer = attribute.getVarJumpTime();
+  this->resetWallSlideTimer();
+
+  velocity.setX(velocity.getX() + attribute.getJumpHBoost() * inputX);
+  velocity.setY(-attribute.getJumpSpeed());
+  velocity += this->getLiftBoost();
+  this->varJumpSpeed = velocity.getY();
+
+  this->setScale({.6f, 1.4f});
+  if (!this->isDucking())
+    this->setAnimationTrigger("jump");
+}
+
+void Player::wallJump(int direction, float inputX) {
+  const PlayerAttribute &attribute = this->getAttribute();
+  Vec2 &velocity = this->controller.getVelocity();
+
+  this->consumeJumpBuffer();
+  this->autoJump = false;
+  this->jumpGraceTimer = 0.0f;
+  this->varJumpTimer = attribute.getVarJumpTime();
+  this->resetWallSlideTimer();
+
+  velocity.setX(static_cast<float>(direction) *
+                attribute.getWallJumpHSpeed());
+  velocity.setY(-attribute.getJumpSpeed());
+  velocity += this->getLiftBoost();
+  this->varJumpSpeed = velocity.getY();
+
+  if (inputX != 0.0f)
+    this->forceMove(direction, attribute.getWallJumpForceTime());
+
+  this->setScale({.6f, 1.4f});
+  this->setAnimationTrigger("jump");
+}
+
+int Player::resolveWallJumpDirection() const {
+  const float distance = this->getAttribute().getWallJumpCheckDist();
+
+  if (this->isWithinClimbBounds(1) &&
+      this->isBlocked({1.0f, 0.0f}, distance))
+    return -1;
+
+  if (this->isWithinClimbBounds(-1) &&
+      this->isBlocked({-1.0f, 0.0f}, distance))
+    return 1;
+
+  return 0;
+}
+
 } // namespace celeste::game

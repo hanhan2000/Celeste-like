@@ -222,6 +222,12 @@ void Car::deactivate() {
   this->world = nullptr;
 }
 
+void Car::onRoomActivate(Room &room) {
+  this->activate(room.getScene().getPhysicsSpace().getWorld2D());
+}
+
+void Car::onRoomDeactivate() { this->deactivate(); }
+
 void Car::draw(Canvas2D &canvas) {
   if (!this->wheelsFrame.isEmpty())
     canvas.draw(

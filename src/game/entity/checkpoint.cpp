@@ -55,6 +55,10 @@ void Checkpoint::onRoomActivated(const std::string &room) {
   events->emit(CheckpointActivatedEvent(room));
 }
 
+void Checkpoint::onRoomActivate(Room &room) {
+  this->onRoomActivated(room.getAsset().getName());
+}
+
 void Checkpoint::draw(Canvas2D &canvas) {
   if (this->frame.isEmpty())
     return;

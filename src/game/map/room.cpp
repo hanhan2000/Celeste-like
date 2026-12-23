@@ -4,16 +4,9 @@
 #include "engine/event/event_manager.h"
 #include "engine/physics/world2d.h"
 #include "game/asset/texture_atlas.h"
-#include "game/entity/npc/bird_npc.h"
 #include "game/entity/bridge/bridge.h"
-#include "game/entity/checkpoint.h"
-#include "game/entity/decorator/decorator.h"
-#include "game/entity/npc/npc00_granny.h"
-#include "game/entity/obstacle/obstacle.h"
 #include "game/entity/obstacle/platform.h"
-#include "game/entity/obstacle/spikes.h"
 #include "game/entity/player/player.h"
-#include "game/entity/vehicle/car.h"
 #include "game/event/room_activated.h"
 #include "game/map/level_loader.h"
 #include "game/map/trigger.h"
@@ -86,20 +79,34 @@ void Room::clipEntity(entity::Entity2D &entity) {
                      static_cast<float>(this->asset.getHeight()));
 }
 
+void Room::schedule(entity::Entity2D &entity) {
+  RoomEntity *roomEntity = dynamic_cast<RoomEntity *>(&entity);
+  if (roomEntity == nullptr)
+    return;
+
+  const auto phase = static_cast<std::size_t>(roomEntity->getRoomPhase());
+  this->scheduled[phase].push_back({&entity, roomEntity});
+}
+
+void Room::unschedule(entity::Entity2D &entity) {
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled) {
+    const auto it =
+        std::find_if(bucket.begin(), bucket.end(),
+                     [&entity](const ScheduledEntity &entry) {
+                       return entry.entity == &entity;
+                     });
+    if (it == bucket.end())
+      continue;
+
+    bucket.erase(it);
+    return;
+  }
+}
+
 void Room::activateEntities() {
-  PhysicsWorld2D &world = this->scene.getPhysicsSpace().getWorld2D();
-
-  for (Car *car : this->getEntities<Car>())
-    car->activate(world);
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->attach(world);
-
-  for (Checkpoint *checkpoint : this->getEntities<Checkpoint>())
-    checkpoint->onRoomActivated(this->asset.getName());
-
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->activate(world);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomActivate(*this);
 
   event::EventManager *events =
       this->scene.getService<event::EventManager>();
@@ -108,14 +115,10 @@ void Room::activateEntities() {
 }
 
 void Room::deactivateEntities() {
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->deactivate();
-
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->getBody()->detach();
-
-  for (Car *car : this->getEntities<Car>())
-    car->deactivate();
+  for (auto bucket = this->scheduled.rbegin();
+       bucket != this->scheduled.rend(); ++bucket)
+    for (const ScheduledEntity &entry : *bucket)
+      entry.roomEntity->onRoomDeactivate();
 }
 
 void Room::activate() {
@@ -160,6 +163,8 @@ void Room::unloadEntities() {
   this->pendingDespawns.clear();
   std::vector<entity::Entity2D *> loaded = std::move(this->entities);
   this->entities.clear();
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    bucket.clear();
   this->triggers.clear();
   this->entitiesLoaded = false;
 
@@ -194,6 +199,7 @@ void Room::flushDespawns() {
         continue;
 
       this->entities.erase(it);
+      this->unschedule(*entity);
       this->scene.destroyEntity(*entity);
     }
   }
@@ -206,9 +212,9 @@ void Room::despawn(entity::Entity2D &entity) {
     return;
 
   if (Platform *platform = dynamic_cast<Platform *>(&entity)) {
-    for (Spikes *spikes : this->getEntities<Spikes>())
-      if (spikes->isAttachedTo(*platform))
-        this->despawn(*spikes);
+    const std::vector<entity::Entity2D *> attached = platform->getAttached();
+    for (entity::Entity2D *dependent : attached)
+      this->despawn(*dependent);
   }
 
   this->pendingDespawns.push_back(&entity);
@@ -269,29 +275,17 @@ void Room::update(float dt, Player &player) {
     for (const std::unique_ptr<Trigger> &trigger : this->triggers)
       trigger->update(player);
 
-  for (Car *car : this->getEntities<Car>())
-    car->update(dt);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled) {
+    // 记录快照数量，更新期间同阶段新生成的实体本帧不参与更新。
+    const std::size_t count = bucket.size();
+    for (std::size_t i = 0; i < count; i++) {
+      ScheduledEntity &entry = bucket[i];
+      if (this->isPendingDespawn(*entry.entity))
+        continue;
 
-  for (Obstacle *obstacle : this->getEntities<Obstacle>()) {
-    if (this->isPendingDespawn(*obstacle))
-      continue;
-
-    if (!player.isDead())
-      obstacle->checkTrigger(player);
-    obstacle->update(dt);
+      entry.roomEntity->onRoomUpdate(dt, player);
+    }
   }
-
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->update(dt);
-
-  for (NPC00Granny *npc : this->getEntities<NPC00Granny>())
-    npc->update(dt);
-
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->update(dt);
-
-  for (Bridge *bridge : this->getEntities<Bridge>())
-    bridge->update(dt);
 
   this->levelPainter.update(dt);
   this->flushDespawns();
@@ -301,16 +295,15 @@ void Room::updateVisuals(float dt) {
   if (!this->active)
     return;
 
-  for (BirdNPC *bird : this->getEntities<BirdNPC>())
-    bird->updateVisuals(dt);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomVisualUpdate(dt);
 }
 
 void Room::present(float alpha) {
-  for (Obstacle *obstacle : this->getEntities<Obstacle>())
-    obstacle->present(alpha);
-
-  for (Decorator *decorator : this->getEntities<Decorator>())
-    decorator->present(alpha);
+  for (std::vector<ScheduledEntity> &bucket : this->scheduled)
+    for (ScheduledEntity &entry : bucket)
+      entry.roomEntity->onRoomPresent(alpha);
 }
 
 void Room::setVisible(bool visible) {

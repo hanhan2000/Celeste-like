@@ -379,6 +379,7 @@ add_executable(Celeste-like
   src/game/entity/decorator/wire.cpp
   src/game/entity/decorator/wire.h
   src/game/entity/obstacle/obstacle.h
+  src/game/entity/obstacle/obstacle.cpp
   src/game/entity/obstacle/jump_thru.cpp
   src/game/entity/obstacle/jump_thru.h
   src/game/entity/obstacle/crumble_block.cpp
@@ -540,6 +541,8 @@ add_executable(Celeste-like
   src/game/cutscene/cutscene_runner.h
   src/game/cutscene/prologue_ending_layer.cpp
   src/game/cutscene/prologue_ending_layer.h
+  src/game/cutscene/prologue_ending_stage.cpp
+  src/game/cutscene/prologue_ending_stage.h
 
   src/game/map/chapter_catalog.cpp
   src/game/map/chapter_catalog.h
@@ -554,6 +557,7 @@ add_executable(Celeste-like
   src/game/map/map_service.h
   src/game/map/room.cpp
   src/game/map/room.h
+  src/game/map/room_entity.h
   src/game/map/room_terrain.cpp
   src/game/map/room_terrain.h
   src/game/map/surface.cpp
@@ -610,10 +614,18 @@ add_executable(Celeste-like
   src/game/scene/intro/intro_vignette_scene.h
   src/game/scene/overworld/chapter_select/chapter_select_layer.cpp
   src/game/scene/overworld/chapter_select/chapter_select_layer.h
+  src/game/scene/overworld/chapter_select/chapter_select_layout.h
+  src/game/scene/overworld/chapter_select/chapter_select_types.h
+  src/game/scene/overworld/chapter_select/chapter_select_view.cpp
+  src/game/scene/overworld/chapter_select/chapter_select_view.h
   src/game/scene/overworld/file_select/assist_mode_panel.cpp
   src/game/scene/overworld/file_select/assist_mode_panel.h
+  src/game/scene/overworld/file_select/file_select_layout.h
   src/game/scene/overworld/file_select/file_select_layer.cpp
   src/game/scene/overworld/file_select/file_select_layer.h
+  src/game/scene/overworld/file_select/file_select_types.h
+  src/game/scene/overworld/file_select/file_select_view.cpp
+  src/game/scene/overworld/file_select/file_select_view.h
   src/game/scene/overworld/file_select/name_entry_panel.cpp
   src/game/scene/overworld/file_select/name_entry_panel.h
   src/game/scene/overworld/mountain_backdrop.cpp
